@@ -1,0 +1,22 @@
+[package]
+name = "core-metrics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "System telemetry sampling and hardware providers."
+
+[dependencies]
+core-model = { path = "../core-model" }
+sysinfo = "0.40"
+serde = { version = "1", features = ["derive"] }
+
+[target.'cfg(windows)'.dependencies]
+nvml-wrapper = { version = "0.13", optional = true }
+wmi = "0.18"
+
+[features]
+default = ["nvidia"]
+nvidia = ["dep:nvml-wrapper"]

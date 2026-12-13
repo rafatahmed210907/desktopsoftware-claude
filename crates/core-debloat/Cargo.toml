@@ -1,0 +1,14 @@
+[package]
+name = "core-debloat"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.92"
+description = "Conservative, reversible per-user customization"
+license = "Apache-2.0"
+
+[dependencies]
+core-model = { path = "../core-model" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+winreg = "0.55"

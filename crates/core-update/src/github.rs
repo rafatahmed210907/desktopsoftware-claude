@@ -1,0 +1,120 @@
+// Copyright 2026 Tahsan Ahmed Rafat and contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! GitHub Releases API source and staged, verified download.
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use crate::{
+    MAX_ASSET_BYTES, Release, ReleaseSource, UpdateError, VerifyingKey, check_size, verify_release,
+};
+
+/// Repository slug for release lookups.
+pub const REPO: &str = "rafatahmed210907/desktopsoftware-claude";
+
+const API_URL: &str =
+    "https://api.github.com/repos/rafatahmed210907/desktopsoftware-claude/releases?per_page=10";
+
+/// HTTP release source. No network access happens until `latest()` is called.
+pub struct GithubSource {
+    client: reqwest::blocking::Client,
+}
+
+impl GithubSource {
+    pub fn new() -> Result<Self, UpdateError> {
+        let client = reqwest::blocking::Client::builder()
+            .timeout(std::time::Duration::from_secs(20))
+            .user_agent(concat!(
+                "windows-all-in-one-utility/",
+                env!("CARGO_PKG_VERSION")
+            ))
+            .build()
+            .map_err(|e| UpdateError::Source(e.to_string()))?;
+        Ok(Self { client })
+    }
+}
+
+impl ReleaseSource for GithubSource {
+    fn latest(&self) -> Result<Vec<Release>, UpdateError> {
+        let response = self
+            .client
+            .get(API_URL)
+            .header("Accept", "application/vnd.github+json")
+            .send()
+            .map_err(|e| UpdateError::Source(e.to_string()))?;
+        if !response.status().is_success() {
+            return Err(UpdateError::Source(format!(
+                "GitHub returned {}",
+                response.status()
+            )));
+        }
+        response
+            .json::<Vec<Release>>()
+            .map_err(|e| UpdateError::Source(e.to_string()))
+    }
+}
+
+/// Downloads and verifies a release asset into `dir`. The file is written to a
+/// `.part` path and only renamed after both signature and hash checks pass.
+///
+/// `checksums` and `signature` are downloaded from the same release as the
+/// asset; `key_hex` is the project's embedded Ed25519 public key. If it is not
+/// configured, verification fails closed — no unsigned update is ever installed.
+pub fn download_verified(
+    client: &reqwest::blocking::Client,
+    url: &str,
+    asset_name: &str,
+    checksums: &[u8],
+    signature_base64: &str,
+    key_hex: Option<&str>,
+    dir: &Path,
+) -> Result<PathBuf, UpdateError> {
+    let key_hex = key_hex.ok_or_else(|| {
+        UpdateError::Signature("no update signing key configured; updates disabled".into())
+    })?;
+    let key = VerifyingKey::from_hex(key_hex)?;
+
+    let response = client
+        .get(url)
+        .send()
+        .map_err(|e| UpdateError::Source(e.to_string()))?;
+    let size = response.content_length().unwrap_or(0);
+    check_size(size)?;
+
+    let mut bytes = Vec::new();
+    // read() enforces the cap even when the server lies about Content-Length.
+    response
+        .take(MAX_ASSET_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| UpdateError::Source(e.to_string()))?;
+    check_size(bytes.len() as u64)?;
+
+    verify_release(&bytes, asset_name, checksums, signature_base64, &key)?;
+
+    std::fs::create_dir_all(dir).map_err(|e| UpdateError::Source(e.to_string()))?;
+    let final_path = dir.join(asset_name);
+    let partial = dir.join(format!("{asset_name}.part"));
+    std::fs::write(&partial, &bytes).map_err(|e| UpdateError::Source(e.to_string()))?;
+    std::fs::rename(&partial, &final_path).map_err(|e| UpdateError::Source(e.to_string()))?;
+    Ok(final_path)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_key_fails_closed_before_any_download() {
+        let result = download_verified(
+            &reqwest::blocking::Client::new(),
+            "https://example.invalid/never-called",
+            "asset.zip",
+            b"sums",
+            "sig",
+            None,
+            Path::new("target"),
+        );
+        assert!(matches!(result, Err(UpdateError::Signature(_))));
+    }
+}

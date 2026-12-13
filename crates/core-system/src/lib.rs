@@ -1,0 +1,11 @@
+// Copyright 2026 Tahsan Ahmed Rafat and contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Windows system integration.
+//!
+//! Each module talks to one part of Windows and is written so it degrades
+//! to an explicit error (never a silent success) when the OS refuses.
+
+pub mod startup;
+
+pub use startup::StartupManager;

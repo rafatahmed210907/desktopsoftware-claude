@@ -1,0 +1,9 @@
+// Copyright 2026 Tahsan Ahmed Rafat and contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Typed IPC surface between the WebView2 frontend and the Rust backend.
+
+pub mod commands;
+pub mod debloat;
+pub mod maintenance;
+pub mod updater;

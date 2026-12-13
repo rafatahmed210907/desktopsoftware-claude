@@ -217,27 +217,36 @@ Recommended folder: assets/screenshots/
 4. Follow the installation instructions if an installer is provided.
 5. Launch the application and explore its features.
 
-**Releases:** `https://github.com/YOUR_USERNAME/YOUR_REPOSITORY/releases`
+**Releases:** `https://github.com/rafatahmed210907/desktopsoftware-claude/releases`
 
 ### Option 2 — Build from Source
 
 Requirements:
 
 - Windows 10 or Windows 11.
-- Rust toolchain.
+- **Microsoft Edge WebView2 Runtime** (preinstalled on Windows 11 and most updated Windows 10 systems; otherwise install the Evergreen runtime).
+- Rust toolchain (stable, `x86_64-pc-windows-msvc`).
+- Node.js 20+ and npm (to build the frontend).
 - Cargo package manager.
 - Git.
 
 Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/YOUR_REPOSITORY.git
+git clone https://github.com/rafatahmed210907/desktopsoftware-claude.git
 ```
 
 Navigate to the project directory:
 
 ```bash
-cd YOUR_REPOSITORY
+cd desktopsoftware-claude
+```
+
+Install frontend dependencies and build the UI:
+
+```bash
+npm --prefix frontend install
+npm --prefix frontend run build
 ```
 
 Build the application:
@@ -336,9 +345,9 @@ Every bit of support helps the project grow.
   <br>
   <sub>One toolkit. Countless possibilities. Better Windows.</sub>
   <br><br>
-  <a href="https://github.com/YOUR_USERNAME/YOUR_REPOSITORY">GitHub Repository</a>
+  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude">GitHub Repository</a>
   &nbsp;•&nbsp;
-  <a href="https://github.com/YOUR_USERNAME/YOUR_REPOSITORY/issues">Report an Issue</a>
+  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/issues">Report an Issue</a>
   &nbsp;•&nbsp;
   <a href="https://github.com/phenomenal911">Original Credit</a>
 </p>

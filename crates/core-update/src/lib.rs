@@ -1,0 +1,346 @@
+// Copyright 2026 Tahsan Ahmed Rafat and contributors
+// SPDX-License-Identifier: Apache-2.0
+
+//! Update checking with signed, fail-closed verification.
+//!
+//! Network I/O lives in an injected `ReleaseSource`; the safety-critical part —
+//! verifying that `SHA256SUMS` is signed by the project key and that the asset
+//! hash matches — is pure and unit-tested, including tampered-input cases.
+
+use core_model::UpdateChannel;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use thiserror::Error;
+
+pub mod github;
+
+#[derive(Debug, Error)]
+pub enum UpdateError {
+    #[error("release source failed: {0}")]
+    Source(String),
+    #[error("invalid version: {0}")]
+    Version(#[from] semver::Error),
+    #[error("checksum format: {0}")]
+    Checksum(String),
+    #[error("signature verification failed: {0}")]
+    Signature(String),
+    #[error("download exceeds size cap of {0} bytes")]
+    TooLarge(u64),
+    #[error("asset hash mismatch: expected {expected}, got {actual}")]
+    HashMismatch { expected: String, actual: String },
+}
+
+/// A release candidate offered to the UI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub version: String,
+    pub channel: UpdateChannel,
+    pub notes: String,
+    pub published_at: String,
+    pub asset_name: String,
+    pub asset_size: u64,
+    pub asset_url: String,
+}
+
+/// Progress phase reported while an update is downloaded.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum UpdatePhase {
+    Checking,
+    Downloading,
+    Verifying,
+    Ready,
+    Idle,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateStatus {
+    pub phase: UpdatePhase,
+    pub detail: String,
+    pub available: Option<UpdateInfo>,
+}
+
+impl Default for UpdateStatus {
+    fn default() -> Self {
+        Self {
+            phase: UpdatePhase::Idle,
+            detail: String::new(),
+            available: None,
+        }
+    }
+}
+
+/// Abstraction over the GitHub Releases API so tests never need the network.
+pub trait ReleaseSource {
+    fn latest(&self) -> Result<Vec<Release>, UpdateError>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Release {
+    pub tag_name: String,
+    pub name: String,
+    pub body: String,
+    pub published_at: String,
+    pub prerelease: bool,
+    pub draft: bool,
+    pub assets: Vec<ReleaseAsset>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReleaseAsset {
+    pub name: String,
+    pub size: u64,
+    pub browser_download_url: String,
+}
+
+/// Picks the newest release allowed by the channel and current version.
+pub fn check(
+    source: &dyn ReleaseSource,
+    current: &str,
+    channel: UpdateChannel,
+) -> Result<Option<UpdateInfo>, UpdateError> {
+    let current = semver::Version::parse(current)?;
+    let mut best: Option<(semver::Version, UpdateInfo)> = None;
+
+    for release in source.latest()? {
+        if release.draft || release.prerelease != (channel == UpdateChannel::Beta) {
+            continue;
+        }
+        let version = semver::Version::parse(release.tag_name.trim_start_matches('v'))?;
+        if version <= current {
+            continue;
+        }
+        // Prefer a portable .zip asset; never fall back to an unverifiable one.
+        let Some(asset) = release
+            .assets
+            .iter()
+            .find(|a| a.name.ends_with(".zip") && a.name.contains("portable"))
+            .or_else(|| release.assets.iter().find(|a| a.name.ends_with(".zip")))
+        else {
+            continue;
+        };
+        let info = UpdateInfo {
+            version: version.to_string(),
+            channel,
+            notes: release.body,
+            published_at: release.published_at,
+            asset_name: asset.name.clone(),
+            asset_size: asset.size,
+            asset_url: asset.browser_download_url.clone(),
+        };
+        if best.as_ref().is_none_or(|(v, _)| version > *v) {
+            best = Some((version, info));
+        }
+    }
+    Ok(best.map(|(_, info)| info))
+}
+
+/// Maximum accepted download size: 200 MiB. Larger archives are rejected
+/// before any bytes are written to disk.
+pub const MAX_ASSET_BYTES: u64 = 200 * 1024 * 1024;
+
+pub fn check_size(size: u64) -> Result<(), UpdateError> {
+    if size > MAX_ASSET_BYTES {
+        Err(UpdateError::TooLarge(size))
+    } else {
+        Ok(())
+    }
+}
+
+/// Parses a `SHA256SUMS` document into a name → lowercase hex map.
+pub fn parse_checksums(
+    text: &str,
+) -> Result<std::collections::HashMap<String, String>, UpdateError> {
+    let mut map = std::collections::HashMap::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let (hash, name) = line
+            .split_once(char::is_whitespace)
+            .ok_or_else(|| UpdateError::Checksum(format!("malformed line: {line}")))?;
+        let hash = hash.trim().to_ascii_lowercase();
+        if hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(UpdateError::Checksum(format!("bad hash: {hash}")));
+        }
+        map.insert(name.trim().trim_start_matches('*').to_owned(), hash);
+    }
+    Ok(map)
+}
+
+/// Verifies an asset against a checksum entry. Never succeeds on a missing entry.
+pub fn verify_asset(bytes: &[u8], name: &str, checksums: &str) -> Result<(), UpdateError> {
+    let expected = parse_checksums(checksums)?
+        .remove(name)
+        .ok_or_else(|| UpdateError::Checksum(format!("no checksum for {name}")))?;
+    let actual = hex::encode(Sha256::digest(bytes));
+    if actual != expected {
+        return Err(UpdateError::HashMismatch { expected, actual });
+    }
+    Ok(())
+}
+
+/// Verifying key for signed checksum files.
+pub struct VerifyingKey {
+    key: ed25519_dalek::VerifyingKey,
+}
+
+impl VerifyingKey {
+    /// Parses a 32-byte hex-encoded Ed25519 public key.
+    pub fn from_hex(text: &str) -> Result<Self, UpdateError> {
+        let bytes = hex::decode(text.trim()).map_err(|e| UpdateError::Signature(e.to_string()))?;
+        let bytes: [u8; 32] = bytes
+            .try_into()
+            .map_err(|_| UpdateError::Signature("public key must be 32 bytes".into()))?;
+        let key = ed25519_dalek::VerifyingKey::from_bytes(&bytes)
+            .map_err(|e| UpdateError::Signature(e.to_string()))?;
+        Ok(Self { key })
+    }
+}
+
+/// Verifies a minisign-style `trust.txt` signature: Ed25519 signature over the
+/// checksum bytes, base64-encoded on one line. Any malformed input fails closed.
+pub fn verify_signature(
+    checksums: &[u8],
+    signature_base64: &str,
+    key: &VerifyingKey,
+) -> Result<(), UpdateError> {
+    use base64::Engine;
+    use ed25519_dalek::Verifier;
+
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(signature_base64.trim())
+        .map_err(|e| UpdateError::Signature(e.to_string()))?;
+    let bytes: [u8; 64] = raw
+        .try_into()
+        .map_err(|_| UpdateError::Signature("signature must be 64 bytes".into()))?;
+    let signature = ed25519_dalek::Signature::from_bytes(&bytes);
+    key.key
+        .verify(checksums, &signature)
+        .map_err(|e| UpdateError::Signature(e.to_string()))
+}
+
+/// Verifies both layers: the checksum file's signature and the asset's hash.
+/// Callers must never install an asset unless this returns Ok.
+pub fn verify_release(
+    asset: &[u8],
+    asset_name: &str,
+    checksums: &[u8],
+    signature_base64: &str,
+    key: &VerifyingKey,
+) -> Result<(), UpdateError> {
+    verify_signature(checksums, signature_base64, key)?;
+    let text = std::str::from_utf8(checksums).map_err(|e| UpdateError::Checksum(e.to_string()))?;
+    verify_asset(asset, asset_name, text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct StaticSource(Vec<Release>);
+    impl ReleaseSource for StaticSource {
+        fn latest(&self) -> Result<Vec<Release>, UpdateError> {
+            Ok(self.0.clone())
+        }
+    }
+
+    fn release(tag: &str, prerelease: bool) -> Release {
+        Release {
+            tag_name: tag.into(),
+            name: tag.into(),
+            body: "notes".into(),
+            published_at: "2026-01-01".into(),
+            prerelease,
+            draft: false,
+            assets: vec![ReleaseAsset {
+                name: "utility-portable-v1.zip".into(),
+                size: 123,
+                browser_download_url: "https://example.invalid/asset.zip".into(),
+            }],
+        }
+    }
+
+    #[test]
+    fn stable_channel_ignores_prereleases_and_older_versions() {
+        let source = StaticSource(vec![
+            release("v0.9.0", false),
+            release("v0.1.1", false),
+            release("v9.0.0-beta", true),
+        ]);
+        let found = check(&source, "0.1.0", UpdateChannel::Stable)
+            .unwrap()
+            .unwrap();
+        assert_eq!(found.version, "0.9.0");
+        assert_eq!(found.asset_size, 123);
+    }
+
+    #[test]
+    fn beta_channel_sees_prereleases() {
+        let source = StaticSource(vec![release("v0.2.0-beta", true)]);
+        assert_eq!(
+            check(&source, "0.1.0", UpdateChannel::Beta)
+                .unwrap()
+                .unwrap()
+                .version,
+            "0.2.0-beta"
+        );
+    }
+
+    #[test]
+    fn up_to_date_returns_none() {
+        let source = StaticSource(vec![release("v0.1.0", false)]);
+        assert!(
+            check(&source, "0.1.0", UpdateChannel::Stable)
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn checksums_reject_tampered_assets_and_missing_entries() {
+        let bytes = b"release archive bytes";
+        let mut sums = format!(
+            "{}  utility-portable-v1.zip\n",
+            hex::encode(Sha256::digest(bytes))
+        );
+        assert!(verify_asset(bytes, "utility-portable-v1.zip", &sums).is_ok());
+        assert!(verify_asset(b"evil", "utility-portable-v1.zip", &sums).is_err());
+        assert!(verify_asset(bytes, "other.zip", &sums).is_err());
+        sums.push_str("zzzz  broken.zip\n");
+        assert!(parse_checksums(&sums).is_err());
+    }
+
+    #[test]
+    fn signed_checksums_verify_and_tampering_fails_closed() {
+        use base64::Engine;
+        use ed25519_dalek::{Signer, SigningKey};
+
+        let checksums = b"abc123  utility-portable-v1.zip\n";
+        let signing = SigningKey::from_bytes(&[9u8; 32]);
+        let signature = signing.sign(checksums).to_bytes();
+        let encoded = base64::engine::general_purpose::STANDARD.encode(signature);
+        let public = hex::encode(signing.verifying_key().to_bytes());
+        let key = VerifyingKey::from_hex(&public).unwrap();
+
+        assert!(verify_signature(checksums, &encoded, &key).is_ok());
+        // Flipping one byte of the signed document must fail.
+        let mut tampered = checksums.to_vec();
+        tampered[0] = b'X';
+        assert!(verify_signature(&tampered, &encoded, &key).is_err());
+        // Bad base64, short signature and a wrong key must all fail closed.
+        assert!(verify_signature(checksums, "!!!", &key).is_err());
+        assert!(verify_signature(checksums, "AAAA", &key).is_err());
+        let wrong = VerifyingKey::from_hex(&"11".repeat(32)).unwrap();
+        assert!(verify_signature(checksums, &encoded, &wrong).is_err());
+    }
+
+    #[test]
+    fn size_cap_rejects_huge_assets() {
+        assert!(check_size(MAX_ASSET_BYTES).is_ok());
+        assert!(check_size(MAX_ASSET_BYTES + 1).is_err());
+    }
+}

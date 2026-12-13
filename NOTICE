@@ -1,0 +1,35 @@
+Windows All-in-One Utility
+Copyright 2026 Tahsan Ahmed Rafat and contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+=====================================================================
+THIRD-PARTY NOTICES
+=====================================================================
+
+Win11Debloat
+  Copyright (c) 2020 Raphire (https://github.com/Raphire)
+  https://github.com/Raphire/Win11Debloat
+  Licensed under the MIT License.
+
+  This project's debloating and customization data model (the shape of
+  the app allowlist and the feature/category configuration) is inspired
+  by Win11Debloat's configuration. No Win11Debloat source code is
+  executed or redistributed at runtime; any adapted configuration data
+  retains the above attribution. The full MIT license text is reproduced
+  in THIRD_PARTY_NOTICES.md.
+
+Original project credit: phenomenal911 (https://github.com/phenomenal911)
+  The project concept and README were originally credited to
+  phenomenal911; that credit is preserved here and in README.md.
+
+=====================================================================
+RUNTIME COMPONENTS
+=====================================================================
+
+Microsoft Edge WebView2 Runtime
+  Supplied by Windows (not bundled). Subject to the Microsoft Edge
+  WebView2 redistribution terms. See https://developer.microsoft.com/microsoft-edge/webview2/
+
+All Rust crates and npm packages retain their own licenses; a generated
+inventory lives in THIRD_PARTY_NOTICES.md.

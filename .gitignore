@@ -1,0 +1,18 @@
+# Build output
+/target/
+/frontend/dist/
+/dist/
+/frontend/node_modules/
+
+# Tauri generated
+/crates/app/gen/
+
+# Local settings
+/.claude/
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+*.log

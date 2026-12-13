@@ -1,0 +1,18 @@
+[package]
+name = "core-storage"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "SQLite persistence for telemetry history and audit records."
+
+[dependencies]
+core-model = { path = "../core-model" }
+rusqlite = { version = "0.44", features = ["bundled"] }
+hmac = "0.13"
+sha2 = "0.11"
+serde_json.workspace = true
+serde.workspace = true
+thiserror.workspace = true
