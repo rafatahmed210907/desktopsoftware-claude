@@ -7,7 +7,7 @@
 <h1 align="center">Windows All-in-One Utility</h1>
 
 <p align="center">
-  <strong>A powerful Rust-based Windows 10 & 11 desktop toolkit.</strong>
+  <strong>A fully vibe-coded, Rust-based Windows 10 & 11 desktop toolkit.</strong>
   <br>
   Optimize, customize, debloat, manage, and maintain your Windows experience — all from one beautifully designed application.
 </p>
@@ -15,6 +15,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows">
   <img src="https://img.shields.io/badge/Language-Rust-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
+  <img src="https://img.shields.io/badge/100%25-Vibe%20Coded-ff69b4?style=for-the-badge" alt="100% Vibe Coded">
   <img src="https://img.shields.io/badge/Status-Active%20Development-brightgreen?style=for-the-badge" alt="Development">
   <img src="https://img.shields.io/badge/Open%20Source-Yes-success?style=for-the-badge&logo=github" alt="Open Source">
 </p>
@@ -31,7 +32,7 @@
 
 ## 🚀 Overview
 
-**Windows All-in-One Utility** is an open-source desktop application built with **Rust**, designed to bring essential Windows management, optimization, customization, and debloating tools together in one convenient place.
+**Windows All-in-One Utility** is a fully vibe-coded, open-source desktop application built with **Rust**, designed to bring essential Windows management, optimization, customization, and debloating tools together in one convenient place.
 
 Instead of installing multiple utilities and navigating through countless Windows settings, get everything in one centralized application.
 
@@ -286,8 +287,6 @@ The goal is to keep users on the latest stable version without requiring them to
 | GitHub Releases | Release distribution |
 | GitHub | Source code and collaboration |
 
-*Additional technologies and libraries will be documented as the project develops.*
-
 ---
 
 ## 🗺️ Development Roadmap
@@ -333,7 +332,7 @@ Every bit of support helps the project grow.
 ---
 
 <p align="center">
-  <strong>Built with 🦀 Rust</strong>
+  <strong>100% Vibe Coded with 🦀 Rust</strong>
   <br>
   <sub>One toolkit. Countless possibilities. Better Windows.</sub>
   <br><br>
