@@ -224,9 +224,7 @@ Recommended folder: assets/screenshots/
 Requirements:
 
 - Windows 10 or Windows 11.
-- **Microsoft Edge WebView2 Runtime** (preinstalled on Windows 11 and most updated Windows 10 systems; otherwise install the Evergreen runtime).
 - Rust toolchain (stable, `x86_64-pc-windows-msvc`).
-- Node.js 20+ and npm (to build the frontend).
 - Cargo package manager.
 - Git.
 
@@ -240,13 +238,6 @@ Navigate to the project directory:
 
 ```bash
 cd desktopsoftware-claude
-```
-
-Install frontend dependencies and build the UI:
-
-```bash
-npm --prefix frontend install
-npm --prefix frontend run build
 ```
 
 Build the application:
@@ -291,6 +282,7 @@ The goal is to keep users on the latest stable version without requiring them to
 | Technology | Purpose |
 |---|---|
 | Rust | Core application and system operations |
+| GPUI | Native GPU-accelerated UI (no WebView) |
 | Cargo | Dependency and build management |
 | Windows APIs | Windows system integration |
 | GitHub Releases | Release distribution |

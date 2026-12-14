@@ -6,8 +6,6 @@
   [Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases) page.
   It installs for the current user (no administrator prompt needed).
 - **Portable:** download the `.zip`, extract anywhere and run the `.exe`.
-- Requires the Microsoft Edge WebView2 Runtime (preinstalled on Windows 11 and most
-  updated Windows 10 systems).
 
 ## First run
 

@@ -7,7 +7,6 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
-use tauri::Manager;
 
 /// Settings shared between the Rust backend and the TypeScript frontend.
 /// Field names are camelCase on the wire to match the frontend models.
@@ -52,8 +51,8 @@ pub struct SettingsStore {
 
 impl SettingsStore {
     /// Loads settings from disk, falling back to defaults if missing or invalid.
-    pub fn load(app: &tauri::AppHandle) -> Result<Self, Box<dyn std::error::Error>> {
-        let path = settings_path(app);
+    pub fn load(config_dir: &std::path::Path) -> Result<Self, Box<dyn std::error::Error>> {
+        let path = settings_path(config_dir);
         let settings = match std::fs::read_to_string(&path) {
             Ok(contents) => serde_json::from_str(&contents).unwrap_or_else(|error| {
                 tracing::warn!(%error, "settings file invalid, using defaults");
@@ -133,11 +132,8 @@ pub enum SettingsError {
     Serialise(#[from] serde_json::Error),
 }
 
-fn settings_path(app: &tauri::AppHandle) -> PathBuf {
-    app.path()
-        .app_config_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("windows-all-in-one-utility"))
-        .join("settings.json")
+fn settings_path(config_dir: &std::path::Path) -> PathBuf {
+    config_dir.join("settings.json")
 }
 
 fn persist(path: &PathBuf, settings: &AppSettings) -> Result<(), SettingsError> {

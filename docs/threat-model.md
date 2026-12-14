@@ -8,9 +8,9 @@
 
 ## Trust boundaries
 
-1. **WebView (frontend) → Rust.** The UI is untrusted for privilege purposes. It can
-   only call registered IPC commands; arguments are validated in Rust. No frontend
-   input becomes a raw filesystem path or command line.
+1. **UI → services.** The GPUI views run in the same Rust process, but their input is
+   still treated as untrusted: service functions validate every argument, and no UI
+   string becomes a raw filesystem path or command line.
 2. **Rust → Windows.** Operations are allowlisted. Every destructive action is
    planned (dry-run), shown to the user, confirmed at a level matching its risk, and
    recorded in the audit log.
@@ -23,7 +23,7 @@
 | Path traversal / junction trick deletes outside the target | Canonicalize via handle, reject reparse points, strict allowlist roots |
 | Malicious update | minisign signature over `SHA256SUMS` + SHA-256 of asset; fail closed |
 | Compromised release pipeline | Code-signing cert, protected release environment, review |
-| Privilege escalation via WebView injection | Strict CSP, no shell/fs permissions, validated IPC |
+| Privilege escalation via UI input | No scripting layer; service functions validate paths, plans and confirmations |
 | Silent destructive change | Preview + tiered confirmation + audit + backups |
 | Data exfiltration | No telemetry; logs local; no network except update check |
 

@@ -47,8 +47,8 @@ release build: older builds will reject assets signed by the new key.
 
 ## Release process
 
-Tagging `v*` (or dispatching the Release workflow) builds and verifies frontend
-and Rust, packages a portable zip plus a per-user NSIS installer, writes
+Tagging `v*` (or dispatching the Release workflow) builds and verifies the Rust
+workspace, packages a portable zip plus a per-user NSIS installer, writes
 `SHA256SUMS`, signs it when a key secret is configured, smoke-tests the portable
 executable, and uploads the assets to the GitHub release. Unsigned development
 builds are allowed but display an explicit warning in the Updates screen.

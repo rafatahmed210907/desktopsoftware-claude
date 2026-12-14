@@ -4,21 +4,17 @@ Thanks for helping improve Windows All-in-One Utility.
 
 ## Setup
 
-Requirements: Windows 10/11, Rust (stable, `x86_64-pc-windows-msvc`), Node 20+, WebView2 Runtime, VS Build Tools with the Windows SDK.
+Requirements: Windows 10/11, Rust (stable, `x86_64-pc-windows-msvc`), VS Build Tools with the Windows SDK. No Node.js or WebView2 is needed: the UI is native GPUI.
 
 ```powershell
-npm --prefix frontend install
 cargo build
 ```
 
-Run the app in development (Vite dev server + Tauri window):
+Run the app in development:
 
 ```powershell
-npm --prefix frontend run dev   # terminal 1
-cargo run                      # terminal 2
+cargo run
 ```
-
-Browser-only UI work: `npm --prefix frontend run dev` then open `http://localhost:5173/?mockBridge=1`.
 
 ## Before opening a pull request
 
@@ -28,10 +24,6 @@ All of these must pass locally (CI runs the same):
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-npm --prefix frontend run typecheck
-npm --prefix frontend run lint
-npm --prefix frontend run test
-npm --prefix frontend run build
 ```
 
 ## Conventions

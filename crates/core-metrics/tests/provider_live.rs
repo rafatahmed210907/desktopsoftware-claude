@@ -13,8 +13,15 @@ fn live_providers_are_honest() {
         Metric::Available { value } => assert!((0.0..=150.0).contains(&value)),
         Metric::Unavailable { reason } => assert!(!reason.is_empty()),
     }
-    let readings = smart::read_predict_status();
+    let map = smart::read_storage_map();
     let mut disks = disk::SystemDiskProvider::new().list();
     smart::enrich(&mut disks);
-    assert!(!readings.is_empty() || !disks.is_empty());
+    // Every disk must carry an explicit health verdict with a reason when
+    // unknown; nothing is silently left blank.
+    for disk in &disks {
+        if let core_model::DiskHealth::Unknown { reason } = &disk.health {
+            assert!(!reason.is_empty(), "unknown health needs a reason");
+        }
+    }
+    assert!(!map.predict.is_empty() || !disks.is_empty());
 }
