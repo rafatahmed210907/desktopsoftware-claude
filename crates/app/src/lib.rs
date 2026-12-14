@@ -3,35 +3,58 @@
 
 //! Application library for Windows All-in-One Utility.
 //!
-//! Wires the Tauri shell, logging, settings persistence and the IPC
-//! command surface. Platform-specific work lives in dedicated modules so
-//! it can be mocked and unit-tested without a WebView.
+//! Wires the GPUI shell, logging, settings persistence and the service
+//! surface. The UI is native Rust (no WebView), so commands are ordinary
+//! function calls from the views, and the modules below stay testable
+//! without a window.
 
 pub mod audit;
 pub mod ipc;
 pub mod logging;
 pub mod settings;
 pub mod telemetry;
+pub mod ui;
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
-use tauri::{AppHandle, Manager};
+use gpui::{App, AppContext as _, AsyncApp, Bounds, WindowBounds, WindowOptions, px, size};
+use gpui_platform::application;
+
+use crate::settings::SettingsStore;
 
 /// Directory for all persisted app data (database, quarantine, audit log).
 /// The telemetry database lives here too, so callers must agree on one path.
-pub fn data_dir(app: &AppHandle) -> PathBuf {
-    app.path()
-        .app_data_dir()
-        .unwrap_or_else(|_| std::env::temp_dir().join("windows-all-in-one-utility"))
+pub fn data_dir() -> PathBuf {
+    project_dirs()
+        .map(|dirs| dirs.data_dir().to_path_buf())
+        .unwrap_or_else(|| std::env::temp_dir().join("windows-all-in-one-utility"))
 }
 
-/// Tauri-managed state. Dropping it on exit stops the telemetry threads.
-pub struct AppState {
+/// Directory for user settings.
+pub fn config_dir() -> PathBuf {
+    project_dirs()
+        .map(|dirs| dirs.config_dir().to_path_buf())
+        .unwrap_or_else(|| std::env::temp_dir().join("windows-all-in-one-utility"))
+}
+
+fn project_dirs() -> Option<directories::ProjectDirs> {
+    directories::ProjectDirs::from("com", "rafatahmed210907", "WindowsAllInOneUtility")
+}
+
+/// Everything the views need from the backend, shared across UI entities.
+pub struct Services {
+    pub data_dir: PathBuf,
+    pub settings: SettingsStore,
+    pub audit: audit::AuditService,
+    pub cleaner: ipc::maintenance::CleanerState,
+    pub debloat: ipc::debloat::DebloatState,
+    pub updater: ipc::updater::UpdaterState,
+    /// Stops telemetry when the app exits.
     telemetry: Mutex<Option<telemetry::Telemetry>>,
 }
 
-impl AppState {
+impl Services {
     /// Stops telemetry and waits for queued samples to be written.
     pub fn shutdown(&self) {
         if let Some(telemetry) = self.telemetry.lock().unwrap().take() {
@@ -40,65 +63,74 @@ impl AppState {
     }
 }
 
+/// Publishes a sample to the UI and wakes every observer of the global.
+/// Runs on the GPUI foreground thread.
+fn publish_snapshot(snapshot: core_model::SystemSnapshot, cx: &mut App) {
+    cx.set_global(ui::app::LatestSnapshot(Some(snapshot)));
+}
+
 /// Runs the desktop application.
 pub fn run() {
     let guard = logging::init();
 
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_focus();
-                let _ = window.unminimize();
-            }
-        }))
-        .setup(|app| {
-            let handle = app.handle().clone();
-            let store = settings::SettingsStore::load(&handle)?;
-            let interval = u64::from(store.get().metrics_interval_ms);
-            let data = data_dir(&handle);
-            let db_path = data.join("telemetry.sqlite3");
-            let audit = audit::AuditService::open(&data)?;
-            app.manage(store);
-            app.manage(audit);
-            app.manage(ipc::maintenance::CleanerState::new());
-            app.manage(ipc::debloat::DebloatState::new());
-            app.manage(ipc::updater::UpdaterState::new());
-            // Owned by AppState so it is stopped when the app exits.
-            app.manage(AppState {
-                telemetry: Mutex::new(Some(telemetry::Telemetry::start(handle, db_path, interval))),
-            });
-            tracing::info!(version = env!("CARGO_PKG_VERSION"), "application started");
-            Ok(())
-        })
-        .invoke_handler(tauri::generate_handler![
-            ipc::commands::app_ready,
-            ipc::commands::get_settings,
-            ipc::commands::update_settings,
-            ipc::commands::get_history,
-            ipc::commands::list_disks,
-            ipc::maintenance::clean_plan,
-            ipc::maintenance::clean_execute,
-            ipc::maintenance::quarantine_list,
-            ipc::maintenance::quarantine_restore,
-            ipc::maintenance::startup_list,
-            ipc::maintenance::startup_set,
-            ipc::maintenance::audit_list,
-            ipc::debloat::debloat_list,
-            ipc::debloat::debloat_plan,
-            ipc::debloat::debloat_apply,
-            ipc::debloat::debloat_revert,
-            ipc::updater::updater_check,
-            ipc::updater::updater_status,
-            ipc::updater::updater_set_channel,
-            ipc::updater::updater_signing_configured,
-        ])
-        .build(tauri::generate_context!())
-        .expect("failed to build the Tauri application")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
-                app.state::<AppState>().shutdown();
-            }
+    let data = data_dir();
+    let _ = std::fs::create_dir_all(&data);
+    let store = SettingsStore::load(&config_dir()).expect("failed to load settings");
+    let interval = u64::from(store.get().metrics_interval_ms);
+    let audit = audit::AuditService::open(&data).expect("failed to open the audit log");
+    let db_path = data.join("telemetry.sqlite3");
+
+    application().run(move |cx: &mut App| {
+        ui::app::init(cx);
+        // Sample hand-off from the sampler thread. The receiver end runs as a
+        // foreground task, where the global can be updated and observers woken.
+        let (tx, rx) = async_channel::unbounded::<core_model::SystemSnapshot>();
+        let sink: telemetry::SnapshotSink = Arc::new(move |snapshot| {
+            // A closed channel only happens at shutdown; dropping the sample is fine.
+            let _ = tx.send_blocking(snapshot);
         });
+        cx.spawn(async move |cx: &mut AsyncApp| {
+            while let Ok(snapshot) = rx.recv().await {
+                // Set the global (which queues the observer notification) and
+                // return, so no effect is flushed while the app is borrowed.
+                cx.update(|cx| publish_snapshot(snapshot, cx));
+            }
+        })
+        .detach();
+        let telemetry = telemetry::Telemetry::start(sink, db_path.clone(), interval);
+
+        let services = cx.new(|_| Services {
+            data_dir: data.clone(),
+            settings: store,
+            audit,
+            cleaner: ipc::maintenance::CleanerState::new(),
+            debloat: ipc::debloat::DebloatState::new(),
+            updater: ipc::updater::UpdaterState::new(),
+            telemetry: Mutex::new(Some(telemetry)),
+        });
+
+        let bounds = Bounds::centered(None, size(px(1280.), px(800.)), cx);
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(gpui::TitlebarOptions {
+                    title: Some("Windows All-in-One Utility".into()),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            move |window, cx| {
+                cx.new(|cx| {
+                    let mut app = ui::app::UtilityApp::new(services.clone(), window, cx);
+                    app.start_disk_scan(window, cx);
+                    app
+                })
+            },
+        )
+        .detach();
+        cx.activate(true);
+        tracing::info!(version = env!("CARGO_PKG_VERSION"), "application started");
+    });
 
     drop(guard);
 }

@@ -18,8 +18,8 @@ asked otherwise.
 
 ## Trust model (summary)
 
-- The WebView frontend has **no** shell, filesystem or process access; it can only call
-  the IPC commands registered in Rust, which validate their arguments.
+- The UI is native GPUI with no WebView or scripting layer; the service functions it
+  calls still validate their arguments (paths, plan ids, confirmations).
 - Destructive actions are allowlist-based, previewed, confirmed and audited.
 - Updates are only installed after verifying a signed checksum file (minisign) and the
   SHA-256 of the downloaded asset.

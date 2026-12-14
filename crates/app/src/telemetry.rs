@@ -3,8 +3,8 @@
 
 //! Telemetry service: one sampler thread, one SQLite writer thread.
 //!
-//! The sampler produces a snapshot per interval and sends it to the UI via
-//! Tauri events. Every sample is also queued for the writer thread, which
+//! The sampler produces a snapshot per interval and hands it to the UI
+//! through a callback. Every sample is also queued for the writer thread, which
 //! batches inserts and recomputes rollups, so the UI never waits on disk.
 
 use std::path::PathBuf;
@@ -17,10 +17,8 @@ use std::time::Duration;
 use core_metrics::{Sampler, unix_ms_now};
 use core_model::{MetricSample, SystemSnapshot};
 use core_storage::TelemetryStore;
-use tauri::{AppHandle, Emitter};
-
-/// Event name carrying each live snapshot to the frontend.
-pub const SNAPSHOT_EVENT: &str = "metrics://snapshot";
+/// Receives each live snapshot on the sampler thread.
+pub type SnapshotSink = Arc<dyn Fn(SystemSnapshot) + Send + Sync>;
 
 /// Handles to the running telemetry threads.
 pub struct Telemetry {
@@ -30,7 +28,7 @@ pub struct Telemetry {
 
 impl Telemetry {
     /// Starts sampling. Returns immediately; threads stop via [`Self::stop`].
-    pub fn start(app: AppHandle, db_path: PathBuf, interval_ms: u64) -> Self {
+    pub fn start(sink: SnapshotSink, db_path: PathBuf, interval_ms: u64) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let (tx, rx) = mpsc::channel::<MetricSample>();
 
@@ -45,7 +43,7 @@ impl Telemetry {
         let sampler_stop = Arc::clone(&stop);
         std::thread::Builder::new()
             .name("telemetry-sampler".into())
-            .spawn(move || sampler_loop(app, tx, interval_ms.max(250), sampler_stop))
+            .spawn(move || sampler_loop(sink, tx, interval_ms.max(250), sampler_stop))
             .ok();
 
         Self { stop, writer }
@@ -66,16 +64,19 @@ impl Drop for Telemetry {
     }
 }
 
-fn sampler_loop(app: AppHandle, tx: Sender<MetricSample>, interval_ms: u64, stop: Arc<AtomicBool>) {
+fn sampler_loop(
+    sink: SnapshotSink,
+    tx: Sender<MetricSample>,
+    interval_ms: u64,
+    stop: Arc<AtomicBool>,
+) {
     let mut sampler = Sampler::new();
     while !stop.load(Ordering::Relaxed) {
         let snapshot: SystemSnapshot = sampler.sample();
         // History is best-effort: a disconnected writer (e.g. DB error) must
         // not stop live metrics, so the send result is intentionally ignored.
         let _ = tx.send(MetricSample::from_snapshot(&snapshot));
-        if app.emit(SNAPSHOT_EVENT, &snapshot).is_err() {
-            tracing::debug!("no window to receive snapshot");
-        }
+        sink(snapshot.clone());
         std::thread::sleep(Duration::from_millis(interval_ms));
     }
 }

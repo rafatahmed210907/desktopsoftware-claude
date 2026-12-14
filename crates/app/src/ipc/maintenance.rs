@@ -18,13 +18,17 @@ use core_model::{
     StartupEntry,
 };
 use core_system::StartupManager;
-use tauri::{AppHandle, State};
 
 use crate::audit::AuditService;
 
+/// How long a previewed plan may be executed. A plan is a set of file paths
+/// captured at preview time; after a few minutes the filesystem may have
+/// changed, so the user re-previews rather than acting on stale data.
+const PLAN_TTL_MS: i64 = 5 * 60 * 1000;
+
 /// Confirmed plans, keyed by plan id, so execute sees exactly what was shown.
 pub struct CleanerState {
-    plans: Mutex<HashMap<String, CleanPlan>>,
+    plans: Mutex<HashMap<String, (CleanPlan, i64)>>,
 }
 
 impl CleanerState {
@@ -32,6 +36,13 @@ impl CleanerState {
         Self {
             plans: Mutex::new(HashMap::new()),
         }
+    }
+
+    /// Removes and returns a plan if it exists and has not expired.
+    fn take_fresh(&self, plan_id: &str) -> Option<CleanPlan> {
+        let now = now_ms();
+        let (plan, created) = self.plans.lock().unwrap().remove(plan_id)?;
+        (now.saturating_sub(created) <= PLAN_TTL_MS).then_some(plan)
     }
 }
 
@@ -41,13 +52,12 @@ impl Default for CleanerState {
     }
 }
 
-fn quarantine(app: &AppHandle) -> Quarantine {
-    Quarantine::new(crate::data_dir(app).join("quarantine"))
+fn quarantine(data_dir: &std::path::Path) -> Quarantine {
+    Quarantine::new(data_dir.join("quarantine"))
 }
 
 /// Dry run: what would be removed for a category.
-#[tauri::command]
-pub fn clean_plan(state: State<'_, CleanerState>, target: CleanTarget) -> CleanPlan {
+pub fn clean_plan(state: &CleanerState, target: CleanTarget) -> CleanPlan {
     let plan = plan(&ProcessEnv, target, now_ms());
     tracing::debug!(
         ?target,
@@ -59,23 +69,19 @@ pub fn clean_plan(state: State<'_, CleanerState>, target: CleanTarget) -> CleanP
         .plans
         .lock()
         .unwrap()
-        .insert(plan.plan_id.clone(), plan.clone());
+        .insert(plan.plan_id.clone(), (plan.clone(), now_ms()));
     plan
 }
 
 /// Executes a previously planned clean after the user confirmed it.
-#[tauri::command]
 pub fn clean_execute(
-    app: AppHandle,
-    state: State<'_, CleanerState>,
-    audit: State<'_, AuditService>,
+    data_dir: &std::path::Path,
+    state: &CleanerState,
+    audit: &AuditService,
     plan_id: String,
 ) -> Result<CleanReport, String> {
     let plan = state
-        .plans
-        .lock()
-        .unwrap()
-        .remove(&plan_id)
+        .take_fresh(&plan_id)
         .ok_or_else(|| "unknown or expired plan; run the preview again".to_owned())?;
 
     let privilege = if plan.target.requires_admin() {
@@ -83,68 +89,67 @@ pub fn clean_execute(
     } else {
         Privilege::Standard
     };
-    audit.record(
-        "cleaner.execute",
-        "begin",
-        privilege,
-        AuditOutcome::Success,
-        audit.hash_path(&plan.plan_id),
-        "medium",
-        format!("{} files, {} bytes", plan.files.len(), plan.total_bytes),
-    );
 
-    let report = execute(&plan, &quarantine(&app), now_ms());
+    let report = execute(&plan, &quarantine(data_dir), now_ms());
 
+    let failed = report
+        .receipts
+        .iter()
+        .any(|r| matches!(r.status, CleanStatus::Failed { .. }));
+    // One entry, recorded after the work, carrying the real outcome.
     audit.record(
         "cleaner.execute",
         "end",
         privilege,
-        if report
-            .receipts
-            .iter()
-            .any(|r| matches!(r.status, CleanStatus::Failed { .. }))
-        {
+        if failed {
             AuditOutcome::Failure
         } else {
             AuditOutcome::Success
         },
         audit.hash_path(&plan.plan_id),
         "medium",
-        format!("freed {} bytes", report.freed_bytes),
+        format!(
+            "{} files, {} bytes planned; freed {} bytes",
+            plan.files.len(),
+            plan.total_bytes,
+            report.freed_bytes
+        ),
     );
     Ok(report)
 }
 
 /// Lists quarantined items that can be restored.
-#[tauri::command]
-pub fn quarantine_list(app: AppHandle) -> Vec<QuarantineEntry> {
-    quarantine(&app).list()
+pub fn quarantine_list(data_dir: &std::path::Path) -> Vec<QuarantineEntry> {
+    quarantine(data_dir).list()
 }
 
 /// Restores a quarantined item to where it came from.
-#[tauri::command]
 pub fn quarantine_restore(
-    app: AppHandle,
-    audit: State<'_, AuditService>,
+    data_dir: &std::path::Path,
+    audit: &AuditService,
     id: String,
 ) -> Result<QuarantineEntry, String> {
-    let entry = quarantine(&app)
-        .restore(&id)
-        .map_err(|error| error.to_string())?;
+    let result = quarantine(data_dir).restore(&id);
+    // Audit the attempt whether it succeeded or failed.
     audit.record(
         "quarantine.restore",
         "end",
         Privilege::Standard,
-        AuditOutcome::Success,
-        audit.hash_path(&entry.original_path),
+        match &result {
+            Ok(_) => AuditOutcome::Success,
+            Err(_) => AuditOutcome::Failure,
+        },
+        audit.hash_path(&id),
         "low",
-        entry.id.clone(),
+        match &result {
+            Ok(entry) => entry.id.clone(),
+            Err(error) => format!("error={error}"),
+        },
     );
-    Ok(entry)
+    result.map_err(|error| error.to_string())
 }
 
 /// Lists startup entries.
-#[tauri::command]
 pub fn startup_list() -> Result<Vec<StartupEntry>, String> {
     StartupManager::new()
         .list()
@@ -152,12 +157,7 @@ pub fn startup_list() -> Result<Vec<StartupEntry>, String> {
 }
 
 /// Enables or disables a startup entry.
-#[tauri::command]
-pub fn startup_set(
-    audit: State<'_, AuditService>,
-    id: String,
-    enabled: bool,
-) -> Result<(), String> {
+pub fn startup_set(audit: &AuditService, id: String, enabled: bool) -> Result<(), String> {
     let result = StartupManager::new().set_enabled(&id, enabled);
     audit.record(
         "startup.set",
@@ -176,9 +176,8 @@ pub fn startup_set(
 }
 
 /// Newest audit entries, optionally filtered by operation prefix.
-#[tauri::command]
 pub fn audit_list(
-    audit: State<'_, AuditService>,
+    audit: &AuditService,
     limit: usize,
     operation: Option<String>,
 ) -> Vec<core_model::AuditEntry> {

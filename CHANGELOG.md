@@ -6,6 +6,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The desktop shell is now native **GPUI** (Rust, GPU-accelerated) instead of
+  Tauri 2 + React/WebView2: the React frontend, the WebView shell and its IPC
+  layer are gone, and the UI lives in `crates/app/src/ui`. No Node.js,
+  WebView2 runtime or frontend build step is needed any more.
+
 ### Added
 
 - Phase 4 updater: signed GitHub Releases checks, channel filtering, hash and

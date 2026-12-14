@@ -2,41 +2,41 @@
 
 ## Overview
 
-Windows All-in-One Utility is a lightweight desktop app: a **Rust** backend hosted by
-**Tauri 2**, rendering a **React** UI inside **WebView2** (shipped with Windows). No
-Chromium or Node runtime is bundled.
+Windows All-in-One Utility is a lightweight native desktop app written in **Rust**:
+a **GPUI** UI (the GPU-accelerated framework from [Zed](https://zed.dev), rendering
+with Direct3D 11) on top of a plain Rust service layer. There is no WebView, no
+JavaScript runtime and no bundled browser engine.
 
 ```
-┌──────────────────────── WebView2 (Chromium) ────────────────────────┐
-│  React 19 + Vite + Tailwind v4 UI                                    │
-│  stores (zustand) ── lib/bridge.ts ── invoke("command", args)        │
-└───────────────────────────────┬─────────────────────────────────────┘
-                                │  Tauri IPC (validated commands only)
-┌───────────────────────────────▼─────────────────────────────────────┐
-│  Rust (crates/app)                                                  │
-│  ipc/commands.rs ── settings.rs ── logging.rs                        │
-│  core-metrics, core-storage, core-cleaner, core-system,             │
-│  core-debloat, core-update as workspace crates                      │
-│  metrics sampler thread ── SQLite writer thread ── event channels   │
-└─────────────────────────────────────────────────────────────────────┘
+┌──────────────────────── GPUI window (D3D11) ─────────────────────────┐
+│  crates/app/src/ui   UtilityApp entity (views, theme, text field)     │
+│  observers on globals ── entity input handlers ── cx.listener(...)   │
+└───────────────────────────────┬───────────────────────────────────────┘
+                                │  plain Rust calls (no IPC boundary)
+┌───────────────────────────────▼──────────────────────────────────────┐
+│  Rust services (crates/app)                                           │
+│  ipc/commands.rs ── settings.rs ── logging.rs ── telemetry.rs         │
+│  core-metrics, core-storage, core-cleaner, core-system,               │
+│  core-debloat, core-update as workspace crates                        │
+│  metrics sampler thread ── SQLite writer thread ── event channels    │
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Process model
 
-- **Single instance:** a second launch focuses the existing window.
+- **Single window:** the app opens one resizable window; no tray or second process.
 - **Least privilege:** no `requireAdministrator` manifest. Sensitive operations that
   need elevation will run in a separate elevated helper that re-validates the request.
-- **Threads:** the UI thread never blocks. Long work (sampling, disk I/O, SQLite) runs
-  on dedicated threads and communicates over bounded channels.
+- **Threads:** the UI thread never blocks. Long work (sampling, disk scans, SQLite)
+  runs on dedicated threads or the GPUI background executor and hands results back
+  over `async_channel`, which the foreground consumes in a spawned task.
 
-## Frontend/backend contract
+## UI/service contract
 
-`frontend/src/lib/bridge.ts` wraps `@tauri-apps/api`'s `invoke`. The frontend can only
-call commands registered in `invoke_handler` (`crates/app/src/lib.rs`). There is no
-shell, filesystem or process access from the WebView (see `capabilities/default.json`).
-
-The `?mockBridge=1` query parameter swaps in a deterministic mock so UI work can happen
-in a plain browser without the Rust backend.
+The views hold a `Services` handle (`crates/app/src/lib.rs`) and call service
+functions directly — `ipc/` is a module of ordinary functions, not a wire protocol.
+Because the UI is in-process, there is nothing a compromised renderer could reach:
+the code that draws pixels is the same Rust code that touches the filesystem.
 
 ## Hardware providers
 
@@ -48,8 +48,9 @@ No missing sensor is ever rendered as `0`:
 - **CPU temperature:** best-effort ACPI thermal zone, labelled as a *system* zone —
   not a CPU-package sensor. Absent or implausible readings are `Unavailable`.
 - **CPU package watts:** always `Unavailable`; stock Windows has no supported API.
-- **Disk health:** WMI predictive-failure flag where the driver exposes it. This is a
-  binary failure prediction, not a wear percentage; unmatched disks stay `Unknown`.
+- **Disk health:** SMART data where the driver exposes it. Health is shown as
+  Good/Warning/Critical/Unknown with the reason; unknown disks are never shown as
+  healthy.
 
 ## Storage
 
@@ -60,8 +61,8 @@ No missing sensor is ever rendered as `0`:
 
 ## Security posture
 
-- Strict Content-Security-Policy in `tauri.conf.json`.
-- Devtools disabled in release builds.
+- No WebView or scripting engine: the attack surface is the Rust process itself.
+- No shell, filesystem or network access is exposed to any interpreted layer.
 - Update packages verified by minisign signature over `SHA256SUMS` plus SHA-256.
 
 See [threat-model.md](threat-model.md) and [permissions.md](permissions.md).

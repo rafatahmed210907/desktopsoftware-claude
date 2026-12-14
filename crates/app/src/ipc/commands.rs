@@ -14,7 +14,6 @@ use core_metrics::unix_ms_now;
 use core_model::{DiskInfo, HistoryRange};
 use core_storage::{HistoryPoint, TelemetryStore};
 use serde::Serialize;
-use tauri::State;
 
 use crate::settings::{AppSettings, SettingsPatch, SettingsStore};
 
@@ -26,7 +25,6 @@ pub struct ReadyInfo {
 }
 
 /// Handshake: returns application identity to the frontend.
-#[tauri::command]
 pub fn app_ready() -> ReadyInfo {
     ReadyInfo {
         version: env!("CARGO_PKG_VERSION"),
@@ -35,27 +33,21 @@ pub fn app_ready() -> ReadyInfo {
 }
 
 /// Returns the current settings.
-#[tauri::command]
-pub fn get_settings(store: State<'_, SettingsStore>) -> AppSettings {
+pub fn get_settings(store: &SettingsStore) -> AppSettings {
     store.get()
 }
 
 /// Applies a partial settings update and returns the merged settings.
-#[tauri::command]
-pub fn update_settings(
-    store: State<'_, SettingsStore>,
-    patch: SettingsPatch,
-) -> Result<AppSettings, String> {
+pub fn update_settings(store: &SettingsStore, patch: SettingsPatch) -> Result<AppSettings, String> {
     store.update(patch).map_err(|error| error.to_string())
 }
 
 /// Returns rolled-up telemetry history for a range (oldest first).
-#[tauri::command]
 pub fn get_history(
-    app: tauri::AppHandle,
+    data_dir: &std::path::Path,
     range: HistoryRange,
 ) -> Result<Vec<HistoryPoint>, String> {
-    let path = crate::data_dir(&app).join("telemetry.sqlite3");
+    let path = data_dir.join("telemetry.sqlite3");
     let store = TelemetryStore::open(&path).map_err(|error| error.to_string())?;
     store
         .history(range, unix_ms_now())
@@ -63,7 +55,6 @@ pub fn get_history(
 }
 
 /// Lists disks with capacity and best-effort health.
-#[tauri::command]
 pub fn list_disks() -> Vec<DiskInfo> {
     let mut disks = SystemDiskProvider::new().list();
     smart::enrich(&mut disks);

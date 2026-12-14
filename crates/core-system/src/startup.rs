@@ -205,6 +205,9 @@ mod registry {
         let Some(name) = id.strip_prefix("startup-folder:") else {
             return Err(StartupError::Unknown(id.to_owned()));
         };
+        if !is_plain_file_name(name) {
+            return Err(StartupError::Unknown(id.to_owned()));
+        }
         let folder = startup_folder().ok_or_else(|| StartupError::Unknown(id.to_owned()))?;
         let disabled_dir = folder.join(".disabled");
         if enabled {
@@ -226,5 +229,47 @@ mod registry {
         std::env::var_os("APPDATA").map(|appdata| {
             std::path::PathBuf::from(appdata).join(r"Microsoft\Windows\Start Menu\Programs\Startup")
         })
+    }
+
+    /// True only for a plain file name: no separators, drive letters, "..",
+    /// or control characters that could escape the Startup folder.
+    fn is_plain_file_name(name: &str) -> bool {
+        !name.is_empty()
+            && name != "."
+            && name != ".."
+            && !name.contains(['\\', '/', ':'])
+            && !name.chars().any(char::is_control)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::is_plain_file_name;
+
+        #[test]
+        fn rejects_names_that_escape_the_folder() {
+            for name in [
+                "",
+                ".",
+                "..",
+                r"..\..\evil.lnk",
+                "sub/x.lnk",
+                r"C:\Windows\x.lnk",
+                "a\0b",
+            ] {
+                assert!(!is_plain_file_name(name), "should reject {name:?}");
+            }
+        }
+
+        #[test]
+        fn accepts_ordinary_shortcut_names() {
+            for name in [
+                "App.lnk",
+                "My App.lnk",
+                "tool.url",
+                "a-very-long-name (2).lnk",
+            ] {
+                assert!(is_plain_file_name(name), "should accept {name:?}");
+            }
+        }
     }
 }

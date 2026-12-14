@@ -3,7 +3,7 @@
 This file lists third-party projects whose code, configuration shape, or
 assets are used by or adapted into Windows All-in-One Utility. It is kept in
 sync manually for the reference configuration and generated in CI for the
-full Rust/npm dependency inventory (see `scripts/`).
+full Rust dependency inventory (see `scripts/`).
 
 ## Win11Debloat
 

@@ -61,7 +61,7 @@ impl super::DiskProvider for SystemDiskProvider {
 
 /// Explains why health is unknown on a stock, non-elevated install.
 fn health_reason() -> &'static str {
-    "SMART health needs administrator rights or vendor tooling"
+    "This drive does not expose SMART status to Windows"
 }
 
 /// Takes an optional SMART health reading and merges it into a disk list.
