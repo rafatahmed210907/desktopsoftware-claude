@@ -13,4 +13,4 @@ serde.workspace = true
 thiserror.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Shell"] }
+windows = { version = "0.101", features = ["Win32_Foundation", "Win32_UI_Shell"] }
