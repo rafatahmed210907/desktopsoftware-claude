@@ -88,7 +88,7 @@ impl AuditService {
             outcome,
             target_hash,
             risk: risk.to_owned(),
-            detail: sanitize_detail(&detail),
+            detail,
             session: self.session.clone(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
         };
@@ -104,48 +104,9 @@ impl AuditService {
     }
 }
 
-/// Keeps log lines single-line and bounded: strips control characters
-/// (including newlines) and caps the length.
-fn sanitize_detail(detail: &str) -> String {
-    const MAX: usize = 512;
-    let cleaned: String = detail
-        .chars()
-        .map(|c| if c.is_control() { ' ' } else { c })
-        .take(MAX)
-        .collect();
-    if detail.chars().count() > MAX {
-        format!("{cleaned}…")
-    } else {
-        cleaned
-    }
-}
-
 fn unix_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or_default()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::sanitize_detail;
-
-    #[test]
-    fn strips_control_characters() {
-        assert_eq!(sanitize_detail("a\nb\tc\0d"), "a b c d");
-    }
-
-    #[test]
-    fn caps_very_long_details() {
-        let long = "x".repeat(10_000);
-        let out = sanitize_detail(&long);
-        assert!(out.chars().count() <= 513);
-        assert!(out.ends_with('…'));
-    }
-
-    #[test]
-    fn leaves_ordinary_details_untouched() {
-        assert_eq!(sanitize_detail("freed 1024 bytes"), "freed 1024 bytes");
-    }
 }

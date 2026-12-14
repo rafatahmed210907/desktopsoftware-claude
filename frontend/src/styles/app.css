@@ -1,0 +1,22 @@
+@import './tokens.css';
+@import './base.css';
+@import './animations.css';
+
+/* Premium glass surface used sparingly on large panels. */
+.panel {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .glass {
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass {
+    background: #131a2d;
+  }
+}

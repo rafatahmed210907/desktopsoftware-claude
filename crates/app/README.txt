@@ -1,16 +1,15 @@
 crates/app/
 ===========
 
-Main application crate: the GPUI desktop shell, service functions, settings,
-logging and telemetry wiring.
+Main Tauri application crate: WebView2 shell, IPC commands, settings,
+logging and (in later phases) metrics, cleaner, debloat and updater.
 
 Layout
 ------
-src/lib.rs          App wiring (GPUI application, services, snapshot hand-off).
+src/lib.rs          App wiring (Tauri builder, plugins, setup).
 src/main.rs         Binary entry point.
-src/ui/             GPUI views: app shell (app.rs), text field (input.rs), theme.
-src/ipc/            Service functions the views call (cleaner, debloat, updater).
+src/ipc/            Typed commands exposed to the frontend.
 src/settings.rs     JSON settings persistence.
-src/audit.rs        Append-only audit log.
 src/logging.rs      Rotating file logging.
-src/telemetry.rs    Metrics sampler thread and SQLite writer thread.
+tauri.conf.json     Window, security/CSP and bundler configuration.
+capabilities/       Tauri ACL: the frontend gets no shell/filesystem access.

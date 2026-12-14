@@ -10,6 +10,7 @@ use std::sync::Mutex;
 
 use core_model::UpdateChannel;
 use core_update::{UpdateInfo, UpdateStatus, check, github};
+use tauri::State;
 
 /// Embedded Ed25519 public key, supplied at build time by CI/release builds.
 /// When absent, `check` still works (checks are public) but downloads fail closed.
@@ -39,11 +40,13 @@ fn channel(state: &UpdaterState) -> UpdateChannel {
     *state.channel.lock().unwrap()
 }
 
-pub fn updater_status(state: &UpdaterState) -> UpdateStatus {
+#[tauri::command]
+pub fn updater_status(state: State<'_, UpdaterState>) -> UpdateStatus {
     state.status.lock().unwrap().clone()
 }
 
-pub fn updater_set_channel(state: &UpdaterState, channel: UpdateChannel) -> UpdateStatus {
+#[tauri::command]
+pub fn updater_set_channel(state: State<'_, UpdaterState>, channel: UpdateChannel) -> UpdateStatus {
     *state.channel.lock().unwrap() = channel;
     // Changing channel invalidates any previously found update.
     let status = UpdateStatus::default();
@@ -51,8 +54,9 @@ pub fn updater_set_channel(state: &UpdaterState, channel: UpdateChannel) -> Upda
     status
 }
 
-pub fn updater_check(state: &UpdaterState) -> Result<UpdateStatus, String> {
-    if channel(state) == UpdateChannel::Off {
+#[tauri::command]
+pub fn updater_check(state: State<'_, UpdaterState>) -> Result<UpdateStatus, String> {
+    if channel(&state) == UpdateChannel::Off {
         let status = UpdateStatus {
             phase: core_update::UpdatePhase::Idle,
             detail: "Updates are turned off in Settings.".into(),
@@ -68,7 +72,7 @@ pub fn updater_check(state: &UpdaterState) -> Result<UpdateStatus, String> {
     };
     let source = github::GithubSource::new().map_err(|e| e.to_string())?;
     let result: Result<Option<UpdateInfo>, String> =
-        check(&source, env!("CARGO_PKG_VERSION"), channel(state)).map_err(|e| e.to_string());
+        check(&source, env!("CARGO_PKG_VERSION"), channel(&state)).map_err(|e| e.to_string());
     let status = match result {
         Ok(Some(info)) => UpdateStatus {
             phase: core_update::UpdatePhase::Ready,
@@ -90,6 +94,7 @@ pub fn updater_check(state: &UpdaterState) -> Result<UpdateStatus, String> {
     Ok(status)
 }
 
+#[tauri::command]
 pub fn updater_signing_configured() -> bool {
     SIGNING_KEY_HEX.is_some()
 }

@@ -1,6 +1,6 @@
 crates/app/src/ipc/
 ===================
 
-Service functions behind the UI. The GPUI views call these directly;
-arguments are still validated here (paths, plan ids, confirmation) so a
-UI bug can never hand a filesystem path or privilege straight through.
+IPC command surface. Only commands registered in invoke_handler in
+lib.rs are reachable from the WebView. Arguments are validated here;
+the WebView is never trusted with filesystem paths or privilege.

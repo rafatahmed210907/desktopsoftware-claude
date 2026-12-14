@@ -11,14 +11,12 @@ use std::sync::Mutex;
 
 use core_debloat::{DebloatBackups, apply, build_plan, catalog};
 use core_model::{AuditOutcome, DebloatItem, DebloatPlan, DebloatReport, Privilege};
+use tauri::{AppHandle, State};
 
 use crate::audit::AuditService;
 
-/// Previewed plans expire so a stale plan can't be applied later.
-const PLAN_TTL_MS: i64 = 5 * 60 * 1000;
-
 pub struct DebloatState {
-    plans: Mutex<HashMap<String, (DebloatPlan, i64)>>,
+    plans: Mutex<HashMap<String, DebloatPlan>>,
 }
 
 impl DebloatState {
@@ -26,12 +24,6 @@ impl DebloatState {
         Self {
             plans: Mutex::new(HashMap::new()),
         }
-    }
-
-    fn take_fresh(&self, plan_id: &str) -> Option<DebloatPlan> {
-        let now = core_cleaner::now_ms();
-        let (plan, created) = self.plans.lock().unwrap().remove(plan_id)?;
-        (now.saturating_sub(created) <= PLAN_TTL_MS).then_some(plan)
     }
 }
 
@@ -41,77 +33,80 @@ impl Default for DebloatState {
     }
 }
 
+#[tauri::command]
 pub fn debloat_list() -> Vec<DebloatItem> {
     catalog()
 }
 
-pub fn debloat_plan(state: &DebloatState, ids: Vec<String>) -> Result<DebloatPlan, String> {
+#[tauri::command]
+pub fn debloat_plan(
+    state: State<'_, DebloatState>,
+    ids: Vec<String>,
+) -> Result<DebloatPlan, String> {
     let plan = build_plan(&ids, core_cleaner::now_ms()).map_err(|e| e.to_string())?;
     state
         .plans
         .lock()
         .unwrap()
-        .insert(plan.plan_id.clone(), (plan.clone(), core_cleaner::now_ms()));
+        .insert(plan.plan_id.clone(), plan.clone());
     Ok(plan)
 }
 
+#[tauri::command]
 pub fn debloat_apply(
-    data_dir: &std::path::Path,
-    state: &DebloatState,
-    audit: &AuditService,
+    app: AppHandle,
+    state: State<'_, DebloatState>,
+    audit: State<'_, AuditService>,
     plan_id: String,
 ) -> Result<DebloatReport, String> {
     let plan = state
-        .take_fresh(&plan_id)
+        .plans
+        .lock()
+        .unwrap()
+        .remove(&plan_id)
         .ok_or_else(|| "unknown or expired plan; preview again".to_owned())?;
-    let backups = DebloatBackups::open(data_dir.to_path_buf());
-    let result = apply(&plan, &backups, core_cleaner::now_ms());
-    // Audit every attempt, including ones that errored before applying.
+    let backups = DebloatBackups::open(crate::data_dir(&app));
+    let report = apply(&plan, &backups, core_cleaner::now_ms()).map_err(|e| e.to_string())?;
     audit.record(
         "debloat.apply",
         "end",
         Privilege::Standard,
-        match &result {
-            Ok(report) if report.failed_count == 0 => AuditOutcome::Success,
-            Ok(_) | Err(_) => AuditOutcome::Failure,
+        if report.failed_count == 0 {
+            AuditOutcome::Success
+        } else {
+            AuditOutcome::Failure
         },
         audit.hash_path(&plan.plan_id),
         "medium",
-        match &result {
-            Ok(report) => format!(
-                "applied {} of {} tweaks",
-                report.applied_count,
-                report.receipts.len()
-            ),
-            Err(error) => format!("error={error}"),
-        },
+        format!(
+            "applied {} of {} tweaks",
+            report.applied_count,
+            report.receipts.len()
+        ),
     );
-    result.map_err(|e| e.to_string())
+    Ok(report)
 }
 
+#[tauri::command]
 pub fn debloat_revert(
-    data_dir: &std::path::Path,
-    audit: &AuditService,
+    app: AppHandle,
+    audit: State<'_, AuditService>,
     item_id: String,
 ) -> Result<bool, String> {
-    let backups = DebloatBackups::open(data_dir.to_path_buf());
-    let result = backups.revert(&item_id);
-    // Audit the attempt whether it succeeded, found nothing, or errored.
+    let backups = DebloatBackups::open(crate::data_dir(&app));
+    let reverted = backups.revert(&item_id).map_err(|e| e.to_string())?;
     audit.record(
         "debloat.revert",
         "end",
         Privilege::Standard,
-        match &result {
-            Ok(true) => AuditOutcome::Success,
-            Ok(false) => AuditOutcome::Failure,
-            Err(_) => AuditOutcome::Failure,
+        if reverted {
+            AuditOutcome::Success
+        } else {
+            AuditOutcome::Failure
         },
         audit.hash_path(&item_id),
         "medium",
-        match &result {
-            Ok(reverted) => format!("reverted={reverted}"),
-            Err(error) => format!("error={error}"),
-        },
+        format!("reverted={reverted}"),
     );
-    result.map_err(|e| e.to_string())
+    Ok(reverted)
 }

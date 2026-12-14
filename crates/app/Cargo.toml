@@ -10,15 +10,14 @@ description = "A lightweight Windows 10/11 all-in-one system utility, monitoring
 
 [lib]
 name = "utility_app"
-path = "src/lib.rs"
+crate-type = ["staticlib", "cdylib", "rlib"]
 
-[[bin]]
-name = "windows-all-in-one-utility"
-path = "src/main.rs"
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
-gpui = "0.3"
-gpui_platform = "0.3"
+tauri = { version = "2.13", features = [] }
+tauri-plugin-single-instance = "2"
 core-model = { path = "../core-model" }
 core-metrics = { path = "../core-metrics" }
 core-storage = { path = "../core-storage" }
@@ -33,5 +32,4 @@ thiserror.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 tracing-appender.workspace = true
-async-channel = "2"
 directories.workspace = true
