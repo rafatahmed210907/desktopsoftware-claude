@@ -66,7 +66,7 @@ export function ConfirmDialog({
           </button>
           <button
             type="button"
-            className="rounded-lg px-4 py-2 text-sm font-medium text-black focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+            className="rounded-lg px-4 py-2 text-sm font-medium text-[color:var(--on-accent)] focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
             style={{ background: tone === 'danger' ? 'var(--bad)' : 'var(--accent)' }}
             onClick={onConfirm}
             disabled={busy}

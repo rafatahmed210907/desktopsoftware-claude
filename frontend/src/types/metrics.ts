@@ -54,6 +54,15 @@ export type DiskHealth =
   | { status: 'critical'; reason: string }
   | { status: 'unknown'; reason: string };
 
+export interface DiskSmart {
+  temperatureC: number | null;
+  wearPercent: number | null;
+  powerOnHours: number | null;
+  readErrors: number | null;
+  writeErrors: number | null;
+  predictFailure: boolean | null;
+}
+
 export interface DiskInfo {
   id: string;
   name: string;
@@ -64,6 +73,7 @@ export interface DiskInfo {
   freeBytes: number;
   usedBytes: number;
   health: DiskHealth;
+  smart?: DiskSmart;
 }
 
 export type HistoryRange = 'fiveMinutes' | 'fifteenMinutes' | 'oneHour' | 'oneDay' | 'oneMonth' | 'oneYear';

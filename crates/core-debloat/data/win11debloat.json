@@ -1,0 +1,4972 @@
+{
+ "source": "Win11Debloat by Raphire (MIT) - registry features and bundled app list",
+ "features": [
+  {
+   "id": "w11-disabletelemetry",
+   "category": "Privacy & Suggested Content",
+   "name": "DisableTelemetry",
+   "description": "DisableTelemetry",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+     "name": "Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+     "name": "TailoredExperiencesWithDiagnosticDataEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+     "name": "HasAccepted",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Input\\TIPC",
+     "name": "Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\InputPersonalization",
+     "name": "RestrictImplicitInkCollection",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\InputPersonalization",
+     "name": "RestrictImplicitTextCollection",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\InputPersonalization\\TrainedDataStore",
+     "name": "HarvestContacts",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Personalization\\Settings",
+     "name": "AcceptedPrivacyPolicy",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
+     "name": "AllowTelemetry",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Start_TrackProgs",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+     "name": "PublishUserActivities",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+     "name": "UploadUserActivities",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Siuf\\Rules",
+     "name": "NumberOfSIUFInPeriod",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Siuf\\Rules",
+     "name": "PeriodInNanoSeconds",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+     "name": "DoNotShowFeedbackNotifications",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\International\\User Profile",
+     "name": "HttpAcceptLanguageOptOut",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat",
+     "name": "AITEnable",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "PersonalizationReportingEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "DiagnosticData",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\DiagTrack",
+     "name": "Start",
+     "value": "dword:4"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WerSvc",
+     "name": "Start",
+     "value": "dword:4"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet",
+     "name": "SubmitSamplesConsent",
+     "value": "dword:2"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+     "name": "Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Privacy",
+     "name": "TailoredExperiencesWithDiagnosticDataEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy",
+     "name": "HasAccepted",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Input\\TIPC",
+     "name": "Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\InputPersonalization",
+     "name": "RestrictImplicitInkCollection",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\InputPersonalization",
+     "name": "RestrictImplicitTextCollection",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\InputPersonalization\\TrainedDataStore",
+     "name": "HarvestContacts",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Personalization\\Settings",
+     "name": "AcceptedPrivacyPolicy",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack",
+     "name": "ShowedToastAtLevel",
+     "value": "dword:3"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
+     "name": "AllowTelemetry",
+     "value": "dword:3"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection",
+     "name": "MaxTelemetryAllowed",
+     "value": "dword:3"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Start_TrackProgs",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+     "name": "PublishUserActivities",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\System",
+     "name": "UploadUserActivities",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Siuf\\Rules",
+     "name": "NumberOfSIUFInPeriod",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Siuf\\Rules",
+     "name": "PeriodInNanoSeconds",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection",
+     "name": "DoNotShowFeedbackNotifications",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\International\\User Profile",
+     "name": "HttpAcceptLanguageOptOut",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat",
+     "name": "AITEnable",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "PersonalizationReportingEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "DiagnosticData",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\DiagTrack",
+     "name": "Start",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WerSvc",
+     "name": "Start",
+     "value": "dword:3"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\Spynet",
+     "name": "SubmitSamplesConsent",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablesuggestions",
+   "category": "Privacy & Suggested Content",
+   "name": "DisableSuggestions",
+   "description": "DisableSuggestions",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-310093Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338388Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SystemPaneSuggestionsEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Start_IrisRecommendations",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338389Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SoftLandingEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338393Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-353694Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-353696Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-353698Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\SystemSettings\\AccountNotifications",
+     "name": "EnableAccountNotifications",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
+     "name": "ScoobeSystemSettingEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowSyncProviderNotifications",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SilentInstalledAppsEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "PreInstalledAppsEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "OemPreInstalledAppsEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.Suggested",
+     "name": "Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Mobility",
+     "name": "OptedIn",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Start_AccountNotifications",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.BackupReminder",
+     "name": "Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\CDP",
+     "name": "EnablePromotionalAppsForShare",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableCopilotPinScreen",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableGetStarted",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "HideRecommendedPersonalizedSites",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-310093Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338388Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SystemPaneSuggestionsEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Start_IrisRecommendations",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338389Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SoftLandingEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338393Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-353694Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-353696Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-353698Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\SystemSettings\\AccountNotifications",
+     "name": "EnableAccountNotifications",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\UserProfileEngagement",
+     "name": "ScoobeSystemSettingEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowSyncProviderNotifications",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SilentInstalledAppsEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "PreInstalledAppsEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "OemPreInstalledAppsEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.Suggested",
+     "name": "Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Mobility",
+     "name": "OptedIn",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Start_AccountNotifications",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.BackupReminder",
+     "name": "Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsBackup",
+     "name": "DisableMonitoring",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\CDP",
+     "name": "EnablePromotionalAppsForShare",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableCopilotPinScreen",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableGetStarted",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "HideRecommendedPersonalizedSites",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablenotifications",
+   "category": "System",
+   "name": "DisableNotifications",
+   "description": "DisableNotifications",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+     "name": "ToastEnabled",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\PushNotifications",
+     "name": "ToastEnabled",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablelocationservices",
+   "category": "Privacy & Suggested Content",
+   "name": "DisableLocationServices",
+   "description": "DisableLocationServices",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors",
+     "name": "DisableLocation",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\LocationAndSensors",
+     "name": "DisableLocation",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablefindmydevice",
+   "category": "Privacy & Suggested Content",
+   "name": "DisableFindMyDevice",
+   "description": "DisableFindMyDevice",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\FindMyDevice",
+     "name": "AllowFindMyDevice",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\FindMyDevice",
+     "name": "AllowFindMyDevice",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablelockscreentips",
+   "category": "Privacy & Suggested Content",
+   "name": "DisableLockscreenTips",
+   "description": "DisableLockscreenTips",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338387Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "RotatingLockScreenOverlayEnabled",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "SubscribedContent-338387Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager",
+     "name": "RotatingLockScreenOverlayEnabled",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-enabledesktopspotlight",
+   "category": "Appearance",
+   "name": "EnableDesktopSpotlight",
+   "description": "EnableDesktopSpotlight",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableSpotlightCollectionOnDesktop",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+     "name": "{2cc5ca98-6485-489a-920e-b3e88a6ccce3}",
+     "value": "delete"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-disabledesktopspotlight",
+   "category": "Appearance",
+   "name": "DisableDesktopSpotlight",
+   "description": "DisableDesktopSpotlight",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableSpotlightCollectionOnDesktop",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+     "name": "{2cc5ca98-6485-489a-920e-b3e88a6ccce3}",
+     "value": "delete"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableSpotlightCollectionOnDesktop",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+     "name": "{2cc5ca98-6485-489a-920e-b3e88a6ccce3}",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-hidedesktopspotlighticon",
+   "category": "Appearance",
+   "name": "HideDesktopSpotlightIcon",
+   "description": "HideDesktopSpotlightIcon",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableSpotlightCollectionOnDesktop",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+     "name": "{2cc5ca98-6485-489a-920e-b3e88a6ccce3}",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\HideDesktopIcons\\NewStartPanel",
+     "name": "{2cc5ca98-6485-489a-920e-b3e88a6ccce3}",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disableedgeads",
+   "category": "Privacy & Suggested Content",
+   "name": "DisableEdgeAds",
+   "description": "DisableEdgeAds",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "NewTabPageContentEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "NewTabPageHideDefaultTopSites",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "EdgeShoppingAssistantEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "TabServicesEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "AlternateErrorPagesEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "UserFeedbackAllowed",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ShowRecommendationsEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "WalletDonationEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "HideFirstRunExperience",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ShowMicrosoftRewards",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "DefaultBrowserSettingEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "DefaultBrowserSettingsCampaignEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "SpotlightExperiencesAndRecommendationsEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ShowAcrobatSubscriptionButton",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "NewTabPageContentEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "NewTabPageHideDefaultTopSites",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "EdgeShoppingAssistantEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "TabServicesEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "AlternateErrorPagesEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "UserFeedbackAllowed",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ShowRecommendationsEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "WalletDonationEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "HideFirstRunExperience",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ShowMicrosoftRewards",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "DefaultBrowserSettingEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "DefaultBrowserSettingsCampaignEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "SpotlightExperiencesAndRecommendationsEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ShowAcrobatSubscriptionButton",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablecopilot",
+   "category": "AI",
+   "name": "DisableCopilot",
+   "description": "DisableCopilot",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowCopilotButton",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+     "name": "TurnOffWindowsCopilot",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+     "name": "TurnOffWindowsCopilot",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "CopilotPWAPin",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarCompanion",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowCopilotNudges",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked",
+     "name": "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}",
+     "value": "string:"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowCopilotButton",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+     "name": "TurnOffWindowsCopilot",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsCopilot",
+     "name": "TurnOffWindowsCopilot",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "CopilotPWAPin",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarCompanion",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowCopilotNudges",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked",
+     "name": "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablerecall",
+   "category": "AI",
+   "name": "DisableRecall",
+   "description": "DisableRecall",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableAIDataAnalysis",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableAIDataAnalysis",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "AllowRecallEnablement",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "TurnOffSavingSnapshots",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableClickToDo",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableClickToDo",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "RecallPin",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\PolicyManager\\default\\WindowsAI\\DisableAIDataAnalysis",
+     "name": "value",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableAIDataAnalysis",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableAIDataAnalysis",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "AllowRecallEnablement",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "TurnOffSavingSnapshots",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableClickToDo",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI",
+     "name": "DisableClickToDo",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "RecallPin",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disableaisvcautostart",
+   "category": "AI",
+   "name": "DisableAISvcAutoStart",
+   "description": "DisableAISvcAutoStart",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WSAIFabricSvc",
+     "name": "Start",
+     "value": "dword:3"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WSAIFabricSvc",
+     "name": "Start",
+     "value": "dword:2"
+    }
+   ]
+  },
+  {
+   "id": "w11-disabledvr",
+   "category": "Gaming",
+   "name": "DisableDVR",
+   "description": "DisableDVR",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\System\\GameConfigStore",
+     "name": "GameDVR_Enabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+     "name": "AppCaptureEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+     "name": "AllowGameDVR",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\System\\GameConfigStore",
+     "name": "GameDVR_Enabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\GameDVR",
+     "name": "AppCaptureEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\GameDVR",
+     "name": "AllowGameDVR",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablegamebarintegration",
+   "category": "Gaming",
+   "name": "DisableGameBarIntegration",
+   "description": "DisableGameBarIntegration",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\GameBar",
+     "name": "UseNexusForGameBarEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebar",
+     "name": "",
+     "value": "string:URL:ms-gamebar"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebar",
+     "name": "URL Protocol",
+     "value": "string:"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebar",
+     "name": "NoOpenWith",
+     "value": "string:"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebar\\shell\\open\\command",
+     "name": "",
+     "value": "string:%SystemRoot%/System32/systray.exe"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebarservices",
+     "name": "",
+     "value": "string:URL:ms-gamebarservices"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebarservices",
+     "name": "URL Protocol",
+     "value": "string:"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebarservices",
+     "name": "NoOpenWith",
+     "value": "string:"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebarservices\\shell\\open\\command",
+     "name": "",
+     "value": "string:%SystemRoot%/System32/systray.exe"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\GameBar",
+     "name": "UseNexusForGameBarEnabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebar",
+     "name": "",
+     "value": "string:URL:ms-gamebar"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebar",
+     "name": "URL Protocol",
+     "value": "string:"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebar",
+     "name": "NoOpenWith",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebar\\shell\\open\\command",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebarservices",
+     "name": "",
+     "value": "string:URL:ms-gamebarservices"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebarservices",
+     "name": "URL Protocol",
+     "value": "string:"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebarservices",
+     "name": "NoOpenWith",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\ms-gamebarservices\\shell\\open\\command",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablestartrecommended",
+   "category": "Start Menu & Search",
+   "name": "DisableStartRecommended",
+   "description": "DisableStartRecommended",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "HideRecommendedSection",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "HideRecommendedSection",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "HideRecommendedSection",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\Start",
+     "name": "HideRecommendedSection",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\PolicyManager\\current\\device\\Education",
+     "name": "IsEducationEnvironment",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Start_Layout",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablestartallapps",
+   "category": "Start Menu & Search",
+   "name": "DisableStartAllApps",
+   "description": "DisableStartAllApps",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoStartMenuMorePrograms",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoStartMenuMorePrograms",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoStartMenuMorePrograms",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablestartphonelink",
+   "category": "Start Menu & Search",
+   "name": "DisableStartPhoneLink",
+   "description": "DisableStartPhoneLink",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Start\\Companions\\Microsoft.YourPhone_8wekyb3d8bbwe",
+     "name": "IsEnabled",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Start\\Companions\\Microsoft.YourPhone_8wekyb3d8bbwe",
+     "name": "IsEnabled",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablebing",
+   "category": "Start Menu & Search",
+   "name": "DisableBing",
+   "description": "DisableBing",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "DisableSearchBoxSuggestions",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+     "name": "AllowCortana",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+     "name": "CortanaConsent",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "DisableSearchBoxSuggestions",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+     "name": "AllowCortana",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+     "name": "CortanaConsent",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablestartwebview2",
+   "category": "Start Menu & Search",
+   "name": "DisableStartWebView2",
+   "description": "DisableStartWebView2",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260",
+     "name": "EnabledState",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablesettings365ads",
+   "category": "Privacy & Suggested Content",
+   "name": "DisableSettings365Ads",
+   "description": "DisableSettings365Ads",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableConsumerAccountStateContent",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableConsumerAccountStateContent",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablesettingshome",
+   "category": "Other",
+   "name": "DisableSettingsHome",
+   "description": "DisableSettingsHome",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "SettingsPageVisibility",
+     "value": "string:hide:home"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "SettingsPageVisibility",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disableedgeai",
+   "category": "AI",
+   "name": "DisableEdgeAI",
+   "description": "DisableEdgeAI",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "CopilotCDPPageContext",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "CopilotPageContext",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "HubsSidebarEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "Microsoft365CopilotChatIconEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "EdgeEntraCopilotPageContext",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "EdgeHistoryAISearchEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ComposeInlineEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "GenAILocalFoundationalModelSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "NewTabPageBingChatEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "BuiltInAIAPIsEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "AIGenThemesEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ShareBrowsingHistoryWithCopilotSearchAllowed",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "CopilotCDPPageContext",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "CopilotPageContext",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "HubsSidebarEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "Microsoft365CopilotChatIconEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "EdgeEntraCopilotPageContext",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "EdgeHistoryAISearchEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ComposeInlineEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "GenAILocalFoundationalModelSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "NewTabPageBingChatEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "BuiltInAIAPIsEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "AIGenThemesEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "ShareBrowsingHistoryWithCopilotSearchAllowed",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablechromeai",
+   "category": "AI",
+   "name": "DisableChromeAI",
+   "description": "DisableChromeAI",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "AIModeSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "AutofillPredictionSettings",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "ChromeSuggestionsSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "CreateThemesSettings",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "DevToolsGenAiSettings",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "FindAndFillWithGeminiSettings",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "GeminiSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "GeminiSparkSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "GenAILocalFoundationalModelSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "HelpMeWriteSettings",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "HistorySearchSettings",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "SearchContentSharingSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "SmartTabSharingSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "TabCompareSettings",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "ThirdPartyAiChatSettings",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "VoiceTypingSettings",
+     "value": "dword:2"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "AIModeSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "AutofillPredictionSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "ChromeSuggestionsSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "CreateThemesSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "DevToolsGenAiSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "FindAndFillWithGeminiSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "GeminiSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "GeminiSparkSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "GenAILocalFoundationalModelSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "HelpMeWriteSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "HistorySearchSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "SearchContentSharingSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "SmartTabSharingSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "TabCompareSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "ThirdPartyAiChatSettings",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Google\\Chrome",
+     "name": "VoiceTypingSettings",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablepaintai",
+   "category": "AI",
+   "name": "DisablePaintAI",
+   "description": "DisablePaintAI",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableCocreator",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableGenerativeFill",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableImageCreator",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableGenerativeErase",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableRemoveBackground",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableCocreator",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableGenerativeFill",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableImageCreator",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableGenerativeErase",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint",
+     "name": "DisableRemoveBackground",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablenotepadai",
+   "category": "AI",
+   "name": "DisableNotepadAI",
+   "description": "DisableNotepadAI",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\WindowsNotepad",
+     "name": "DisableAIFeatures",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\WindowsNotepad",
+     "name": "DisableAIFeatures",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-enabledarkmode",
+   "category": "Appearance",
+   "name": "EnableDarkMode",
+   "description": "EnableDarkMode",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+     "name": "AppsUseLightTheme",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+     "name": "SystemUsesLightTheme",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+     "name": "AppsUseLightTheme",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+     "name": "SystemUsesLightTheme",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-revertcontextmenu",
+   "category": "System",
+   "name": "RevertContextMenu",
+   "description": "RevertContextMenu",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\\InprocServer32",
+     "name": "",
+     "value": "string:"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{51668040-5e31-4023-bbe3-149163bd80f1}\\InprocServer32",
+     "name": "",
+     "value": "string:"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{51668040-5e31-4023-bbe3-149163bd80f1}",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablemouseacceleration",
+   "category": "System",
+   "name": "DisableMouseAcceleration",
+   "description": "DisableMouseAcceleration",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Mouse",
+     "name": "MouseSpeed",
+     "value": "string:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Mouse",
+     "name": "MouseThreshold1",
+     "value": "string:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Mouse",
+     "name": "MouseThreshold2",
+     "value": "string:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Mouse",
+     "name": "MouseSpeed",
+     "value": "string:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Mouse",
+     "name": "MouseThreshold1",
+     "value": "string:6"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Mouse",
+     "name": "MouseThreshold2",
+     "value": "string:10"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablestickykeys",
+   "category": "System",
+   "name": "DisableStickyKeys",
+   "description": "DisableStickyKeys",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Accessibility\\StickyKeys",
+     "name": "Flags",
+     "value": "string:506"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Accessibility\\StickyKeys",
+     "name": "Flags",
+     "value": "string:510"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablewindowsnapping",
+   "category": "Multi-tasking",
+   "name": "DisableWindowSnapping",
+   "description": "DisableWindowSnapping",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Desktop",
+     "name": "WindowArrangementActive",
+     "value": "string:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Desktop",
+     "name": "WindowArrangementActive",
+     "value": "string:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablesnapassist",
+   "category": "Multi-tasking",
+   "name": "DisableSnapAssist",
+   "description": "DisableSnapAssist",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "SnapAssist",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "SnapAssist",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablesnaplayouts",
+   "category": "Multi-tasking",
+   "name": "DisableSnapLayouts",
+   "description": "DisableSnapLayouts",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "EnableSnapBar",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "EnableSnapAssistFlyout",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "EnableSnapBar",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "EnableSnapAssistFlyout",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-hidetabsinalttab",
+   "category": "Multi-tasking",
+   "name": "HideTabsInAltTab",
+   "description": "HideTabsInAltTab",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MultiTaskingAltTabFilter",
+     "value": "dword:3"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-show3tabsinalttab",
+   "category": "Multi-tasking",
+   "name": "Show3TabsInAltTab",
+   "description": "Show3TabsInAltTab",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MultiTaskingAltTabFilter",
+     "value": "dword:2"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-show5tabsinalttab",
+   "category": "Multi-tasking",
+   "name": "Show5TabsInAltTab",
+   "description": "Show5TabsInAltTab",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MultiTaskingAltTabFilter",
+     "value": "dword:1"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-show20tabsinalttab",
+   "category": "Multi-tasking",
+   "name": "Show20TabsInAltTab",
+   "description": "Show20TabsInAltTab",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MultiTaskingAltTabFilter",
+     "value": "dword:0"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-taskbaralignleft",
+   "category": "Taskbar",
+   "name": "TaskbarAlignLeft",
+   "description": "TaskbarAlignLeft",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarAl",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarAl",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-hidesearchtb",
+   "category": "Taskbar",
+   "name": "HideSearchTb",
+   "description": "HideSearchTb",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+     "name": "SearchboxTaskbarMode",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+     "name": "SearchboxTaskbarMode",
+     "value": "dword:2"
+    }
+   ]
+  },
+  {
+   "id": "w11-showsearchicontb",
+   "category": "Taskbar",
+   "name": "ShowSearchIconTb",
+   "description": "ShowSearchIconTb",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+     "name": "SearchboxTaskbarMode",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+     "name": "SearchboxTaskbarMode",
+     "value": "dword:2"
+    }
+   ]
+  },
+  {
+   "id": "w11-showsearchlabeltb",
+   "category": "Taskbar",
+   "name": "ShowSearchLabelTb",
+   "description": "ShowSearchLabelTb",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+     "name": "SearchboxTaskbarMode",
+     "value": "dword:3"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+     "name": "SearchboxTaskbarMode",
+     "value": "dword:2"
+    }
+   ]
+  },
+  {
+   "id": "w11-showsearchboxtb",
+   "category": "Taskbar",
+   "name": "ShowSearchBoxTb",
+   "description": "ShowSearchBoxTb",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Search",
+     "name": "SearchboxTaskbarMode",
+     "value": "dword:2"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-hidetaskview",
+   "category": "Taskbar",
+   "name": "HideTaskview",
+   "description": "HideTaskview",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowTaskViewButton",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowTaskViewButton",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-hidechat",
+   "category": "Taskbar",
+   "name": "HideChat",
+   "description": "HideChat",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarMn",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "HideSCAMeetNow",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarMn",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "HideSCAMeetNow",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablestoragesense",
+   "category": "System",
+   "name": "DisableStorageSense",
+   "description": "DisableStorageSense",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+     "name": "01",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\StorageSense\\Parameters\\StoragePolicy",
+     "name": "01",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablestartupdelay",
+   "category": "System",
+   "name": "DisableStartupDelay",
+   "description": "DisableStartupDelay",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+     "name": "Startupdelayinmsec",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+     "name": "WaitForIdleState",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+     "name": "Startupdelayinmsec",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Serialize",
+     "name": "WaitForIdleState",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablefaststartup",
+   "category": "System",
+   "name": "DisableFastStartup",
+   "description": "DisableFastStartup",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+     "name": "HiberbootEnabled",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager\\Power",
+     "name": "HiberbootEnabled",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablelockscreen",
+   "category": "System",
+   "name": "DisableLockScreen",
+   "description": "DisableLockScreen",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization",
+     "name": "NoLockScreen",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Personalization",
+     "name": "NoLockScreen",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablebitlockerautoencryption",
+   "category": "System",
+   "name": "DisableBitlockerAutoEncryption",
+   "description": "DisableBitlockerAutoEncryption",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\BitLocker",
+     "name": "PreventDeviceEncryption",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\BitLocker",
+     "name": "PreventDeviceEncryption",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablemodernstandbynetworking",
+   "category": "System",
+   "name": "DisableModernStandbyNetworking",
+   "description": "DisableModernStandbyNetworking",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+     "name": "ACSettingIndex",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+     "name": "DCSettingIndex",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+     "name": "ACSettingIndex",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9",
+     "name": "DCSettingIndex",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-enableendtask",
+   "category": "Taskbar",
+   "name": "EnableEndTask",
+   "description": "EnableEndTask",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+     "name": "TaskbarEndTask",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\TaskbarDeveloperSettings",
+     "name": "TaskbarEndTask",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-enablelastactiveclick",
+   "category": "Taskbar",
+   "name": "EnableLastActiveClick",
+   "description": "EnableLastActiveClick",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LastActiveClick",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LastActiveClick",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-combinetaskbaralways",
+   "category": "Taskbar",
+   "name": "CombineTaskbarAlways",
+   "description": "CombineTaskbarAlways",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarGlomLevel",
+     "value": "dword:0"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-combinemmtaskbaralways",
+   "category": "Taskbar",
+   "name": "CombineMMTaskbarAlways",
+   "description": "CombineMMTaskbarAlways",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarGlomLevel",
+     "value": "dword:0"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-combinetaskbarwhenfull",
+   "category": "Taskbar",
+   "name": "CombineTaskbarWhenFull",
+   "description": "CombineTaskbarWhenFull",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarGlomLevel",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarGlomLevel",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-combinemmtaskbarwhenfull",
+   "category": "Taskbar",
+   "name": "CombineMMTaskbarWhenFull",
+   "description": "CombineMMTaskbarWhenFull",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarGlomLevel",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarGlomLevel",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-combinetaskbarnever",
+   "category": "Taskbar",
+   "name": "CombineTaskbarNever",
+   "description": "CombineTaskbarNever",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarGlomLevel",
+     "value": "dword:2"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "TaskbarGlomLevel",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-combinemmtaskbarnever",
+   "category": "Taskbar",
+   "name": "CombineMMTaskbarNever",
+   "description": "CombineMMTaskbarNever",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarGlomLevel",
+     "value": "dword:2"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarGlomLevel",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-mmtaskbarmodeall",
+   "category": "Taskbar",
+   "name": "MMTaskbarModeAll",
+   "description": "MMTaskbarModeAll",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarMode",
+     "value": "dword:0"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-mmtaskbarmodemainactive",
+   "category": "Taskbar",
+   "name": "MMTaskbarModeMainActive",
+   "description": "MMTaskbarModeMainActive",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarMode",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarMode",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-mmtaskbarmodeactive",
+   "category": "Taskbar",
+   "name": "MMTaskbarModeActive",
+   "description": "MMTaskbarModeActive",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarMode",
+     "value": "dword:2"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "MMTaskbarMode",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-explorertohome",
+   "category": "File Explorer",
+   "name": "ExplorerToHome",
+   "description": "ExplorerToHome",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LaunchTo",
+     "value": "dword:2"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-explorertothispc",
+   "category": "File Explorer",
+   "name": "ExplorerToThisPC",
+   "description": "ExplorerToThisPC",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LaunchTo",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LaunchTo",
+     "value": "dword:2"
+    }
+   ]
+  },
+  {
+   "id": "w11-explorertodownloads",
+   "category": "File Explorer",
+   "name": "ExplorerToDownloads",
+   "description": "ExplorerToDownloads",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LaunchTo",
+     "value": "dword:3"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LaunchTo",
+     "value": "dword:2"
+    }
+   ]
+  },
+  {
+   "id": "w11-explorertoonedrive",
+   "category": "File Explorer",
+   "name": "ExplorerToOneDrive",
+   "description": "ExplorerToOneDrive",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LaunchTo",
+     "value": "dword:4"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "LaunchTo",
+     "value": "dword:2"
+    }
+   ]
+  },
+  {
+   "id": "w11-showknownfileext",
+   "category": "File Explorer",
+   "name": "ShowKnownFileExt",
+   "description": "ShowKnownFileExt",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "HideFileExt",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "HideFileExt",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-showhiddenfolders",
+   "category": "File Explorer",
+   "name": "ShowHiddenFolders",
+   "description": "ShowHiddenFolders",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Hidden",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "Hidden",
+     "value": "dword:2"
+    }
+   ]
+  },
+  {
+   "id": "w11-hideduplidrive",
+   "category": "File Explorer",
+   "name": "HideDupliDrive",
+   "description": "HideDupliDrive",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\DelegateFolders\\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Desktop\\NameSpace\\DelegateFolders\\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}",
+     "name": "",
+     "value": "string:Removable Drives"
+    }
+   ]
+  },
+  {
+   "id": "w11-hidehome",
+   "category": "File Explorer",
+   "name": "HideHome",
+   "description": "HideHome",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+     "name": "",
+     "value": "string:CLSID_MSGraphHomeFolder"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+     "name": "System.IsPinnedToNameSpaceTree",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "CheckedValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "DefaultValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "HKeyRoot",
+     "value": "dword:2147483649"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "Id",
+     "value": "dword:13"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "RegPath",
+     "value": "string:Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "Text",
+     "value": "string:Show Home"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "Type",
+     "value": "string:checkbox"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "UncheckedValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "ValueName",
+     "value": "string:System.IsPinnedToNameSpaceTree"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+     "name": "",
+     "value": "string:CLSID_MSGraphHomeFolder"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}",
+     "name": "System.IsPinnedToNameSpaceTree",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "CheckedValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "DefaultValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "HKeyRoot",
+     "value": "dword:2147483649"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "Id",
+     "value": "dword:13"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "RegPath",
+     "value": "string:Software\\Classes\\CLSID\\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "Text",
+     "value": "string:Show Home"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "Type",
+     "value": "string:checkbox"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "UncheckedValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowHome",
+     "name": "ValueName",
+     "value": "string:System.IsPinnedToNameSpaceTree"
+    }
+   ]
+  },
+  {
+   "id": "w11-hidegallery",
+   "category": "File Explorer",
+   "name": "HideGallery",
+   "description": "HideGallery",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}",
+     "name": "System.IsPinnedToNameSpaceTree",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "CheckedValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "DefaultValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "HKeyRoot",
+     "value": "dword:2147483649"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "Id",
+     "value": "dword:13"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "RegPath",
+     "value": "string:Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "Text",
+     "value": "string:Show Gallery"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "Type",
+     "value": "string:checkbox"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "UncheckedValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "ValueName",
+     "value": "string:System.IsPinnedToNameSpaceTree"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}",
+     "name": "System.IsPinnedToNameSpaceTree",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "CheckedValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "DefaultValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "HKeyRoot",
+     "value": "dword:2147483649"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "Id",
+     "value": "dword:13"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "RegPath",
+     "value": "string:Software\\Classes\\CLSID\\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "Text",
+     "value": "string:Show Gallery"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "Type",
+     "value": "string:checkbox"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "UncheckedValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowGallery",
+     "name": "ValueName",
+     "value": "string:System.IsPinnedToNameSpaceTree"
+    }
+   ]
+  },
+  {
+   "id": "w11-disabletransparency",
+   "category": "Appearance",
+   "name": "DisableTransparency",
+   "description": "DisableTransparency",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+     "name": "EnableTransparency",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize",
+     "name": "EnableTransparency",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disableanimations",
+   "category": "Appearance",
+   "name": "DisableAnimations",
+   "description": "DisableAnimations",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Desktop",
+     "name": "UserPreferencesMask",
+     "value": "binary:90,12,07,80,10,00,00,00"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Desktop",
+     "name": "UserPreferencesMask",
+     "value": "binary:9e,1e,07,80,12,00,00,00"
+    }
+   ]
+  },
+  {
+   "id": "w11-disableupdateasap",
+   "category": "Windows Update",
+   "name": "DisableUpdateASAP",
+   "description": "DisableUpdateASAP",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings",
+     "name": "IsContinuousInnovationOptedIn",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings",
+     "name": "IsContinuousInnovationOptedIn",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-preventupdateautoreboot",
+   "category": "Windows Update",
+   "name": "PreventUpdateAutoReboot",
+   "description": "PreventUpdateAutoReboot",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+     "name": "NoAutoRebootWithLoggedOnUsers",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+     "name": "AUOptions",
+     "value": "dword:4"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+     "name": "NoAutoRebootWithLoggedOnUsers",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU",
+     "name": "AUOptions",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-disabledriverupdates",
+   "category": "Windows Update",
+   "name": "DisableDriverUpdates",
+   "description": "DisableDriverUpdates",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+     "name": "ExcludeWUDriversInQualityUpdate",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching",
+     "name": "SearchOrderConfig",
+     "value": "dword:3"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\WindowsUpdate\\UpdatePolicy\\PolicyState",
+     "name": "ExcludeWUDrivers",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate",
+     "name": "ExcludeWUDriversInQualityUpdate",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\DriverSearching",
+     "name": "SearchOrderConfig",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\WindowsUpdate\\UpdatePolicy\\PolicyState",
+     "name": "ExcludeWUDrivers",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-disabledeliveryoptimization",
+   "category": "Windows Update",
+   "name": "DisableDeliveryOptimization",
+   "description": "DisableDeliveryOptimization",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_USERS\\S-1-5-20\\Software\\Microsoft\\Windows\\CurrentVersion\\DeliveryOptimization\\Settings",
+     "name": "DownloadMode",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_USERS\\S-1-5-20\\Software\\Microsoft\\Windows\\CurrentVersion\\DeliveryOptimization\\Settings",
+     "name": "DownloadMode",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-disabledeviceautoappdownload",
+   "category": "Windows Update",
+   "name": "DisableDeviceAutoAppDownload",
+   "description": "DisableDeviceAutoAppDownload",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata",
+     "name": "PreventDeviceMetadataFromNetwork",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer",
+     "name": "DisableCoInstallers",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+     "name": "DisableWpbtExecution",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Device Metadata",
+     "name": "PreventDeviceMetadataFromNetwork",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Device Installer",
+     "name": "DisableCoInstallers",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\Session Manager",
+     "name": "DisableWpbtExecution",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-hideonedrive",
+   "category": "File Explorer",
+   "name": "HideOnedrive",
+   "description": "HideOnedrive",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}",
+     "name": "System.IsPinnedToNameSpaceTree",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "CheckedValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "DefaultValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "HKeyRoot",
+     "value": "dword:2147483649"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "Id",
+     "value": "dword:13"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "RegPath",
+     "value": "string:Software\\Classes\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "Text",
+     "value": "string:Show OneDrive"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "Type",
+     "value": "string:checkbox"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "UncheckedValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "ValueName",
+     "value": "string:System.IsPinnedToNameSpaceTree"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Classes\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}",
+     "name": "System.IsPinnedToNameSpaceTree",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "CheckedValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "DefaultValue",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "HKeyRoot",
+     "value": "dword:2147483649"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "Id",
+     "value": "dword:13"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "RegPath",
+     "value": "string:Software\\Classes\\CLSID\\{018D5C66-4533-4307-9B53-224DE2ED1FE6}"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "Text",
+     "value": "string:Show OneDrive"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "Type",
+     "value": "string:checkbox"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "UncheckedValue",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced\\NavPane\\ShowOneDrive",
+     "name": "ValueName",
+     "value": "string:System.IsPinnedToNameSpaceTree"
+    }
+   ]
+  },
+  {
+   "id": "w11-hide3dobjects",
+   "category": "File Explorer",
+   "name": "Hide3dObjects",
+   "description": "Hide3dObjects",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{0DB7E03F-FC29-4DC6-9020-FF41B59E513A}",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{0DB7E03F-FC29-4DC6-9020-FF41B59E513A}",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-hidemusic",
+   "category": "File Explorer",
+   "name": "HideMusic",
+   "description": "HideMusic",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Wow6432Node\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-addfolderstothispc",
+   "category": "File Explorer",
+   "name": "AddFoldersToThisPC",
+   "description": "AddFoldersToThisPC",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+     "name": "HideIfEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+     "name": "HiddenByDefault",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{d3162b92-9365-467a-956b-92703aca08af}",
+     "name": "HideIfEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{d3162b92-9365-467a-956b-92703aca08af}",
+     "name": "HiddenByDefault",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{088e3905-0323-4b02-9826-5d99428e115f}",
+     "name": "HideIfEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{088e3905-0323-4b02-9826-5d99428e115f}",
+     "name": "HiddenByDefault",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}",
+     "name": "HideIfEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{1CF1260C-4DD0-4ebb-811F-33C572699FDE}",
+     "name": "HiddenByDefault",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}",
+     "name": "HiddenByDefault",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{24ad3ad4-a569-4530-98e1-ab02f9417aa8}",
+     "name": "HideIfEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{24ad3ad4-a569-4530-98e1-ab02f9417aa8}",
+     "name": "HiddenByDefault",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}",
+     "name": "HideIfEnabled",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}",
+     "name": "HiddenByDefault",
+     "value": "dword:0"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+     "name": "HideIfEnabled",
+     "value": "dword:36354489"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}",
+     "name": "HiddenByDefault",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{d3162b92-9365-467a-956b-92703aca08af}",
+     "name": "HideIfEnabled",
+     "value": "dword:36354489"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{d3162b92-9365-467a-956b-92703aca08af}",
+     "name": "HiddenByDefault",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{088e3905-0323-4b02-9826-5d99428e115f}",
+     "name": "HideIfEnabled",
+     "value": "dword:36354489"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{088e3905-0323-4b02-9826-5d99428e115f}",
+     "name": "HiddenByDefault",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}",
+     "name": "HideIfEnabled",
+     "value": "dword:36354489"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{1CF1260C-4DD0-4ebb-811F-33C572699FDE}",
+     "name": "HiddenByDefault",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{3dfdf296-dbec-4fb4-81d1-6a3438bcf4de}",
+     "name": "HiddenByDefault",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{24ad3ad4-a569-4530-98e1-ab02f9417aa8}",
+     "name": "HideIfEnabled",
+     "value": "dword:36354489"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{24ad3ad4-a569-4530-98e1-ab02f9417aa8}",
+     "name": "HiddenByDefault",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}",
+     "name": "HideIfEnabled",
+     "value": "dword:36354489"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\MyComputer\\NameSpace\\{f86fa3ab-70d2-4fc7-9c99-fcbf05467f3a}",
+     "name": "HiddenByDefault",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "w11-hideincludeinlibrary",
+   "category": "File Explorer",
+   "name": "HideIncludeInLibrary",
+   "description": "HideIncludeInLibrary",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CLASSES_ROOT\\Folder\\ShellEx\\ContextMenuHandlers\\Library Location",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\Folder\\ShellEx\\ContextMenuHandlers\\Library Location",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CLASSES_ROOT\\Folder\\ShellEx\\ContextMenuHandlers\\Library Location",
+     "name": "",
+     "value": "string:{3dad6c5d-2167-4cae-9914-f99e41c12cfa}"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Classes\\Folder\\ShellEx\\ContextMenuHandlers\\Library Location",
+     "name": "",
+     "value": "string:{3dad6c5d-2167-4cae-9914-f99e41c12cfa}"
+    }
+   ]
+  },
+  {
+   "id": "w11-hidegiveaccessto",
+   "category": "File Explorer",
+   "name": "HideGiveAccessTo",
+   "description": "HideGiveAccessTo",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CLASSES_ROOT\\*\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\Directory\\Background\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\Directory\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\Drive\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\LibraryFolder\\background\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "@",
+     "value": "deleteKey"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\UserLibraryFolder\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CLASSES_ROOT\\*\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "",
+     "value": "string:{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\Directory\\Background\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "",
+     "value": "string:{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\Directory\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "",
+     "value": "string:{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\Drive\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "",
+     "value": "string:{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\LibraryFolder\\background\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "",
+     "value": "string:{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+    },
+    {
+     "key": "HKEY_CLASSES_ROOT\\UserLibraryFolder\\shellex\\ContextMenuHandlers\\Sharing",
+     "name": "",
+     "value": "string:{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoInplaceSharing",
+     "value": "delete"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Shell Extensions\\Blocked",
+     "name": "{f81e9010-6ea4-11ce-a7ff-00aa003ca9f6}",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-hideshare",
+   "category": "File Explorer",
+   "name": "HideShare",
+   "description": "HideShare",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CLASSES_ROOT\\*\\shellex\\ContextMenuHandlers\\ModernSharing",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CLASSES_ROOT\\*\\shellex\\ContextMenuHandlers\\ModernSharing",
+     "name": "",
+     "value": "string:{e2bf9676-5f8f-435c-97eb-11607a5bedf7}"
+    }
+   ]
+  },
+  {
+   "id": "w11-disablebravebloat",
+   "category": "Other",
+   "name": "DisableBraveBloat",
+   "description": "DisableBraveBloat",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\Software\\Policies\\BraveSoftware\\Brave",
+     "name": "BraveVPNDisabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\Software\\Policies\\BraveSoftware\\Brave",
+     "name": "BraveWalletDisabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\Software\\Policies\\BraveSoftware\\Brave",
+     "name": "BraveAIChatEnabled",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\Software\\Policies\\BraveSoftware\\Brave",
+     "name": "BraveRewardsDisabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\Software\\Policies\\BraveSoftware\\Brave",
+     "name": "BraveTalkDisabled",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_LOCAL_MACHINE\\Software\\Policies\\BraveSoftware\\Brave",
+     "name": "BraveNewsDisabled",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\Software\\Policies\\BraveSoftware\\Brave",
+     "name": "@",
+     "value": "deleteKey"
+    }
+   ]
+  },
+  {
+   "id": "w11-showdrivelettersfirst",
+   "category": "File Explorer",
+   "name": "ShowDriveLettersFirst",
+   "description": "ShowDriveLettersFirst",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+     "name": "ShowDriveLettersFirst",
+     "value": "dword:4"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+     "name": "ShowDriveLettersFirst",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-showdriveletterslast",
+   "category": "File Explorer",
+   "name": "ShowDriveLettersLast",
+   "description": "ShowDriveLettersLast",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+     "name": "ShowDriveLettersFirst",
+     "value": "dword:0"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-shownetworkdrivelettersfirst",
+   "category": "File Explorer",
+   "name": "ShowNetworkDriveLettersFirst",
+   "description": "ShowNetworkDriveLettersFirst",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+     "name": "ShowDriveLettersFirst",
+     "value": "dword:1"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+     "name": "ShowDriveLettersFirst",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-hidedriveletters",
+   "category": "File Explorer",
+   "name": "HideDriveLetters",
+   "description": "HideDriveLetters",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+     "name": "ShowDriveLettersFirst",
+     "value": "dword:2"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer",
+     "name": "ShowDriveLettersFirst",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "w11-startallappscategory",
+   "category": "Start Menu & Search",
+   "name": "StartAllAppsCategory",
+   "description": "StartAllAppsCategory",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Start",
+     "name": "AllAppsViewMode",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoStartMenuMorePrograms",
+     "value": "delete"
+    }
+   ],
+   "undo": []
+  },
+  {
+   "id": "w11-startallappsgrid",
+   "category": "Start Menu & Search",
+   "name": "StartAllAppsGrid",
+   "description": "StartAllAppsGrid",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Start",
+     "name": "AllAppsViewMode",
+     "value": "dword:1"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoStartMenuMorePrograms",
+     "value": "delete"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Start",
+     "name": "AllAppsViewMode",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoStartMenuMorePrograms",
+     "value": "delete"
+    }
+   ]
+  },
+  {
+   "id": "w11-startallappslist",
+   "category": "Start Menu & Search",
+   "name": "StartAllAppsList",
+   "description": "StartAllAppsList",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Start",
+     "name": "AllAppsViewMode",
+     "value": "dword:2"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoStartMenuMorePrograms",
+     "value": "delete"
+    }
+   ],
+   "undo": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Start",
+     "name": "AllAppsViewMode",
+     "value": "dword:0"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer",
+     "name": "NoStartMenuMorePrograms",
+     "value": "delete"
+    }
+   ]
+  }
+ ],
+ "apps": [
+  {
+   "id": "appx-clipchamp.clipchamp",
+   "category": "Bundled apps",
+   "name": "Clipchamp.Clipchamp",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Clipchamp.Clipchamp"
+  },
+  {
+   "id": "appx-microsoft.3dbuilder",
+   "category": "Bundled apps",
+   "name": "Microsoft.3DBuilder",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.3DBuilder"
+  },
+  {
+   "id": "appx-microsoft.549981c3f5f10",
+   "category": "Bundled apps",
+   "name": "Microsoft.549981C3F5F10",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.549981C3F5F10"
+  },
+  {
+   "id": "appx-microsoft.bingfinance",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingFinance",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.BingFinance"
+  },
+  {
+   "id": "appx-microsoft.bingfoodanddrink",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingFoodAndDrink",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.BingFoodAndDrink"
+  },
+  {
+   "id": "appx-microsoft.binghealthandfitness",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingHealthAndFitness",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.BingHealthAndFitness"
+  },
+  {
+   "id": "appx-microsoft.bingnews",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingNews",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.BingNews"
+  },
+  {
+   "id": "appx-microsoft.bingsports",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingSports",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.BingSports"
+  },
+  {
+   "id": "appx-microsoft.bingtranslator",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingTranslator",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.BingTranslator"
+  },
+  {
+   "id": "appx-microsoft.bingtravel",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingTravel",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.BingTravel"
+  },
+  {
+   "id": "appx-microsoft.bingweather",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingWeather",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.BingWeather"
+  },
+  {
+   "id": "appx-microsoft.windows.aihub",
+   "category": "Bundled apps",
+   "name": "Microsoft.Windows.AIHub",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Windows.AIHub"
+  },
+  {
+   "id": "appx-microsoft.pcmanager-microsoft.microsoftpcmanager",
+   "category": "Bundled apps",
+   "name": "Microsoft.PCManager,Microsoft.MicrosoftPCManager",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.PCManager,Microsoft.MicrosoftPCManager"
+  },
+  {
+   "id": "appx-microsoft.getstarted",
+   "category": "Bundled apps",
+   "name": "Microsoft.Getstarted",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Getstarted"
+  },
+  {
+   "id": "appx-microsoft.messaging",
+   "category": "Bundled apps",
+   "name": "Microsoft.Messaging",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Messaging"
+  },
+  {
+   "id": "appx-microsoft.microsoft3dviewer",
+   "category": "Bundled apps",
+   "name": "Microsoft.Microsoft3DViewer",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Microsoft3DViewer"
+  },
+  {
+   "id": "appx-microsoft.microsoftjournal",
+   "category": "Bundled apps",
+   "name": "Microsoft.MicrosoftJournal",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.MicrosoftJournal"
+  },
+  {
+   "id": "appx-microsoft.microsoftofficehub",
+   "category": "Bundled apps",
+   "name": "Microsoft.MicrosoftOfficeHub",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.MicrosoftOfficeHub"
+  },
+  {
+   "id": "appx-microsoft.microsoftpowerbiforwindows",
+   "category": "Bundled apps",
+   "name": "Microsoft.MicrosoftPowerBIForWindows",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.MicrosoftPowerBIForWindows"
+  },
+  {
+   "id": "appx-microsoft.microsoftsolitairecollection",
+   "category": "Bundled apps",
+   "name": "Microsoft.MicrosoftSolitaireCollection",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.MicrosoftSolitaireCollection"
+  },
+  {
+   "id": "appx-microsoft.microsoftstickynotes",
+   "category": "Bundled apps",
+   "name": "Microsoft.MicrosoftStickyNotes",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.MicrosoftStickyNotes"
+  },
+  {
+   "id": "appx-microsoft.mixedreality.portal",
+   "category": "Bundled apps",
+   "name": "Microsoft.MixedReality.Portal",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.MixedReality.Portal"
+  },
+  {
+   "id": "appx-microsoft.networkspeedtest",
+   "category": "Bundled apps",
+   "name": "Microsoft.NetworkSpeedTest",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.NetworkSpeedTest"
+  },
+  {
+   "id": "appx-microsoft.office.onenote",
+   "category": "Bundled apps",
+   "name": "Microsoft.Office.OneNote",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Office.OneNote"
+  },
+  {
+   "id": "appx-microsoft.office.sway",
+   "category": "Bundled apps",
+   "name": "Microsoft.Office.Sway",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Office.Sway"
+  },
+  {
+   "id": "appx-microsoft.oneconnect",
+   "category": "Bundled apps",
+   "name": "Microsoft.OneConnect",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.OneConnect"
+  },
+  {
+   "id": "appx-microsoft.print3d",
+   "category": "Bundled apps",
+   "name": "Microsoft.Print3D",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Print3D"
+  },
+  {
+   "id": "appx-microsoft.powerautomatedesktop",
+   "category": "Bundled apps",
+   "name": "Microsoft.PowerAutomateDesktop",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.PowerAutomateDesktop"
+  },
+  {
+   "id": "appx-microsoft.skypeapp",
+   "category": "Bundled apps",
+   "name": "Microsoft.SkypeApp",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.SkypeApp"
+  },
+  {
+   "id": "appx-microsoft.todos",
+   "category": "Bundled apps",
+   "name": "Microsoft.Todos",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Todos"
+  },
+  {
+   "id": "appx-microsoft.windows.devhome",
+   "category": "Bundled apps",
+   "name": "Microsoft.Windows.DevHome",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.Windows.DevHome"
+  },
+  {
+   "id": "appx-microsoft.windowsalarms",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsAlarms",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.WindowsAlarms"
+  },
+  {
+   "id": "appx-microsoft.windowsfeedbackhub",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsFeedbackHub",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.WindowsFeedbackHub"
+  },
+  {
+   "id": "appx-microsoft.windowsmaps",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsMaps",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.WindowsMaps"
+  },
+  {
+   "id": "appx-microsoft.windowssoundrecorder",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsSoundRecorder",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.WindowsSoundRecorder"
+  },
+  {
+   "id": "appx-microsoft.xboxapp",
+   "category": "Bundled apps",
+   "name": "Microsoft.XboxApp",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.XboxApp"
+  },
+  {
+   "id": "appx-microsoft.zunevideo",
+   "category": "Bundled apps",
+   "name": "Microsoft.ZuneVideo",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.ZuneVideo"
+  },
+  {
+   "id": "appx-microsoftcorporationii.microsoftfamily",
+   "category": "Bundled apps",
+   "name": "MicrosoftCorporationII.MicrosoftFamily",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "MicrosoftCorporationII.MicrosoftFamily"
+  },
+  {
+   "id": "appx-microsoftcorporationii.quickassist",
+   "category": "Bundled apps",
+   "name": "MicrosoftCorporationII.QuickAssist",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "MicrosoftCorporationII.QuickAssist"
+  },
+  {
+   "id": "appx-microsoftteams",
+   "category": "Bundled apps",
+   "name": "MicrosoftTeams",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "MicrosoftTeams"
+  },
+  {
+   "id": "appx-msteams",
+   "category": "Bundled apps",
+   "name": "MSTeams",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "MSTeams"
+  },
+  {
+   "id": "appx-acgmediaplayer",
+   "category": "Bundled apps",
+   "name": "ACGMediaPlayer",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "ACGMediaPlayer"
+  },
+  {
+   "id": "appx-actiprosoftwarellc",
+   "category": "Bundled apps",
+   "name": "ActiproSoftwareLLC",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "ActiproSoftwareLLC"
+  },
+  {
+   "id": "appx-adobesystemsincorporated.adobephotoshopexpress",
+   "category": "Bundled apps",
+   "name": "AdobeSystemsIncorporated.AdobePhotoshopExpress",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "AdobeSystemsIncorporated.AdobePhotoshopExpress"
+  },
+  {
+   "id": "appx-amazon.com.amazon",
+   "category": "Bundled apps",
+   "name": "Amazon.com.Amazon",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Amazon.com.Amazon"
+  },
+  {
+   "id": "appx-amazonvideo.primevideo",
+   "category": "Bundled apps",
+   "name": "AmazonVideo.PrimeVideo",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "AmazonVideo.PrimeVideo"
+  },
+  {
+   "id": "appx-asphalt8airborne",
+   "category": "Bundled apps",
+   "name": "Asphalt8Airborne",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Asphalt8Airborne"
+  },
+  {
+   "id": "appx-autodesksketchbook",
+   "category": "Bundled apps",
+   "name": "AutodeskSketchBook",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "AutodeskSketchBook"
+  },
+  {
+   "id": "appx-caesarsslotsfreecasino",
+   "category": "Bundled apps",
+   "name": "CaesarsSlotsFreeCasino",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "CaesarsSlotsFreeCasino"
+  },
+  {
+   "id": "appx-cookingfever",
+   "category": "Bundled apps",
+   "name": "COOKINGFEVER",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "COOKINGFEVER"
+  },
+  {
+   "id": "appx-cyberlinkmediasuiteessentials",
+   "category": "Bundled apps",
+   "name": "CyberLinkMediaSuiteEssentials",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "CyberLinkMediaSuiteEssentials"
+  },
+  {
+   "id": "appx-disneymagickingdoms",
+   "category": "Bundled apps",
+   "name": "DisneyMagicKingdoms",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "DisneyMagicKingdoms"
+  },
+  {
+   "id": "appx-disney.37853fc22b2ce",
+   "category": "Bundled apps",
+   "name": "Disney.37853FC22B2CE",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Disney.37853FC22B2CE"
+  },
+  {
+   "id": "appx-drawboardpdf",
+   "category": "Bundled apps",
+   "name": "DrawboardPDF",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "DrawboardPDF"
+  },
+  {
+   "id": "appx-duolingo-learnlanguagesforfree",
+   "category": "Bundled apps",
+   "name": "Duolingo-LearnLanguagesforFree",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Duolingo-LearnLanguagesforFree"
+  },
+  {
+   "id": "appx-facebook.facebook",
+   "category": "Bundled apps",
+   "name": "FACEBOOK.FACEBOOK",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "FACEBOOK.FACEBOOK"
+  },
+  {
+   "id": "appx-farmville2countryescape",
+   "category": "Bundled apps",
+   "name": "FarmVille2CountryEscape",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "FarmVille2CountryEscape"
+  },
+  {
+   "id": "appx-flipboard",
+   "category": "Bundled apps",
+   "name": "Flipboard",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Flipboard"
+  },
+  {
+   "id": "appx-hiddencity",
+   "category": "Bundled apps",
+   "name": "HiddenCity",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "HiddenCity"
+  },
+  {
+   "id": "appx-hulullc.huluplus",
+   "category": "Bundled apps",
+   "name": "HULULLC.HULUPLUS",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "HULULLC.HULUPLUS"
+  },
+  {
+   "id": "appx-iheartradio",
+   "category": "Bundled apps",
+   "name": "iHeartRadio",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "iHeartRadio"
+  },
+  {
+   "id": "appx-facebook.instagram",
+   "category": "Bundled apps",
+   "name": "Facebook.Instagram",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Facebook.Instagram"
+  },
+  {
+   "id": "appx-king.com.bubblewitch3saga",
+   "category": "Bundled apps",
+   "name": "king.com.BubbleWitch3Saga",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "king.com.BubbleWitch3Saga"
+  },
+  {
+   "id": "appx-king.com.candycrushsaga",
+   "category": "Bundled apps",
+   "name": "king.com.CandyCrushSaga",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "king.com.CandyCrushSaga"
+  },
+  {
+   "id": "appx-king.com.candycrushsodasaga",
+   "category": "Bundled apps",
+   "name": "king.com.CandyCrushSodaSaga",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "king.com.CandyCrushSodaSaga"
+  },
+  {
+   "id": "appx-linkedinforwindows",
+   "category": "Bundled apps",
+   "name": "LinkedInforWindows",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "LinkedInforWindows"
+  },
+  {
+   "id": "appx-marchofempires",
+   "category": "Bundled apps",
+   "name": "MarchofEmpires",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "MarchofEmpires"
+  },
+  {
+   "id": "appx-4df9e0f8.netflix",
+   "category": "Bundled apps",
+   "name": "4DF9E0F8.Netflix",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "4DF9E0F8.Netflix"
+  },
+  {
+   "id": "appx-nytcrossword",
+   "category": "Bundled apps",
+   "name": "NYTCrossword",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "NYTCrossword"
+  },
+  {
+   "id": "appx-onecalendar",
+   "category": "Bundled apps",
+   "name": "OneCalendar",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "OneCalendar"
+  },
+  {
+   "id": "appx-pandoramediainc",
+   "category": "Bundled apps",
+   "name": "PandoraMediaInc",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "PandoraMediaInc"
+  },
+  {
+   "id": "appx-phototasticcollage",
+   "category": "Bundled apps",
+   "name": "PhototasticCollage",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "PhototasticCollage"
+  },
+  {
+   "id": "appx-picsart-photostudio",
+   "category": "Bundled apps",
+   "name": "PicsArt-PhotoStudio",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "PicsArt-PhotoStudio"
+  },
+  {
+   "id": "appx-polarrphotoeditoracademicedition",
+   "category": "Bundled apps",
+   "name": "PolarrPhotoEditorAcademicEdition",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "PolarrPhotoEditorAcademicEdition"
+  },
+  {
+   "id": "appx-flaregamesgmbh.royalrevolt",
+   "category": "Bundled apps",
+   "name": "flaregamesGmbH.RoyalRevolt",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "flaregamesGmbH.RoyalRevolt"
+  },
+  {
+   "id": "appx-sidia.livewallpaper",
+   "category": "Bundled apps",
+   "name": "Sidia.LiveWallpaper",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Sidia.LiveWallpaper"
+  },
+  {
+   "id": "appx-slingtv",
+   "category": "Bundled apps",
+   "name": "SlingTV",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "SlingTV"
+  },
+  {
+   "id": "appx-spotifyab.spotifymusic",
+   "category": "Bundled apps",
+   "name": "SpotifyAB.SpotifyMusic",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "SpotifyAB.SpotifyMusic"
+  },
+  {
+   "id": "appx-bytedancepte.ltd.tiktok",
+   "category": "Bundled apps",
+   "name": "BytedancePte.Ltd.TikTok",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "BytedancePte.Ltd.TikTok"
+  },
+  {
+   "id": "appx-tuneinradio",
+   "category": "Bundled apps",
+   "name": "TuneInRadio",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "TuneInRadio"
+  },
+  {
+   "id": "appx-winzipuniversal",
+   "category": "Bundled apps",
+   "name": "WinZipUniversal",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "WinZipUniversal"
+  },
+  {
+   "id": "appx-microsoft.bingsearch",
+   "category": "Bundled apps",
+   "name": "Microsoft.BingSearch",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.BingSearch"
+  },
+  {
+   "id": "appx-microsoft.gamingapp",
+   "category": "Bundled apps",
+   "name": "Microsoft.GamingApp",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.GamingApp"
+  },
+  {
+   "id": "appx-microsoft.gethelp",
+   "category": "Bundled apps",
+   "name": "Microsoft.GetHelp",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.GetHelp"
+  },
+  {
+   "id": "appx-microsoft.m365companions",
+   "category": "Bundled apps",
+   "name": "Microsoft.M365Companions",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.M365Companions"
+  },
+  {
+   "id": "appx-microsoft.mspaint",
+   "category": "Bundled apps",
+   "name": "Microsoft.MSPaint",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.MSPaint"
+  },
+  {
+   "id": "appx-microsoft.outlookforwindows",
+   "category": "Bundled apps",
+   "name": "Microsoft.OutlookForWindows",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.OutlookForWindows"
+  },
+  {
+   "id": "appx-microsoft.paint",
+   "category": "Bundled apps",
+   "name": "Microsoft.Paint",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.Paint"
+  },
+  {
+   "id": "appx-microsoft.people",
+   "category": "Bundled apps",
+   "name": "Microsoft.People",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.People"
+  },
+  {
+   "id": "appx-microsoftcorporationii.windows365",
+   "category": "Bundled apps",
+   "name": "MicrosoftCorporationII.Windows365",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "MicrosoftCorporationII.Windows365"
+  },
+  {
+   "id": "appx-microsoft.remotedesktop",
+   "category": "Bundled apps",
+   "name": "Microsoft.RemoteDesktop",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.RemoteDesktop"
+  },
+  {
+   "id": "appx-microsoft.screensketch",
+   "category": "Bundled apps",
+   "name": "Microsoft.ScreenSketch",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.ScreenSketch"
+  },
+  {
+   "id": "appx-microsoft.startexperiencesapp",
+   "category": "Bundled apps",
+   "name": "Microsoft.StartExperiencesApp",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.StartExperiencesApp"
+  },
+  {
+   "id": "appx-microsoft.surfacehub",
+   "category": "Bundled apps",
+   "name": "Microsoft.SurfaceHub",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.SurfaceHub"
+  },
+  {
+   "id": "appx-microsoft.whiteboard",
+   "category": "Bundled apps",
+   "name": "Microsoft.Whiteboard",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.Whiteboard"
+  },
+  {
+   "id": "appx-microsoft.windows.photos",
+   "category": "Bundled apps",
+   "name": "Microsoft.Windows.Photos",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.Windows.Photos"
+  },
+  {
+   "id": "appx-microsoft.windowscalculator",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsCalculator",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.WindowsCalculator"
+  },
+  {
+   "id": "appx-microsoft.windowscamera",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsCamera",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.WindowsCamera"
+  },
+  {
+   "id": "appx-microsoft.windowscommunicationsapps",
+   "category": "Bundled apps",
+   "name": "Microsoft.windowscommunicationsapps",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "safe",
+   "package": "Microsoft.windowscommunicationsapps"
+  },
+  {
+   "id": "appx-microsoft.windowsnotepad",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsNotepad",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.WindowsNotepad"
+  },
+  {
+   "id": "appx-microsoft.windowsstore",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsStore",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.WindowsStore"
+  },
+  {
+   "id": "appx-microsoft.windowsterminal",
+   "category": "Bundled apps",
+   "name": "Microsoft.WindowsTerminal",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.WindowsTerminal"
+  },
+  {
+   "id": "appx-microsoft.xbox.tcui",
+   "category": "Bundled apps",
+   "name": "Microsoft.Xbox.TCUI",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.Xbox.TCUI"
+  },
+  {
+   "id": "appx-microsoft.xboxgameoverlay",
+   "category": "Bundled apps",
+   "name": "Microsoft.XboxGameOverlay",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.XboxGameOverlay"
+  },
+  {
+   "id": "appx-microsoft.xboxgamingoverlay",
+   "category": "Bundled apps",
+   "name": "Microsoft.XboxGamingOverlay",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.XboxGamingOverlay"
+  },
+  {
+   "id": "appx-microsoft.xboxidentityprovider",
+   "category": "Bundled apps",
+   "name": "Microsoft.XboxIdentityProvider",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.XboxIdentityProvider"
+  },
+  {
+   "id": "appx-microsoft.xboxspeechtotextoverlay",
+   "category": "Bundled apps",
+   "name": "Microsoft.XboxSpeechToTextOverlay",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.XboxSpeechToTextOverlay"
+  },
+  {
+   "id": "appx-microsoft.yourphone",
+   "category": "Bundled apps",
+   "name": "Microsoft.YourPhone",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.YourPhone"
+  },
+  {
+   "id": "appx-microsoft.zunemusic",
+   "category": "Bundled apps",
+   "name": "Microsoft.ZuneMusic",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.ZuneMusic"
+  },
+  {
+   "id": "appx-microsoftwindows.crossdevice",
+   "category": "Bundled apps",
+   "name": "MicrosoftWindows.CrossDevice",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "MicrosoftWindows.CrossDevice"
+  },
+  {
+   "id": "appx-microsoftwindows.client.webexperience",
+   "category": "Bundled apps",
+   "name": "MicrosoftWindows.Client.WebExperience",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "MicrosoftWindows.Client.WebExperience"
+  },
+  {
+   "id": "appx-microsoft.widgetsplatformruntime",
+   "category": "Bundled apps",
+   "name": "Microsoft.WidgetsPlatformRuntime",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "Microsoft.WidgetsPlatformRuntime"
+  },
+  {
+   "id": "appx-ad2f1837.omencommandcenter",
+   "category": "Bundled apps",
+   "name": "AD2F1837.OMENCommandCenter",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.OMENCommandCenter"
+  },
+  {
+   "id": "appx-acerincorporated.acercarecenters",
+   "category": "Bundled apps",
+   "name": "AcerIncorporated.AcerCareCenterS",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AcerIncorporated.AcerCareCenterS"
+  },
+  {
+   "id": "appx-b9eced6f.asuspcassistant",
+   "category": "Bundled apps",
+   "name": "B9ECED6F.ASUSPCAssistant",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "B9ECED6F.ASUSPCAssistant"
+  },
+  {
+   "id": "appx-b9eced6f.glidex",
+   "category": "Bundled apps",
+   "name": "B9ECED6F.Glidex",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "B9ECED6F.Glidex"
+  },
+  {
+   "id": "appx-samsungelectronicscoltd.samsungquickshare",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare"
+  },
+  {
+   "id": "appx-9426micro-starinternation.msicenter",
+   "category": "Bundled apps",
+   "name": "9426MICRO-STARINTERNATION.MSICenter",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "9426MICRO-STARINTERNATION.MSICenter"
+  },
+  {
+   "id": "appx-samsungelectronicsco.ltd.pcgallery",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCO.LTD.PCGallery",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCO.LTD.PCGallery"
+  },
+  {
+   "id": "appx-samsungelectronicscoltd.samsungflux",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCoLtd.SamsungFlux",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCoLtd.SamsungFlux"
+  },
+  {
+   "id": "appx-samsungelectronicscoltd.samsungnotes",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCoLtd.SamsungNotes",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCoLtd.SamsungNotes"
+  },
+  {
+   "id": "appx-b9eced6f.screenpadmaster",
+   "category": "Bundled apps",
+   "name": "B9ECED6F.ScreenPadMaster",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "B9ECED6F.ScreenPadMaster"
+  },
+  {
+   "id": "appx-samsungelectronicsco.ltd.samsungstudio",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCO.LTD.SamsungStudio",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCO.LTD.SamsungStudio"
+  },
+  {
+   "id": "appx-samsungelectronicsco.ltd.samsungscreenrecording",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording"
+  },
+  {
+   "id": "appx-samsungelectronicsco.ltd.bixby",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCO.LTD.Bixby",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCO.LTD.Bixby"
+  },
+  {
+   "id": "appx-samsungelectronicsco.ltd.samsungwelcome",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome"
+  },
+  {
+   "id": "appx-samsungelectronicsco.ltd.smartthingswindows",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows"
+  },
+  {
+   "id": "appx-samsungelectronicscoltd.multicontrol",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCoLtd.MultiControl",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCoLtd.MultiControl"
+  },
+  {
+   "id": "appx-samsungelectronicscoltd.secondscreen",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCoLtd.SecondScreen",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCoLtd.SecondScreen"
+  },
+  {
+   "id": "appx-samsungelectronicsco.ltd.penup",
+   "category": "Bundled apps",
+   "name": "SAMSUNGELECTRONICSCO.LTD.PENUP",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "SAMSUNGELECTRONICSCO.LTD.PENUP"
+  },
+  {
+   "id": "appx-9426micro-starinternation.businesscenter",
+   "category": "Bundled apps",
+   "name": "9426MICRO-STARINTERNATION.BusinessCenter",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "9426MICRO-STARINTERNATION.BusinessCenter"
+  },
+  {
+   "id": "appx-acerincorporated.acerregistration",
+   "category": "Bundled apps",
+   "name": "AcerIncorporated.AcerRegistration",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AcerIncorporated.AcerRegistration"
+  },
+  {
+   "id": "appx-e0469640.smartappearance",
+   "category": "Bundled apps",
+   "name": "E0469640.SmartAppearance",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "E0469640.SmartAppearance"
+  },
+  {
+   "id": "appx-lgelectronics.lgmonitorapp",
+   "category": "Bundled apps",
+   "name": "LGElectronics.LGMonitorApp",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "LGElectronics.LGMonitorApp"
+  },
+  {
+   "id": "appx-ad2f1837.hpaiexperiencecenter",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPAIExperienceCenter",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPAIExperienceCenter"
+  },
+  {
+   "id": "appx-ad2f1837.hpconnectedmusic",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPConnectedMusic",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPConnectedMusic"
+  },
+  {
+   "id": "appx-ad2f1837.hpconnectedphotopoweredbysnapfish",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPConnectedPhotopoweredbySnapfish",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPConnectedPhotopoweredbySnapfish"
+  },
+  {
+   "id": "appx-ad2f1837.hpdesktopsupportutilities",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPDesktopSupportUtilities",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPDesktopSupportUtilities"
+  },
+  {
+   "id": "appx-ad2f1837.hpeasyclean",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPEasyClean",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPEasyClean"
+  },
+  {
+   "id": "appx-ad2f1837.hpfileviewer",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPFileViewer",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPFileViewer"
+  },
+  {
+   "id": "appx-ad2f1837.hpjumpstarts",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPJumpStarts",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPJumpStarts"
+  },
+  {
+   "id": "appx-ad2f1837.hppchardwarediagnosticswindows",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPPCHardwareDiagnosticsWindows",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPPCHardwareDiagnosticsWindows"
+  },
+  {
+   "id": "appx-ad2f1837.hppowermanager",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPPowerManager",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPPowerManager"
+  },
+  {
+   "id": "appx-ad2f1837.hpprintercontrol",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPPrinterControl",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPPrinterControl"
+  },
+  {
+   "id": "appx-ad2f1837.hpprivacysettings",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPPrivacySettings",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPPrivacySettings"
+  },
+  {
+   "id": "appx-ad2f1837.hpquickdrop",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPQuickDrop",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPQuickDrop"
+  },
+  {
+   "id": "appx-ad2f1837.hpquicktouch",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPQuickTouch",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPQuickTouch"
+  },
+  {
+   "id": "appx-ad2f1837.hpregistration",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPRegistration",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPRegistration"
+  },
+  {
+   "id": "appx-ad2f1837.hpsupportassistant",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPSupportAssistant",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPSupportAssistant"
+  },
+  {
+   "id": "appx-ad2f1837.hpsureshieldai",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPSureShieldAI",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPSureShieldAI"
+  },
+  {
+   "id": "appx-ad2f1837.hpsysteminformation",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPSystemInformation",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPSystemInformation"
+  },
+  {
+   "id": "appx-ad2f1837.hpwelcome",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPWelcome",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPWelcome"
+  },
+  {
+   "id": "appx-ad2f1837.hpworkwell",
+   "category": "Bundled apps",
+   "name": "AD2F1837.HPWorkWell",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.HPWorkWell"
+  },
+  {
+   "id": "appx-ad2f1837.myhp",
+   "category": "Bundled apps",
+   "name": "AD2F1837.myHP",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "AD2F1837.myHP"
+  },
+  {
+   "id": "appx-e046963f.lenovocompanion",
+   "category": "Bundled apps",
+   "name": "E046963F.LenovoCompanion",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "E046963F.LenovoCompanion"
+  },
+  {
+   "id": "appx-lenovocompanylimited.lenovovantageservice",
+   "category": "Bundled apps",
+   "name": "LenovoCompanyLimited.LenovoVantageService",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "LenovoCompanyLimited.LenovoVantageService"
+  },
+  {
+   "id": "appx-dellinc.dellsupportassistforpcs",
+   "category": "Bundled apps",
+   "name": "DellInc.DellSupportAssistforPCs",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "DellInc.DellSupportAssistforPCs"
+  },
+  {
+   "id": "appx-dellinc.delldigitaldelivery",
+   "category": "Bundled apps",
+   "name": "DellInc.DellDigitalDelivery",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "DellInc.DellDigitalDelivery"
+  },
+  {
+   "id": "appx-dellinc.dellmobileconnect",
+   "category": "Bundled apps",
+   "name": "DellInc.DellMobileConnect",
+   "description": "Removes the bundled Store app package for this user. Reinstall from the Microsoft Store if needed.",
+   "recommendation": "review",
+   "package": "DellInc.DellMobileConnect"
+  }
+ ]
+}

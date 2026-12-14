@@ -57,6 +57,16 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
     case 'startup_list':
     case 'debloat_list':
       return [] as T;
+    case 'list_disks':
+      return mockDisks() as T;
+    case 'scan_directory': {
+      const path = String((args as { path?: string })?.path ?? 'C:\\');
+      return mockScan(path) as T;
+    }
+    case 'scan_cancel':
+    case 'delete_to_bin':
+    case 'reveal_path':
+      return null as T;
     case 'debloat_plan':
       return { planId: 'mock-debloat-plan', items: [], changes: [], createdAtMs: 1 } as T;
     case 'debloat_apply':
@@ -66,8 +76,19 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
     case 'quarantine_restore':
       return { id: args?.id, originalPath: '', sizeBytes: 0, quarantinedAtMs: 1 } as T;
     case 'startup_set':
+    case 'startup_delete':
+    case 'startup_reveal':
     case 'quarantine_purge':
       return null as T;
+    case 'startup_add':
+      return {
+        id: `hkcu-run:${String((args as { name?: string })?.name ?? 'Mock')}`,
+        name: String((args as { name?: string })?.name ?? 'Mock'),
+        command: String((args as { command?: string })?.command ?? ''),
+        location: 'currentUserRun',
+        enabled: true,
+        requiresAdmin: false,
+      } as T;
     case 'updater_status':
     case 'updater_check':
     case 'updater_set_channel':
@@ -79,8 +100,48 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
   }
 }
 
-function mockSettings() {
+function mockDisks() {
+  const health = { status: 'good' as const };
+  return [
+    {
+      id: 'C:\\', name: 'Mock NVMe SSD', mount: 'C:\\', kind: 'ssd' as const, fileSystem: 'NTFS',
+      totalBytes: 512 * 1024 ** 3, freeBytes: 180 * 1024 ** 3, usedBytes: 332 * 1024 ** 3, health,
+      smart: { temperatureC: 41, wearPercent: 12, powerOnHours: 1240, readErrors: 0, writeErrors: 0, predictFailure: false },
+    },
+    {
+      id: 'D:\\', name: 'Mock HDD', mount: 'D:\\', kind: 'hdd' as const, fileSystem: 'NTFS',
+      totalBytes: 2 * 1024 ** 4, freeBytes: 900 * 1024 ** 3, usedBytes: 1124 * 1024 ** 3,
+      health: { status: 'unknown' as const, reason: 'Mock drive exposes no SMART status' },
+      smart: { temperatureC: null, wearPercent: null, powerOnHours: null, readErrors: null, writeErrors: null, predictFailure: null },
+    },
+  ];
+}
+
+function mockScan(path: string) {
+  const entries = [
+    { name: 'Users', isDir: true, sizeBytes: 71 * 1024 ** 3, files: 508869, folders: 75618 },
+    { name: 'Windows', isDir: true, sizeBytes: 24 * 1024 ** 3, files: 210000, folders: 32000 },
+    { name: 'Program Files', isDir: true, sizeBytes: 12.5 * 1024 ** 3, files: 96_000, folders: 8_400 },
+    { name: 'pagefile.sys', isDir: false, sizeBytes: 8 * 1024 ** 3, files: 1, folders: 0 },
+    { name: 'hiberfil.sys', isDir: false, sizeBytes: 6.4 * 1024 ** 3, files: 1, folders: 0 },
+    { name: 'Temp', isDir: true, sizeBytes: 2.6 * 1024 ** 3, files: 5194, folders: 1402 },
+  ].map((entry) => ({
+    ...entry,
+    path: `${path.replace(/\\$/, '')}\\${entry.name}`,
+    modifiedMs: Date.now() - 86_400_000,
+  }));
   return {
+    root: path,
+    entries,
+    totalSize: entries.reduce((sum, entry) => sum + entry.sizeBytes, 0),
+    totalFiles: entries.reduce((sum, entry) => sum + entry.files, 0),
+    totalFolders: entries.reduce((sum, entry) => sum + entry.folders, 0),
+    skipped: 0,
+    elapsedMs: 42,
+  };
+}
+
+function mockSettings() {  return {
     theme: 'midnight' as const,
     reduceMotion: false,
     glassBlur: true,

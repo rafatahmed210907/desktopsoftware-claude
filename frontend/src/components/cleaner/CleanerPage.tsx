@@ -88,7 +88,7 @@ export function CleanerPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {CLEAN_TARGETS.map((item) => (
           <section key={item.id} className="panel glass flex flex-col gap-3 p-5" aria-label={item.label}>
             <div className="flex items-start justify-between gap-3">
@@ -127,7 +127,7 @@ export function CleanerPage() {
       <div className="flex items-center gap-3">
         <button
           type="button"
-          className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-black focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+          className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-[color:var(--on-accent)] focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
           style={{ background: 'var(--accent)' }}
           disabled={busy || selectedTargets.length === 0}
           onClick={async () => {

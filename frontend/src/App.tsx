@@ -7,8 +7,8 @@ import { CleanerPage } from './components/cleaner/CleanerPage';
 import { StartupPage } from './components/startup/StartupPage';
 import { AuditPage } from './components/audit/AuditPage';
 import { DebloatPage } from './components/debloat/DebloatPage';
+import { DisksPage } from './components/disks/DisksPage';
 import { UpdaterPage } from './components/updater/UpdaterPage';
-import { DiskPanel } from './components/dashboard/DiskPanel';
 import { PlaceholderPage, SettingsPage } from './components/settings/SettingsPage';
 import { invoke } from './lib/bridge';
 import { SNAPSHOT_EVENT, onBackendEvent } from './lib/events';
@@ -33,6 +33,7 @@ const VIEW_HEADINGS: Record<string, { lead: string; sub: string }> = {
 
 const KNOWN_VIEWS = [
   'dashboard',
+  'disks',
   'cleaner',
   'startup',
   'audit',
@@ -98,16 +99,9 @@ export function App() {
             </h1>
           </header>
           <div key={view} className="animate-fade-in flex flex-col gap-4">
-            {view === 'dashboard' && (
-              <>
-                <DashboardPage />
-                <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
-                  <div className="xl:col-span-2" />
-                  <DiskPanel />
-                </div>
-              </>
-            )}
+            {view === 'dashboard' && <DashboardPage />}
             {view === 'cleaner' && <CleanerPage />}
+            {view === 'disks' && <DisksPage />}
             {view === 'startup' && <StartupPage />}
             {view === 'audit' && <AuditPage />}
             {view === 'debloat' && <DebloatPage />}

@@ -22,13 +22,7 @@ export function BrandMark({ size = 18 }: { size?: number }) {
 export function TitleBar({ lastCleaned }: { lastCleaned?: string | null }) {
   const time = useClock();
   return (
-    <header className="relative z-10 flex h-11 shrink-0 items-center justify-between border-b border-border px-5 text-xs text-muted">
-      <div className="flex items-center gap-2.5">
-        <BrandMark />
-        <span className="text-[13px] font-semibold tracking-tight text-text">All-in-One</span>
-        <span className="text-faint">/</span>
-        <span className="label-caps">Windows utility</span>
-      </div>
+    <header className="relative z-10 flex h-11 shrink-0 items-center justify-end border-b border-border px-5 text-xs text-muted">
       <div className="flex items-center gap-5">
         <span className="numeric text-[11px] text-muted" aria-live="off">
           {time}

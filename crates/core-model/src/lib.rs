@@ -180,6 +180,40 @@ pub struct DiskInfo {
     pub free_bytes: u64,
     pub used_bytes: u64,
     pub health: DiskHealth,
+    /// Optional SMART details; empty when the drive exposes none.
+    #[serde(default)]
+    pub smart: DiskSmart,
+}
+
+/// Best-effort SMART details for a volume's underlying physical drive.
+/// Every field is optional: Windows exposes different counters per drive.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskSmart {
+    /// Current drive temperature in degrees Celsius.
+    pub temperature_c: Option<u8>,
+    /// Percentage of the rated endurance already used (0-100).
+    pub wear_percent: Option<u8>,
+    /// Hours the drive has been powered on.
+    pub power_on_hours: Option<u32>,
+    /// Total read errors reported by the drive.
+    pub read_errors: Option<u64>,
+    /// Total write errors reported by the drive.
+    pub write_errors: Option<u64>,
+    /// Whether SMART predicts a failure.
+    pub predict_failure: Option<bool>,
+}
+
+impl DiskSmart {
+    /// True when the drive exposed no SMART counter at all.
+    pub fn is_empty(&self) -> bool {
+        self.temperature_c.is_none()
+            && self.wear_percent.is_none()
+            && self.power_on_hours.is_none()
+            && self.read_errors.is_none()
+            && self.write_errors.is_none()
+            && self.predict_failure.is_none()
+    }
 }
 
 /// A cleaner category the user can select.
@@ -426,9 +460,12 @@ pub struct DebloatItem {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RegistryChange {
+    /// The debloat item this change belongs to (one item can change many values).
+    pub item_id: String,
     pub key: String,
     pub value_name: String,
-    /// Human-readable desired value, e.g. "0" or a short string.
+    /// Desired value: `dword:0`, `string:...`, `binary:...`, `delete` (remove
+    /// the value) or `deleteKey` (remove the whole key).
     pub value: String,
 }
 

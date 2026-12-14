@@ -82,8 +82,8 @@ export function SettingsPage() {
 
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
   return (
-    <label className="flex items-center justify-between gap-4 text-sm">
-      <span>{label}</span>
+    <div className="flex items-center justify-between gap-4 text-sm">
+      <span className="min-w-0 flex-1">{label}</span>
       <button
         type="button"
         role="switch"
@@ -91,17 +91,17 @@ function Toggle({ label, checked, onChange }: { label: string; checked: boolean;
         aria-label={label}
         onClick={() => onChange(!checked)}
         className={cn(
-          'relative h-6 w-11 rounded-full transition-colors duration-150',
-          checked ? 'bg-accent' : 'bg-surface-2 border border-border',
+          'relative h-5 w-9 shrink-0 rounded-full p-0.5 transition-colors duration-150',
+          checked ? 'bg-accent' : 'border border-border bg-surface-2',
         )}
       >
         <span
           className={cn(
-            'absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform duration-150',
-            checked ? 'translate-x-[22px]' : 'translate-x-0.5',
+            'block h-4 w-4 rounded-full transition-transform duration-150',
+            checked ? 'translate-x-4 bg-[var(--on-accent)]' : 'translate-x-0 bg-white',
           )}
         />
       </button>
-    </label>
+    </div>
   );
 }

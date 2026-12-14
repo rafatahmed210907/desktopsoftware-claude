@@ -105,6 +105,7 @@ export interface DebloatItem {
 }
 
 export interface RegistryChange {
+  itemId: string;
   key: string;
   valueName: string;
   value: string;

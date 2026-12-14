@@ -36,12 +36,17 @@
   --accent: #86efab;
   --accent-strong: #b9f8ce;
   --accent-rgb: 134 239 171;
+  --on-accent: #04120a;
   --good: #4ade80;
   --warn: #f5c451;
   --bad: #fb7185;
+}
+
+/* The ambient glow follows whichever accent theme is active. */
+:root {
   --glow:
-    radial-gradient(70% 55% at 18% 0%, rgb(134 239 171 / 0.09), transparent 65%),
-    radial-gradient(55% 45% at 85% 100%, rgb(60 130 90 / 0.1), transparent 70%);
+    radial-gradient(70% 55% at 18% 0%, rgb(var(--accent-rgb) / 0.09), transparent 65%),
+    radial-gradient(55% 45% at 85% 100%, rgb(var(--accent-rgb) / 0.07), transparent 70%);
 }
 
 :root[data-theme='cyan'] {

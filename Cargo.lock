@@ -549,7 +549,16 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
- "winreg 0.55.0",
+ "winreg",
+]
+
+[[package]]
+name = "core-files"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "thiserror 2.0.21",
+ "windows",
 ]
 
 [[package]]
@@ -631,7 +640,7 @@ dependencies = [
  "core-model",
  "serde",
  "thiserror 2.0.21",
- "winreg 0.56.0",
+ "winreg",
 ]
 
 [[package]]
@@ -1080,7 +1089,7 @@ dependencies = [
  "rustc_version",
  "toml",
  "vswhom",
- "winreg 0.56.0",
+ "winreg",
 ]
 
 [[package]]
@@ -4839,6 +4848,7 @@ version = "0.1.0"
 dependencies = [
  "core-cleaner",
  "core-debloat",
+ "core-files",
  "core-metrics",
  "core-model",
  "core-storage",
@@ -4966,15 +4976,6 @@ name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
-dependencies = [
- "windows-targets 0.52.6",
-]
-
-[[package]]
-name = "windows-sys"
-version = "0.59.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
 dependencies = [
  "windows-targets 0.52.6",
 ]
@@ -5143,16 +5144,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
 dependencies = [
  "memchr",
-]
-
-[[package]]
-name = "winreg"
-version = "0.55.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cb5a765337c50e9ec252c2069be9bf91c7df47afb103b642ba3a53bf8101be97"
-dependencies = [
- "cfg-if",
- "windows-sys 0.59.0",
 ]
 
 [[package]]

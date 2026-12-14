@@ -63,6 +63,7 @@ pub fn run() {
             app.manage(ipc::maintenance::CleanerState::new());
             app.manage(ipc::debloat::DebloatState::new());
             app.manage(ipc::updater::UpdaterState::new());
+            app.manage(ipc::files::ScanState::new());
             // Owned by AppState so it is stopped when the app exits.
             app.manage(AppState {
                 telemetry: Mutex::new(Some(telemetry::Telemetry::start(handle, db_path, interval))),
@@ -82,6 +83,9 @@ pub fn run() {
             ipc::maintenance::quarantine_restore,
             ipc::maintenance::startup_list,
             ipc::maintenance::startup_set,
+            ipc::maintenance::startup_delete,
+            ipc::maintenance::startup_add,
+            ipc::maintenance::startup_reveal,
             ipc::maintenance::audit_list,
             ipc::debloat::debloat_list,
             ipc::debloat::debloat_plan,
@@ -91,6 +95,10 @@ pub fn run() {
             ipc::updater::updater_status,
             ipc::updater::updater_set_channel,
             ipc::updater::updater_signing_configured,
+            ipc::files::scan_directory,
+            ipc::files::scan_cancel,
+            ipc::files::delete_to_bin,
+            ipc::files::reveal_path,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build the Tauri application")

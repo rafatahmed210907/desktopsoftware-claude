@@ -6,6 +6,7 @@ import { formatBytes, formatMb, formatPercent, formatRate, formatUptime } from '
 import { useMetricsStore } from '../../stores/metricsStore';
 import { useSettingsStore } from '../../stores/settingsStore';
 import type { SystemSnapshot } from '../../types/metrics';
+import { DiskPanel } from './DiskPanel';
 import { MetricValue } from './MetricValue';
 
 function KpiCard({
@@ -108,9 +109,10 @@ function PerformancePanel() {
   return (
     <section className="panel glass p-5" aria-label="CPU and memory history">
       <PanelHeading title="CPU & memory" aside="live" />
-      <div className="h-40">
+      <div className="h-32">
         <LineChart
           ariaLabel="CPU and memory usage over the last few minutes"
+          formatValue={(value) => `${value.toFixed(0)}%`}
           series={[
             { values: cpu, color: 'var(--accent)', label: 'CPU' },
             { values: ram, color: 'var(--good)', label: 'Memory' },
@@ -132,10 +134,11 @@ function NetworkPanel({ unit }: { unit: 'bytes' | 'bits' }) {
   return (
     <section className="panel glass p-5" aria-label="Network throughput">
       <PanelHeading title="Network throughput" />
-      <div className="h-32">
+      <div className="h-24">
         <LineChart
           ariaLabel="Network receive and transmit speed"
           max={max}
+          formatValue={(value) => formatRate(value, unit)}
           series={[
             { values: rx, color: 'var(--accent)', label: 'Down' },
             { values: tx, color: 'var(--warn)', label: 'Up' },
@@ -154,12 +157,15 @@ function MemoryDonut({ snapshot }: { snapshot: SystemSnapshot }) {
   const used = snapshot.memory.usedMb;
   const total = snapshot.memory.totalMb;
   return (
-    <section className="panel glass flex flex-col items-center justify-center gap-3 p-5" aria-label="Memory composition">
+    <section className="panel glass flex flex-col items-center gap-2 p-4" aria-label="Memory composition">
       <div className="w-full">
         <PanelHeading title="Memory" />
       </div>
       <DonutChart
         ariaLabel="Used and free memory"
+        size={96}
+        thickness={10}
+        formatValue={(value) => formatMb(value)}
         slices={[
           { value: used, color: 'var(--accent)', label: 'Used' },
           { value: Math.max(total - used, 0), color: 'var(--surface-2)', label: 'Free' },
@@ -206,7 +212,10 @@ export function DashboardPage() {
           <PerformancePanel />
           <NetworkPanel unit={unit} />
         </div>
-        <MemoryDonut snapshot={latest} />
+        <div className="flex flex-col gap-4">
+          <MemoryDonut snapshot={latest} />
+          <DiskPanel />
+        </div>
       </div>
     </div>
   );

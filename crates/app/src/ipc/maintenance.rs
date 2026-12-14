@@ -175,6 +175,58 @@ pub fn startup_set(
     result.map_err(|error| error.to_string())
 }
 
+/// Removes a startup entry.
+#[tauri::command]
+pub fn startup_delete(audit: State<'_, AuditService>, id: String) -> Result<(), String> {
+    let result = StartupManager::new().delete(&id);
+    audit.record(
+        "startup.delete",
+        "end",
+        Privilege::Standard,
+        if result.is_ok() {
+            AuditOutcome::Success
+        } else {
+            AuditOutcome::Failure
+        },
+        audit.hash_path(&id),
+        "medium",
+        "removed".to_owned(),
+    );
+    result.map_err(|error| error.to_string())
+}
+
+/// Registers a new per-user startup entry.
+#[tauri::command]
+pub fn startup_add(
+    audit: State<'_, AuditService>,
+    name: String,
+    command: String,
+) -> Result<StartupEntry, String> {
+    let result = StartupManager::new().add(&name, &command);
+    audit.record(
+        "startup.add",
+        "end",
+        Privilege::Standard,
+        if result.is_ok() {
+            AuditOutcome::Success
+        } else {
+            AuditOutcome::Failure
+        },
+        audit.hash_path(&name),
+        "medium",
+        "added".to_owned(),
+    );
+    result.map_err(|error| error.to_string())
+}
+
+/// Opens a startup entry in File Explorer.
+#[tauri::command]
+pub fn startup_reveal(id: String) -> Result<(), String> {
+    StartupManager::new()
+        .reveal(&id)
+        .map_err(|error| error.to_string())
+}
+
 /// Newest audit entries, optionally filtered by operation prefix.
 #[tauri::command]
 pub fn audit_list(

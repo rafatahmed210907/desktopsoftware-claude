@@ -7,7 +7,7 @@
 //! data comes from WMI on Windows and may be missing (or require admin), so
 //! health is reported as `unknown` with a reason rather than assumed good.
 
-use core_model::{DiskHealth, DiskInfo, DiskKind, Metric};
+use core_model::{DiskHealth, DiskInfo, DiskKind, DiskSmart, Metric};
 use sysinfo::Disks;
 
 /// Lists disks with capacity and best-effort health.
@@ -53,6 +53,7 @@ impl super::DiskProvider for SystemDiskProvider {
                     health: DiskHealth::Unknown {
                         reason: health_reason().to_owned(),
                     },
+                    smart: DiskSmart::default(),
                 }
             })
             .collect()

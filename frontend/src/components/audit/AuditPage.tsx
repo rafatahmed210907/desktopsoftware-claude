@@ -39,7 +39,7 @@ export function AuditPage() {
             onClick={() => setOperation(item.id)}
             aria-pressed={operation === item.id}
             className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-              operation === item.id ? 'border-transparent text-black' : 'border-border text-muted hover:bg-surface-2'
+              operation === item.id ? 'border-transparent text-[color:var(--on-accent)]' : 'border-border text-muted hover:bg-surface-2'
             }`}
             style={operation === item.id ? { background: 'var(--accent)' } : undefined}
           >

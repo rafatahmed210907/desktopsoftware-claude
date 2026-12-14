@@ -52,6 +52,29 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+/** Label that collapses to zero width with a fade, so width changes animate. */
+function Collapsible({
+  expanded,
+  children,
+  className,
+}: {
+  expanded: boolean;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn(
+        'truncate whitespace-nowrap transition-all duration-200 ease-out',
+        expanded ? 'max-w-[160px] opacity-100' : 'max-w-0 opacity-0',
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 export function Sidebar() {
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
@@ -68,7 +91,8 @@ export function Sidebar() {
         aria-current={active ? 'page' : undefined}
         title={label}
         className={cn(
-          'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] transition-colors duration-150',
+          'group relative flex items-center rounded-lg py-2 text-left text-[13px] transition-colors duration-150',
+          expanded ? 'gap-3 px-3' : 'justify-center px-0',
           active
             ? 'bg-[rgb(var(--accent-rgb)/0.08)] text-accent'
             : 'text-muted hover:bg-surface-2 hover:text-text',
@@ -82,7 +106,7 @@ export function Sidebar() {
           )}
         />
         <Icon size={16} className="shrink-0" aria-hidden />
-        {expanded && <span className="truncate">{label}</span>}
+        <Collapsible expanded={expanded}>{label}</Collapsible>
       </button>
     );
   };
@@ -98,21 +122,33 @@ export function Sidebar() {
         expanded ? 'w-[228px]' : 'w-[64px]',
       )}
     >
-      <div className="mb-4 flex items-center gap-3 px-2">
-        <BrandMark size={20} />
-        {expanded && (
-          <span className="truncate text-[13px] font-semibold tracking-tight">All-in-One</span>
+      <div
+        className={cn(
+          'mb-4 flex items-center transition-all duration-200',
+          expanded ? 'gap-3 px-2' : 'justify-center px-0',
         )}
+      >
+        <BrandMark size={20} />
+        <Collapsible expanded={expanded} className="text-[13px] font-semibold tracking-tight">
+          All-in-One
+        </Collapsible>
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
         {NAV_GROUPS.map((group) => (
           <div key={group.caption} className="flex flex-col gap-1">
-            {expanded ? (
-              <p className="label-caps mt-4 px-3 pb-1 first:mt-2">{group.caption}</p>
-            ) : (
-              <div className="divider mx-2 my-2" />
-            )}
+            <div
+              className={cn(
+                'overflow-hidden transition-all duration-200',
+                expanded ? 'mt-4 mb-1 max-h-6 opacity-100' : 'my-2 max-h-px',
+              )}
+            >
+              {expanded ? (
+                <p className="label-caps px-3">{group.caption}</p>
+              ) : (
+                <div className="divider mx-2" />
+              )}
+            </div>
             {group.items.map(renderItem)}
           </div>
         ))}
@@ -122,14 +158,14 @@ export function Sidebar() {
         {renderItem({ id: 'settings', label: 'Settings', icon: Settings })}
         <div
           className={cn(
-            'flex items-center justify-between px-3 pt-2 text-[10px] text-faint',
-            !expanded && 'justify-center px-0',
+            'flex items-center px-3 pt-2 text-[10px] text-faint transition-all duration-200',
+            expanded ? 'justify-between' : 'justify-center px-0',
           )}
         >
-          {expanded && <span>v0.1.0</span>}
+          <Collapsible expanded={expanded}>v0.1.0</Collapsible>
           <span className="flex items-center gap-1.5">
             <span className="h-1.5 w-1.5 rounded-full bg-good" aria-hidden />
-            {expanded && 'live'}
+            <Collapsible expanded={expanded}>live</Collapsible>
           </span>
         </div>
       </div>

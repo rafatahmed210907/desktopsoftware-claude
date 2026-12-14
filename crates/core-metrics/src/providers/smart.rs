@@ -13,7 +13,7 @@
 //! Anything still unmatched is reported as unknown *with a reason*, never as
 //! healthy.
 
-use core_model::{DiskHealth, DiskInfo};
+use core_model::{DiskHealth, DiskInfo, DiskSmart};
 
 /// One physical drive model, used to match a volume by its disk name.
 #[derive(Debug, Clone)]
@@ -28,6 +28,8 @@ pub struct DriveModel {
 pub struct StorageMap {
     /// Predictive-failure readings keyed by physical drive index.
     pub predict: Vec<(u32, DiskHealth)>,
+    /// Reliability counters keyed by physical drive index.
+    pub counters: Vec<(u32, DiskSmart)>,
     /// Physical drive models by index.
     pub drives: Vec<DriveModel>,
     /// Volume root (`C:`) to physical drive index.
@@ -37,6 +39,20 @@ pub struct StorageMap {
 }
 
 impl StorageMap {
+    /// SMART details for a physical drive: counters plus the failure verdict.
+    pub fn smart_for(&self, index: u32) -> DiskSmart {
+        let mut smart = self
+            .counters
+            .iter()
+            .find(|(i, _)| *i == index)
+            .map(|(_, smart)| smart.clone())
+            .unwrap_or_default();
+        if let Some((_, health)) = self.predict.iter().find(|(i, _)| *i == index) {
+            smart.predict_failure = Some(matches!(health, DiskHealth::Critical { .. }));
+        }
+        smart
+    }
+
     /// Health for a volume, plus the physical drive it lives on when known.
     pub fn health_for(&self, disk: &DiskInfo) -> (DiskHealth, Option<u32>) {
         let index = self
@@ -155,6 +171,23 @@ pub fn read_storage_map() -> StorageMap {
         dependent: String,
     }
 
+    #[derive(Deserialize)]
+    #[serde(rename = "MSFT_StorageReliabilityCounter")]
+    struct CounterRow {
+        #[serde(rename = "DeviceId", alias = "deviceid", default)]
+        device_id: Option<String>,
+        #[serde(rename = "Temperature", alias = "temperature", default)]
+        temperature: Option<u8>,
+        #[serde(rename = "Wear", alias = "wear", default)]
+        wear: Option<u8>,
+        #[serde(rename = "PowerOnHours", alias = "poweronhours", default)]
+        power_on_hours: Option<u16>,
+        #[serde(rename = "ReadErrorsTotal", alias = "readerrorstotal", default)]
+        read_errors: Option<u64>,
+        #[serde(rename = "WriteErrorsTotal", alias = "writeerrorstotal", default)]
+        write_errors: Option<u64>,
+    }
+
     let Ok(wmi) = WMIConnection::new() else {
         return StorageMap::default();
     };
@@ -187,6 +220,31 @@ pub fn read_storage_map() -> StorageMap {
             .map(|row| DriveModel {
                 index: row.index,
                 model: row.model,
+            })
+            .collect();
+    }
+
+    // Reliability counters (temperature, wear, power-on hours, errors) live in
+    // the Storage namespace. They may require administrator rights; when the
+    // query fails the fields simply stay empty.
+    if let Ok(storage) = WMIConnection::with_namespace_path("root\\Microsoft\\Windows\\Storage")
+        && let Ok(rows) = storage.raw_query::<CounterRow>(
+            "SELECT DeviceId, Temperature, Wear, PowerOnHours, ReadErrorsTotal, WriteErrorsTotal FROM MSFT_StorageReliabilityCounter",
+        )
+    {
+        map.counters = rows
+            .into_iter()
+            .filter_map(|row| {
+                let index: u32 = row.device_id.as_deref()?.trim().parse().ok()?;
+                let smart = DiskSmart {
+                    temperature_c: row.temperature.filter(|t| *t > 0),
+                    wear_percent: row.wear,
+                    power_on_hours: row.power_on_hours.map(u32::from),
+                    read_errors: row.read_errors,
+                    write_errors: row.write_errors,
+                    predict_failure: None,
+                };
+                Some((index, smart))
             })
             .collect();
     }
@@ -237,13 +295,14 @@ pub fn read_storage_map() -> StorageMap {
     StorageMap::default()
 }
 
-/// Enriches a disk list with predictive-failure readings where possible.
-/// Unmatched disks keep an explicit "Unknown" reason.
+/// Enriches a disk list with predictive-failure readings and SMART counters
+/// where possible. Unmatched disks keep an explicit "Unknown" reason.
 pub fn enrich(disks: &mut [DiskInfo]) {
     let map = read_storage_map();
     for disk in disks.iter_mut() {
-        let (health, _) = map.health_for(disk);
+        let (health, index) = map.health_for(disk);
         disk.health = health;
+        disk.smart = index.map(|i| map.smart_for(i)).unwrap_or_default();
     }
 }
 
@@ -265,6 +324,7 @@ mod tests {
             health: DiskHealth::Unknown {
                 reason: "test".to_owned(),
             },
+            smart: DiskSmart::default(),
         }
     }
 
@@ -329,6 +389,35 @@ mod tests {
         let (health, index) = map.health_for(&disk("C:\\", "Disk"));
         assert!(matches!(health, DiskHealth::Unknown { .. }));
         assert_eq!(index, Some(1));
+    }
+
+    #[test]
+    fn smart_merges_counters_and_prediction() {
+        let map = StorageMap {
+            predict: vec![(
+                0,
+                DiskHealth::Critical {
+                    reason: "fail".to_owned(),
+                },
+            )],
+            counters: vec![(
+                0,
+                DiskSmart {
+                    temperature_c: Some(41),
+                    wear_percent: Some(12),
+                    power_on_hours: Some(900),
+                    ..DiskSmart::default()
+                },
+            )],
+            ..StorageMap::default()
+        };
+        let smart = map.smart_for(0);
+        assert_eq!(smart.temperature_c, Some(41));
+        assert_eq!(smart.wear_percent, Some(12));
+        assert_eq!(smart.power_on_hours, Some(900));
+        assert_eq!(smart.predict_failure, Some(true));
+        // Drives with no reading get an empty record, never a fake one.
+        assert!(map.smart_for(7).is_empty());
     }
 
     #[test]

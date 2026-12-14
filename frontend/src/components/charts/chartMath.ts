@@ -44,6 +44,32 @@ export interface DonutSegment {
 }
 
 /**
+ * Index of the sample nearest to a 0..1 horizontal fraction (for hover
+ * readouts on the line charts).
+ */
+export function nearestIndex(fraction: number, count: number): number {
+  if (count <= 1) return 0;
+  const clamped = Math.min(Math.max(fraction, 0), 1);
+  return Math.round(clamped * (count - 1));
+}
+
+/**
+ * Index of the donut slice containing a 0..1 clockwise fraction starting at
+ * 12 o'clock (for hover readouts on the ring chart).
+ */
+export function donutSegmentAt(values: number[], fraction: number): number {
+  if (values.length === 0) return 0;
+  const total = values.reduce((sum, v) => sum + Math.max(v, 0), 0);
+  if (total <= 0) return 0;
+  let target = (((fraction % 1) + 1) % 1) * total;
+  for (let i = 0; i < values.length; i += 1) {
+    target -= Math.max(values[i] ?? 0, 0);
+    if (target < 0) return i;
+  }
+  return values.length - 1;
+}
+
+/**
  * Splits a full circle into donut segments using stroke-dasharray on circles.
  * Returns per-segment dash offsets so each ring piece can be an SVG <circle>.
  */

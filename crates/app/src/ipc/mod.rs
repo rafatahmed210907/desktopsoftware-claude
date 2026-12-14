@@ -5,5 +5,6 @@
 
 pub mod commands;
 pub mod debloat;
+pub mod files;
 pub mod maintenance;
 pub mod updater;

@@ -52,7 +52,7 @@ export function UpdaterPage() {
               aria-pressed={channel === option}
               onClick={() => changeChannel(option)}
               className={`rounded-full border px-3 py-1 text-xs capitalize ${
-                channel === option ? 'border-transparent text-black' : 'border-border text-muted hover:bg-surface-2'
+                channel === option ? 'border-transparent text-[color:var(--on-accent)]' : 'border-border text-muted hover:bg-surface-2'
               }`}
               style={channel === option ? { background: 'var(--accent)' } : undefined}
             >
@@ -97,7 +97,7 @@ export function UpdaterPage() {
               href={`https://github.com/rafatahmed210907/desktopsoftware-claude/releases/tag/v${status.available.version}`}
               target="_blank"
               rel="noreferrer"
-              className="self-start rounded-lg px-3 py-1.5 text-sm text-black"
+              className="self-start rounded-lg px-3 py-1.5 text-sm text-[color:var(--on-accent)]"
               style={{ background: 'var(--accent)' }}
             >
               Open release page

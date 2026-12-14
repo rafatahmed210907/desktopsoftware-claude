@@ -1,18 +1,23 @@
 // Copyright 2026 Tahsan Ahmed Rafat and contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Conservative, reversible Windows customization.
+//! Reversible Windows customization with a full catalog.
 //!
-//! Only per-user (HKCU) registry values appear in the catalog. Every change is
-//! backed up before it is written, and Revert restores the exact original
-//! value — or deletes the value again if it did not exist before. Security
-//! settings (Defender, Windows Update, services, policies) are deliberately
-//! absent: they are not debloat tweaks and will never be shipped here.
+//! The catalog is generated from Win11Debloat (MIT, see THIRD_PARTY_NOTICES):
+//! 92 registry features across 12 categories plus the bundled-app removal
+//! list. Every registry value is backed up before it is written, and Revert
+//! restores the exact original values - or deletes values again if they did
+//! not exist before.
+//!
+//! Items may touch HKCU, HKLM, HKCR or HKU. Entries that need elevation are
+//! marked [`Privilege::Elevated`]; writing them without an elevated process
+//! fails with a readable error instead of pretending to succeed.
 
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use core_model::{
-    DebloatBackup, DebloatItem, DebloatPlan, DebloatReceipt, DebloatReport, Privilege,
+    ChangeKind, DebloatBackup, DebloatItem, DebloatPlan, DebloatReceipt, DebloatReport, Privilege,
     Recommendation, RegistryChange,
 };
 use thiserror::Error;
@@ -25,140 +30,137 @@ pub enum DebloatError {
     Registry(String),
     #[error("backup storage failed: {0}")]
     Storage(#[from] std::io::Error),
+    #[error("app removal failed: {0}")]
+    Appx(String),
 }
 
-/// Built-in catalog of safe, reversible per-user tweaks.
-///
-/// Data-shape inspired by Win11Debloat's `Features.json` (MIT, see
-/// THIRD_PARTY_NOTICES.md), but reimplemented in Rust with a much smaller,
-/// conservative allowlist. Nothing here disables security features.
-struct Tweak {
-    id: &'static str,
-    category: &'static str,
-    name: &'static str,
-    description: &'static str,
+// -- Catalog ---------------------------------------------------------------
+
+#[derive(Debug, serde::Deserialize)]
+struct CatalogFile {
+    #[allow(dead_code)]
+    source: String,
+    features: Vec<CatalogFeature>,
+    apps: Vec<CatalogApp>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct CatalogFeature {
+    id: String,
+    category: String,
+    name: String,
+    description: String,
     recommendation: Recommendation,
-    target: &'static str,
-    value_name: &'static str,
-    value: &'static str,
-    windows11_only: bool,
+    apply: Vec<CatalogChange>,
+    #[serde(default)]
+    #[allow(dead_code)]
+    undo: Vec<CatalogChange>,
 }
 
-const TWEAKS: &[Tweak] = &[
-    Tweak {
-        id: "taskbar-search-icon",
-        category: "Taskbar",
-        name: "Hide search icon",
-        description: "Hides the search box on the taskbar. Search still works from the Start menu.",
-        recommendation: Recommendation::Safe,
-        target: r"Software\Microsoft\Windows\CurrentVersion\Search",
-        value_name: "SearchboxTaskbarMode",
-        value: "dword:0",
-        windows11_only: false,
-    },
-    Tweak {
-        id: "taskbar-task-view",
-        category: "Taskbar",
-        name: "Hide Task View button",
-        description: "Removes the Task View icon. You can still switch windows with Alt+Tab.",
-        recommendation: Recommendation::Safe,
-        target: r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-        value_name: "ShowTaskViewButton",
-        value: "dword:0",
-        windows11_only: false,
-    },
-    Tweak {
-        id: "explorer-file-extensions",
-        category: "Explorer",
-        name: "Show file extensions",
-        description: "Always show file extensions so you can spot misleading double extensions.",
-        recommendation: Recommendation::Safe,
-        target: r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-        value_name: "HideFileExt",
-        value: "dword:0",
-        windows11_only: false,
-    },
-    Tweak {
-        id: "explorer-hidden-files",
-        category: "Explorer",
-        name: "Show hidden files",
-        description: "Makes hidden files and folders visible in File Explorer.",
-        recommendation: Recommendation::Safe,
-        target: r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-        value_name: "Hidden",
-        value: "dword:1",
-        windows11_only: false,
-    },
-    Tweak {
-        id: "explorer-full-path",
-        category: "Explorer",
-        name: "Show full path in title bar",
-        description: "Displays the complete folder path in File Explorer's title bar.",
-        recommendation: Recommendation::Safe,
-        target: r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-        value_name: "FullPath",
-        value: "dword:1",
-        windows11_only: false,
-    },
-    Tweak {
-        id: "start-recent-files",
-        category: "Privacy",
-        name: "Hide recently opened files in Start",
-        description: "Stops Start from listing recently opened documents. Does not clear existing history.",
-        recommendation: Recommendation::Review,
-        target: r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-        value_name: "Start_TrackDocs",
-        value: "dword:0",
-        windows11_only: false,
-    },
-    Tweak {
-        id: "snap-assist",
-        category: "Multitasking",
-        name: "Disable Snap layouts flyout",
-        description: "Prevents the Snap layouts menu appearing when you hover the maximize button.",
-        recommendation: Recommendation::Safe,
-        target: r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced",
-        value_name: "EnableSnapAssistFlyout",
-        value: "dword:0",
-        windows11_only: true,
-    },
-];
+#[derive(Debug, serde::Deserialize)]
+struct CatalogChange {
+    key: String,
+    name: String,
+    value: String,
+}
 
+#[derive(Debug, serde::Deserialize)]
+struct CatalogApp {
+    id: String,
+    category: String,
+    name: String,
+    description: String,
+    recommendation: Recommendation,
+    package: String,
+}
+
+/// Ported Win11Debloat catalog, embedded at compile time.
+const CATALOG_JSON: &str = include_str!("../data/win11debloat.json");
+
+fn catalog_file() -> &'static CatalogFile {
+    static CATALOG: OnceLock<CatalogFile> = OnceLock::new();
+    CATALOG.get_or_init(|| {
+        serde_json::from_str(CATALOG_JSON).expect("the embedded debloat catalog is valid JSON")
+    })
+}
+
+/// True when writing this key normally needs an elevated process.
+fn needs_admin(key: &str) -> bool {
+    let upper = key.to_ascii_uppercase();
+    upper.starts_with("HKEY_LOCAL_MACHINE")
+        || upper.starts_with("HKLM")
+        || upper.starts_with("HKEY_USERS")
+        || upper.starts_with("HKU")
+        || upper.starts_with("HKEY_CLASSES_ROOT")
+        || upper.starts_with("HKCR")
+}
+
+fn item_for_feature(feature: &CatalogFeature) -> DebloatItem {
+    DebloatItem {
+        id: feature.id.clone(),
+        category: feature.category.clone(),
+        name: feature.name.clone(),
+        description: feature.description.clone(),
+        recommendation: feature.recommendation,
+        privilege: if feature.apply.iter().any(|change| needs_admin(&change.key)) {
+            Privilege::Elevated
+        } else {
+            Privilege::Standard
+        },
+        kind: ChangeKind::Registry,
+        target: feature
+            .apply
+            .first()
+            .map(|change| change.key.clone())
+            .unwrap_or_default(),
+        windows11_only: false,
+    }
+}
+
+fn item_for_app(app: &CatalogApp) -> DebloatItem {
+    DebloatItem {
+        id: app.id.clone(),
+        category: app.category.clone(),
+        name: app.name.clone(),
+        description: app.description.clone(),
+        recommendation: app.recommendation,
+        privilege: Privilege::Standard,
+        kind: ChangeKind::Appx,
+        target: app.package.clone(),
+        windows11_only: false,
+    }
+}
+
+/// The whole catalog: registry features plus bundled apps.
 pub fn catalog() -> Vec<DebloatItem> {
-    TWEAKS
-        .iter()
-        .map(|t| DebloatItem {
-            id: t.id.into(),
-            category: t.category.into(),
-            name: t.name.into(),
-            description: t.description.into(),
-            recommendation: t.recommendation,
-            privilege: Privilege::Standard,
-            kind: core_model::ChangeKind::Registry,
-            target: t.target.into(),
-            windows11_only: t.windows11_only,
-        })
-        .collect()
+    let file = catalog_file();
+    let mut items: Vec<DebloatItem> = file.features.iter().map(item_for_feature).collect();
+    items.extend(file.apps.iter().map(item_for_app));
+    items
 }
 
 /// Build a plan from explicit item IDs. No defaults, no presets: an empty
 /// selection produces an empty plan.
 pub fn build_plan(ids: &[String], now_ms: i64) -> Result<DebloatPlan, DebloatError> {
-    let all = catalog();
+    let file = catalog_file();
     let mut items = Vec::new();
     let mut changes = Vec::new();
     for id in ids {
-        let found = all
-            .iter()
-            .find(|item| &item.id == id)
-            .ok_or_else(|| DebloatError::Unknown(id.clone()))?;
-        items.push(found.clone());
-        let (value_name, value) = spec(id).ok_or_else(|| DebloatError::Unknown(id.clone()))?;
-        changes.push(RegistryChange {
-            key: found.target.clone(),
-            value_name: value_name.to_owned(),
-            value: value.to_owned(),
-        });
+        if let Some(feature) = file.features.iter().find(|feature| &feature.id == id) {
+            items.push(item_for_feature(feature));
+            for change in &feature.apply {
+                changes.push(RegistryChange {
+                    item_id: feature.id.clone(),
+                    key: change.key.clone(),
+                    value_name: change.name.clone(),
+                    value: change.value.clone(),
+                });
+            }
+        } else if let Some(app) = file.apps.iter().find(|app| &app.id == id) {
+            items.push(item_for_app(app));
+        } else {
+            return Err(DebloatError::Unknown(id.clone()));
+        }
     }
     Ok(DebloatPlan {
         plan_id: format!("debloat-{now_ms}-{}", items.len()),
@@ -168,12 +170,7 @@ pub fn build_plan(ids: &[String], now_ms: i64) -> Result<DebloatPlan, DebloatErr
     })
 }
 
-fn spec(id: &str) -> Option<(&'static str, &'static str)> {
-    TWEAKS
-        .iter()
-        .find(|row| row.id == id)
-        .map(|row| (row.value_name, row.value))
-}
+// -- Backup store ----------------------------------------------------------
 
 /// JSON-backed backup store. In production the app layer passes its data dir;
 /// keeping this dependency-free makes the safety logic easy to test.
@@ -207,21 +204,28 @@ impl DebloatBackups {
         Ok(())
     }
 
-    /// Revert one item's last backup. Returns true when something was restored.
+    /// Revert one item: every backed-up value is restored in reverse order.
+    /// Returns true when something was restored.
     pub fn revert(&self, item_id: &str) -> Result<bool, DebloatError> {
         let mut backups = self.load();
-        let Some(index) = backups.iter().rposition(|b| b.item_id == item_id) else {
+        let mut restored = 0;
+        while let Some(index) = backups.iter().rposition(|backup| backup.item_id == item_id) {
+            let backup = backups.remove(index);
+            registry::write_backup(&backup.key, &backup.value_name, backup.original.as_deref())
+                .map_err(DebloatError::Registry)?;
+            restored += 1;
+        }
+        if restored == 0 {
             return Ok(false);
-        };
-        let backup = backups.remove(index);
-        registry::write_serialized(&backup.key, &backup.value_name, backup.original.as_deref())
-            .map_err(|e| DebloatError::Registry(e.to_string()))?;
+        }
         self.save(&backups)?;
         Ok(true)
     }
 }
 
-/// Apply a plan. Every item is backed up before its value is overwritten.
+// -- Apply -----------------------------------------------------------------
+
+/// Apply a plan. Every registry value is backed up before it is overwritten.
 pub fn apply(
     plan: &DebloatPlan,
     backups: &DebloatBackups,
@@ -229,8 +233,18 @@ pub fn apply(
 ) -> Result<DebloatReport, DebloatError> {
     let mut saved = backups.load();
     let mut receipts = Vec::new();
-    for (item, change) in plan.items.iter().zip(plan.changes.iter()) {
-        match apply_one(item, change, &mut saved, now_ms) {
+    for item in &plan.items {
+        let result = if item.kind == ChangeKind::Appx {
+            remove_app(&item.target).map(|()| "app package removed".to_owned())
+        } else {
+            let changes: Vec<&RegistryChange> = plan
+                .changes
+                .iter()
+                .filter(|change| change.item_id == item.id)
+                .collect();
+            apply_item(item, &changes, &mut saved, now_ms)
+        };
+        match result {
             Ok(detail) => receipts.push(DebloatReceipt {
                 item_id: item.id.clone(),
                 applied: true,
@@ -244,7 +258,7 @@ pub fn apply(
         }
     }
     backups.save(&saved)?;
-    let applied_count = receipts.iter().filter(|r| r.applied).count();
+    let applied_count = receipts.iter().filter(|receipt| receipt.applied).count();
     let failed_count = receipts.len() - applied_count;
     Ok(DebloatReport {
         plan_id: plan.plan_id.clone(),
@@ -254,87 +268,303 @@ pub fn apply(
     })
 }
 
-fn apply_one(
+fn apply_item(
     item: &DebloatItem,
-    change: &RegistryChange,
+    changes: &[&RegistryChange],
     saved: &mut Vec<DebloatBackup>,
     now_ms: i64,
 ) -> Result<String, DebloatError> {
-    if item.privilege != Privilege::Standard {
-        return Err(DebloatError::Registry("needs administrator rights".into()));
+    if changes.is_empty() {
+        return Err(DebloatError::Unknown(item.id.clone()));
     }
-    let original = registry::read_serialized(&change.key, &change.value_name)
-        .map_err(|e| DebloatError::Registry(e.to_string()))?;
-    // Back up first; if this write fails the original is still safe on disk.
-    saved.push(DebloatBackup {
-        id: format!("{}-{}", item.id, now_ms),
-        item_id: item.id.clone(),
-        applied_at_ms: now_ms,
-        key: change.key.clone(),
-        value_name: change.value_name.clone(),
-        original: original.clone(),
-    });
-    registry::write_serialized(&change.key, &change.value_name, Some(&change.value))
-        .map_err(|e| DebloatError::Registry(e.to_string()))?;
-    Ok(match original {
-        Some(old) => format!("was {old}, now {}", change.value),
-        None => format!("created value = {}", change.value),
-    })
+    let mut applied = 0usize;
+    for (index, change) in changes.iter().enumerate() {
+        if change.value == "deleteKey" {
+            // Snapshot every value below the key before deleting it.
+            let snapshot = registry::snapshot_key(&change.key).map_err(DebloatError::Registry)?;
+            for (offset, (key, value_name, original)) in snapshot.into_iter().enumerate() {
+                saved.push(DebloatBackup {
+                    id: format!("{}-{now_ms}-{index}-{offset}", item.id),
+                    item_id: item.id.clone(),
+                    applied_at_ms: now_ms,
+                    key,
+                    value_name,
+                    original,
+                });
+            }
+            registry::delete_key(&change.key).map_err(DebloatError::Registry)?;
+            applied += 1;
+            continue;
+        }
+        let original =
+            registry::read_raw(&change.key, &change.value_name).map_err(DebloatError::Registry)?;
+        // Back up first; if this write fails the original is still safe.
+        saved.push(DebloatBackup {
+            id: format!("{}-{now_ms}-{index}", item.id),
+            item_id: item.id.clone(),
+            applied_at_ms: now_ms,
+            key: change.key.clone(),
+            value_name: change.value_name.clone(),
+            original,
+        });
+        registry::write(&change.key, &change.value_name, &change.value)
+            .map_err(DebloatError::Registry)?;
+        applied += 1;
+    }
+    Ok(format!("{applied} registry value(s) updated"))
 }
+
+/// Removes an Appx package for the current user. Not automatically
+/// reversible: the app has to be reinstalled from the Store.
+fn remove_app(package: &str) -> Result<(), DebloatError> {
+    #[cfg(windows)]
+    {
+        if package.contains('\'') || package.contains('"') {
+            return Err(DebloatError::Appx("invalid package name".to_owned()));
+        }
+        let script = format!(
+            "$p = Get-AppxPackage -Name '{package}*' -ErrorAction SilentlyContinue; \
+             if (-not $p) {{ Write-Error 'package is not installed for this user'; exit 3 }}; \
+             $p | Remove-AppxPackage -ErrorAction Stop"
+        );
+        let output = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-Command",
+                &script,
+            ])
+            .output()
+            .map_err(|error| DebloatError::Appx(error.to_string()))?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            Err(DebloatError::Appx(if stderr.is_empty() {
+                format!("package {package} could not be removed")
+            } else {
+                stderr
+            }))
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = package;
+        Err(DebloatError::Appx(
+            "app removal is only supported on Windows".to_owned(),
+        ))
+    }
+}
+
+// -- Registry backend ------------------------------------------------------
 
 #[cfg(windows)]
 mod registry {
     use winreg::RegKey;
-    use winreg::enums::{HKEY_CURRENT_USER, KEY_READ, KEY_WRITE};
+    use winreg::RegValue;
+    use winreg::enums::{
+        HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, HKEY_USERS, KEY_READ, KEY_WRITE,
+        RegType,
+    };
 
-    pub fn read_serialized(path: &str, name: &str) -> Result<Option<String>, std::io::Error> {
-        let key = match RegKey::predef(HKEY_CURRENT_USER).open_subkey_with_flags(path, KEY_READ) {
-            Ok(key) => key,
-            Err(_) => return Ok(None),
-        };
-        match key.get_value::<String, _>(name) {
-            Ok(value) => Ok(Some(format!("string:{value}"))),
-            Err(_) => match key.get_value::<u32, _>(name) {
-                Ok(value) => Ok(Some(format!("dword:{value}"))),
-                Err(_) => Ok(None),
-            },
+    #[derive(Clone, Copy)]
+    enum Hive {
+        CurrentUser,
+        LocalMachine,
+        ClassesRoot,
+        Users,
+    }
+
+    impl Hive {
+        fn handle(self) -> winreg::HKEY {
+            match self {
+                Hive::CurrentUser => HKEY_CURRENT_USER,
+                Hive::LocalMachine => HKEY_LOCAL_MACHINE,
+                Hive::ClassesRoot => HKEY_CLASSES_ROOT,
+                Hive::Users => HKEY_USERS,
+            }
         }
     }
 
-    pub fn write_serialized(
-        path: &str,
-        name: &str,
-        value: Option<&str>,
-    ) -> Result<(), std::io::Error> {
-        let key = match RegKey::predef(HKEY_CURRENT_USER)
-            .open_subkey_with_flags(path, KEY_READ | KEY_WRITE)
-        {
-            Ok(key) => key,
-            Err(_) => {
-                // Create the key only when there is a value to write.
-                if value.is_some() {
-                    RegKey::predef(HKEY_CURRENT_USER)
-                        .create_subkey(path)
-                        .map_err(|e| std::io::Error::other(e.to_string()))?
-                        .0
-                } else {
-                    return Ok(());
-                }
-            }
+    fn split_key(key: &str) -> Result<(Hive, &str), String> {
+        let (hive, rest) = key.split_once('\\').unwrap_or((key, ""));
+        let hive = match hive.trim().to_ascii_uppercase().as_str() {
+            "HKEY_CURRENT_USER" | "HKCU" => Hive::CurrentUser,
+            "HKEY_LOCAL_MACHINE" | "HKLM" => Hive::LocalMachine,
+            "HKEY_CLASSES_ROOT" | "HKCR" => Hive::ClassesRoot,
+            "HKEY_USERS" | "HKU" => Hive::Users,
+            other => return Err(format!("unsupported registry hive: {other}")),
         };
-        match value {
-            None => {
-                let _ = key.delete_value(name);
-                Ok(())
-            }
-            Some(raw) => {
-                if let Some(number) = raw.strip_prefix("dword:") {
-                    key.set_value(name, &number.parse::<u32>().unwrap_or(0))
-                } else {
-                    key.set_value(name, &raw.strip_prefix("string:").unwrap_or(raw))
-                }
-            }
+        Ok((hive, rest))
+    }
+
+    fn value_name(name: &str) -> &str {
+        if name == "@" { "" } else { name }
+    }
+
+    fn reg_type_to(vtype: RegType) -> u32 {
+        vtype as u32
+    }
+
+    fn reg_type_from(raw: u32) -> RegType {
+        match raw {
+            1 => RegType::REG_SZ,
+            2 => RegType::REG_EXPAND_SZ,
+            3 => RegType::REG_BINARY,
+            4 => RegType::REG_DWORD,
+            7 => RegType::REG_MULTI_SZ,
+            11 => RegType::REG_QWORD,
+            _ => RegType::REG_NONE,
         }
+    }
+
+    fn to_hex(bytes: &[u8]) -> String {
+        bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+    }
+
+    fn from_hex(text: &str) -> Result<Vec<u8>, String> {
+        if !text.len().is_multiple_of(2) {
+            return Err("odd hex payload".to_owned());
+        }
+        (0..text.len())
+            .step_by(2)
+            .map(|index| {
+                u8::from_str_radix(&text[index..index + 2], 16).map_err(|error| error.to_string())
+            })
+            .collect()
+    }
+
+    /// Serializes a raw registry value as `raw:<type>:<hex>` so restore is
+    /// byte-for-byte exact.
+    fn serialize_raw(raw: &RegValue) -> String {
+        format!(
+            "raw:{}:{}",
+            reg_type_to(raw.vtype.clone()),
+            to_hex(&raw.bytes)
+        )
+    }
+
+    pub fn read_raw(path: &str, name: &str) -> Result<Option<String>, String> {
+        let (hive, subkey) = split_key(path)?;
+        let root = RegKey::predef(hive.handle());
+        let Ok(key) = root.open_subkey_with_flags(subkey, KEY_READ) else {
+            return Ok(None);
+        };
+        match key.get_raw_value(value_name(name)) {
+            Ok(raw) => Ok(Some(serialize_raw(&raw))),
+            Err(_) => Ok(None),
+        }
+    }
+
+    pub fn write(path: &str, name: &str, value: &str) -> Result<(), String> {
+        let (hive, subkey) = split_key(path)?;
+        let root = RegKey::predef(hive.handle());
+        let (key, _) = root
+            .create_subkey_with_flags(subkey, KEY_READ | KEY_WRITE)
+            .map_err(|error| error.to_string())?;
+        let name = value_name(name);
+
+        if value == "delete" {
+            let _ = key.delete_value(name);
+            return Ok(());
+        }
+        if let Some(hex) = value.strip_prefix("binary:") {
+            let bytes = from_hex(hex)?;
+            return key
+                .set_raw_value(
+                    name,
+                    &RegValue {
+                        bytes: bytes.into(),
+                        vtype: RegType::REG_BINARY,
+                    },
+                )
+                .map_err(|error| error.to_string());
+        }
+        if let Some(number) = value.strip_prefix("dword:") {
+            let number: u32 = number
+                .parse()
+                .map_err(|error: std::num::ParseIntError| error.to_string())?;
+            return key
+                .set_value(name, &number)
+                .map_err(|error| error.to_string());
+        }
+        if let Some(text) = value.strip_prefix("string:") {
+            return key
+                .set_value(name, &text)
+                .map_err(|error| error.to_string());
+        }
+        key.set_value(name, &value)
+            .map_err(|error| error.to_string())
+    }
+
+    /// Restores a backed-up original: raw values exactly, legacy textual
+    /// values through the normal writer, `None` deletes the value.
+    pub fn write_backup(path: &str, name: &str, original: Option<&str>) -> Result<(), String> {
+        let Some(original) = original else {
+            return write(path, name, "delete");
+        };
+        if let Some(rest) = original.strip_prefix("raw:") {
+            let (raw_type, hex) = rest.split_once(':').unwrap_or(("1", rest));
+            let raw_type: u32 = raw_type
+                .parse()
+                .map_err(|error: std::num::ParseIntError| error.to_string())?;
+            let bytes = from_hex(hex)?;
+            let (hive, subkey) = split_key(path)?;
+            let root = RegKey::predef(hive.handle());
+            let (key, _) = root
+                .create_subkey_with_flags(subkey, KEY_READ | KEY_WRITE)
+                .map_err(|error| error.to_string())?;
+            return key
+                .set_raw_value(
+                    value_name(name),
+                    &RegValue {
+                        bytes: bytes.into(),
+                        vtype: reg_type_from(raw_type),
+                    },
+                )
+                .map_err(|error| error.to_string());
+        }
+        write(path, name, original)
+    }
+
+    /// Every value below a key, recursively: `(subkey path, value name, raw)`.
+    pub fn snapshot_key(path: &str) -> Result<Vec<(String, String, Option<String>)>, String> {
+        let (hive, subkey) = split_key(path)?;
+        let root = RegKey::predef(hive.handle());
+        let Ok(key) = root.open_subkey_with_flags(subkey, KEY_READ) else {
+            return Ok(Vec::new());
+        };
+        let mut values = Vec::new();
+        collect(&key, subkey, &mut values)?;
+        Ok(values)
+    }
+
+    fn collect(
+        key: &RegKey,
+        path: &str,
+        values: &mut Vec<(String, String, Option<String>)>,
+    ) -> Result<(), String> {
+        for item in key.enum_values() {
+            let (name, raw) = item.map_err(|error| error.to_string())?;
+            values.push((path.to_owned(), name, Some(serialize_raw(&raw))));
+        }
+        for item in key.enum_keys() {
+            let name = item.map_err(|error| error.to_string())?;
+            let child = key
+                .open_subkey_with_flags(&name, KEY_READ)
+                .map_err(|error| error.to_string())?;
+            collect(&child, &format!("{path}\\{name}"), values)?;
+        }
+        Ok(())
+    }
+
+    pub fn delete_key(path: &str) -> Result<(), String> {
+        let (hive, subkey) = split_key(path)?;
+        let root = RegKey::predef(hive.handle());
+        root.delete_subkey_all(subkey)
+            .map_err(|error| error.to_string())
     }
 }
 
@@ -342,31 +572,47 @@ mod registry {
 mod registry {
     // Non-Windows builds keep the logic testable without touching a registry.
     use std::sync::Mutex;
-    static STORE: Mutex<Option<HashMap<(String, String), String>>> = Mutex::new(None);
 
-    pub fn read_serialized(path: &str, name: &str) -> Result<Option<String>, std::io::Error> {
-        let store = STORE.lock().unwrap();
-        Ok(store
-            .as_ref()
-            .and_then(|m| m.get(&(path.into(), name.into())).cloned()))
+    static STORE: Mutex<Option<std::collections::HashMap<(String, String), String>>> =
+        Mutex::new(None);
+
+    fn with_store<T>(
+        f: impl FnOnce(&mut std::collections::HashMap<(String, String), String>) -> T,
+    ) -> T {
+        let mut guard = STORE.lock().unwrap();
+        f(guard.get_or_insert_with(std::collections::HashMap::new))
     }
 
-    pub fn write_serialized(
-        path: &str,
-        name: &str,
-        value: Option<&str>,
-    ) -> Result<(), std::io::Error> {
-        let mut store = STORE.lock().unwrap();
-        let map = store.get_or_insert_with(HashMap::new);
-        let key = (path.into(), name.into());
-        match value {
-            Some(value) => {
+    pub fn read_raw(path: &str, name: &str) -> Result<Option<String>, String> {
+        Ok(with_store(|map| {
+            map.get(&(path.into(), name.into())).cloned()
+        }))
+    }
+
+    pub fn write(path: &str, name: &str, value: &str) -> Result<(), String> {
+        with_store(|map| {
+            let key = (path.into(), name.into());
+            if value == "delete" {
+                map.remove(&key);
+            } else {
                 map.insert(key, value.into());
             }
-            None => {
-                map.remove(&key);
-            }
+        });
+        Ok(())
+    }
+
+    pub fn write_backup(path: &str, name: &str, original: Option<&str>) -> Result<(), String> {
+        match original {
+            Some(original) => write(path, name, original),
+            None => write(path, name, "delete"),
         }
+    }
+
+    pub fn snapshot_key(_path: &str) -> Result<Vec<(String, String, Option<String>)>, String> {
+        Ok(Vec::new())
+    }
+
+    pub fn delete_key(_path: &str) -> Result<(), String> {
         Ok(())
     }
 }
@@ -376,22 +622,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn catalog_is_conservative_and_reversible() {
+    fn catalog_has_unique_ids_and_is_well_formed() {
         let all = catalog();
-        assert!(all.iter().all(|i| i.privilege == Privilege::Standard));
-        assert!(
-            all.iter()
-                .all(|i| i.kind == core_model::ChangeKind::Registry)
-        );
-        // Security settings must never appear.
-        assert!(all.iter().all(|i| {
-            let text = format!("{} {}", i.id, i.target).to_lowercase();
-            !text.contains("defender") && !text.contains("update") && !text.contains("policy")
-        }));
-        assert!(
-            all.iter()
-                .any(|i| i.recommendation == Recommendation::Review)
-        );
+        assert!(all.len() > 200, "the full Win11Debloat catalog is imported");
+        let mut ids = std::collections::HashSet::new();
+        for item in &all {
+            assert!(ids.insert(item.id.clone()), "duplicate id {}", item.id);
+            assert!(!item.name.is_empty());
+            assert!(!item.category.is_empty());
+        }
+        // Both kinds and both privileges are represented.
+        assert!(all.iter().any(|item| item.kind == ChangeKind::Appx));
+        assert!(all.iter().any(|item| item.kind == ChangeKind::Registry));
+        assert!(all.iter().any(|item| item.privilege == Privilege::Elevated));
+        assert!(all.iter().any(|item| item.privilege == Privilege::Standard));
     }
 
     #[test]
@@ -401,30 +645,81 @@ mod tests {
     }
 
     #[test]
-    fn plan_and_restore_original_value() {
+    fn multi_value_items_plan_every_change() {
+        let all = catalog();
+        let multi = all
+            .iter()
+            .filter(|item| item.kind == ChangeKind::Registry)
+            .max_by_key(|item| {
+                build_plan(std::slice::from_ref(&item.id), 1)
+                    .map(|plan| plan.changes.len())
+                    .unwrap_or(0)
+            })
+            .unwrap();
+        let plan = build_plan(std::slice::from_ref(&multi.id), 1).unwrap();
+        assert!(
+            plan.changes.len() > 1,
+            "the largest feature has several registry values"
+        );
+        assert!(plan.changes.iter().all(|change| change.item_id == multi.id));
+    }
+
+    #[test]
+    fn apply_backs_up_and_revert_restores() {
         let dir = std::env::temp_dir().join(format!("debloat-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let backups = DebloatBackups::open(&dir);
-        let key = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
-        registry::write_serialized(key, "HideFileExt", Some("dword:1")).unwrap();
 
-        let plan = build_plan(&["explorer-file-extensions".into()], 2).unwrap();
-        let report = apply(&plan, &backups, 2).unwrap();
+        // A scratch key so the test never touches real user settings.
+        let key = r"HKEY_CURRENT_USER\Software\WindowsAllInOneUtility\tests";
+        registry::write(key, "Seeded", "string:original").unwrap();
+        let seeded = registry::read_raw(key, "Seeded").unwrap();
+        let item = DebloatItem {
+            id: "test-item".to_owned(),
+            category: "Test".to_owned(),
+            name: "Test item".to_owned(),
+            description: String::new(),
+            recommendation: Recommendation::Safe,
+            privilege: Privilege::Standard,
+            kind: ChangeKind::Registry,
+            target: key.to_owned(),
+            windows11_only: false,
+        };
+        let plan = DebloatPlan {
+            plan_id: "test-plan".to_owned(),
+            items: vec![item],
+            changes: vec![
+                RegistryChange {
+                    item_id: "test-item".to_owned(),
+                    key: key.to_owned(),
+                    value_name: "Seeded".to_owned(),
+                    value: "string:changed".to_owned(),
+                },
+                RegistryChange {
+                    item_id: "test-item".to_owned(),
+                    key: key.to_owned(),
+                    value_name: "Fresh".to_owned(),
+                    value: "dword:7".to_owned(),
+                },
+            ],
+            created_at_ms: 1,
+        };
+
+        let report = apply(&plan, &backups, 1).unwrap();
+        assert_eq!(report.failed_count, 0, "{:?}", report.receipts);
         assert_eq!(report.applied_count, 1);
-        assert_eq!(
-            registry::read_serialized(key, "HideFileExt")
-                .unwrap()
-                .as_deref(),
-            Some("dword:0")
+        assert!(registry::read_raw(key, "Fresh").unwrap().is_some());
+
+        assert!(backups.revert("test-item").unwrap());
+        assert_eq!(registry::read_raw(key, "Seeded").unwrap(), seeded);
+        assert_eq!(registry::read_raw(key, "Fresh").unwrap(), None);
+        assert!(
+            !backups.revert("test-item").unwrap(),
+            "nothing left to restore"
         );
-        assert!(backups.revert("explorer-file-extensions").unwrap());
-        assert_eq!(
-            registry::read_serialized(key, "HideFileExt")
-                .unwrap()
-                .as_deref(),
-            Some("dword:1")
-        );
+
+        registry::delete_key(key).unwrap();
         let _ = std::fs::remove_dir_all(dir);
     }
 }

@@ -42,6 +42,16 @@ export function DebloatPage() {
     });
   };
 
+  const toggleCategory = (category: string) => {
+    const ids = filtered.filter((item) => item.category === category).map((item) => item.id);
+    setSelected((current) => {
+      const next = new Set(current);
+      const all = ids.length > 0 && ids.every((id) => next.has(id));
+      ids.forEach((id) => (all ? next.delete(id) : next.add(id)));
+      return next;
+    });
+  };
+
   const preview = async () => {
     setBusy(true);
     setError(null);
@@ -102,7 +112,7 @@ export function DebloatPage() {
         </span>
         <button
           type="button"
-          className="ml-auto rounded-lg px-4 py-2 text-sm font-medium text-black disabled:opacity-60"
+          className="ml-auto rounded-lg px-4 py-2 text-sm font-medium text-[color:var(--on-accent)] disabled:opacity-60"
           style={{ background: 'var(--accent)' }}
           disabled={busy || selected.size === 0}
           onClick={preview}
@@ -122,7 +132,21 @@ export function DebloatPage() {
 
       {categories.map((category) => (
         <section key={category} className="panel glass p-5" aria-label={category}>
-          <h2 className="mb-3 text-sm font-semibold text-muted">{category}</h2>
+          <h2 className="mb-3 flex items-center justify-between text-sm font-semibold text-muted">
+            <span>
+              {category}{' '}
+              <span className="text-faint">
+                ({filtered.filter((item) => item.category === category).length})
+              </span>
+            </span>
+            <button
+              type="button"
+              className="rounded-md border border-border px-2 py-0.5 text-[10px] font-normal text-muted transition-colors hover:bg-surface-2 hover:text-text"
+              onClick={() => toggleCategory(category)}
+            >
+              Select all
+            </button>
+          </h2>
           <div className="flex flex-col divide-y divide-border/40">
             {filtered
               .filter((item) => item.category === category)
@@ -151,6 +175,15 @@ export function DebloatPage() {
                       {item.windows11Only && (
                         <span className="rounded border border-border px-1.5 text-[10px] text-muted">
                           Win 11
+                        </span>
+                      )}
+                      {item.privilege === 'elevated' && (
+                        <span
+                          className="rounded border px-1.5 text-[10px]"
+                          style={{ borderColor: 'var(--warn)', color: 'var(--warn)' }}
+                          title="Writing these keys needs an elevated process"
+                        >
+                          admin
                         </span>
                       )}
                       {applied.get(item.id) && (
@@ -208,7 +241,9 @@ export function DebloatPage() {
                   <li key={`${change.key}-${change.valueName}`} className="border-b border-border/40 py-1">
                     <span className="font-medium">{plan.items[index]?.name}</span>
                     <span className="block break-all font-mono text-muted">
-                      {change.key} → {change.valueName} = {change.value}
+                      {change.value === 'deleteKey'
+                        ? `${change.key} → remove whole key`
+                        : `${change.key} → ${change.valueName || '(default)'} = ${change.value}`}
                     </span>
                   </li>
                 ))}
