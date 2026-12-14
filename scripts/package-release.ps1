@@ -1,5 +1,5 @@
 # Packages the built release binary into a portable zip and an NSIS installer.
-# Requires: cargo build --release, frontend built, NSIS on PATH.
+# Requires: cargo build --release --features custom-protocol, frontend built, NSIS on PATH.
 param([Parameter(Mandatory = $true)][string]$Version)
 
 $ErrorActionPreference = 'Stop'

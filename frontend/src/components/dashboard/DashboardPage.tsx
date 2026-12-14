@@ -21,12 +21,14 @@ function KpiCard({
 }) {
   return (
     <section className="panel glass animate-rise-in p-5" aria-label={label}>
-      <div className="flex items-center justify-between text-muted">
-        <span className="text-sm">{label}</span>
-        <Icon size={18} aria-hidden />
+      <div className="flex items-center justify-between">
+        <span className="label-caps">{label}</span>
+        <Icon size={14} className="text-muted" aria-hidden />
       </div>
-      <div className="mt-3 text-3xl font-semibold text-text">{primary}</div>
-      {hint && <div className="mt-1 text-xs text-muted">{hint}</div>}
+      <div className="mt-4 font-display text-[28px] font-light leading-none tracking-tight text-text">
+        {primary}
+      </div>
+      {hint && <div className="mt-2 text-[11px] leading-relaxed text-muted">{hint}</div>}
     </section>
   );
 }
@@ -91,12 +93,21 @@ function NetworkCard({ snapshot, unit }: { snapshot: SystemSnapshot; unit: 'byte
   );
 }
 
+function PanelHeading({ title, aside }: { title: string; aside?: React.ReactNode }) {
+  return (
+    <div className="mb-4 flex items-center justify-between">
+      <h2 className="marker text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{title}</h2>
+      {aside && <span className="label-caps">{aside}</span>}
+    </div>
+  );
+}
+
 function PerformancePanel() {
   const cpu = useMetricsStore((s) => s.cpuHistory);
   const ram = useMetricsStore((s) => s.ramHistory);
   return (
     <section className="panel glass p-5" aria-label="CPU and memory history">
-      <h2 className="mb-3 text-sm font-semibold">CPU &amp; memory</h2>
+      <PanelHeading title="CPU & memory" aside="live" />
       <div className="h-40">
         <LineChart
           ariaLabel="CPU and memory usage over the last few minutes"
@@ -106,7 +117,7 @@ function PerformancePanel() {
           ]}
         />
       </div>
-      <div className="mt-2 flex gap-4 text-xs text-muted">
+      <div className="mt-3 flex gap-4 border-t border-border pt-3 text-[11px] text-muted">
         <Legend color="var(--accent)" label="CPU" />
         <Legend color="var(--good)" label="Memory" />
       </div>
@@ -120,7 +131,7 @@ function NetworkPanel({ unit }: { unit: 'bytes' | 'bits' }) {
   const max = Math.max(1024, ...rx, ...tx);
   return (
     <section className="panel glass p-5" aria-label="Network throughput">
-      <h2 className="mb-3 text-sm font-semibold">Network throughput</h2>
+      <PanelHeading title="Network throughput" />
       <div className="h-32">
         <LineChart
           ariaLabel="Network receive and transmit speed"
@@ -131,7 +142,7 @@ function NetworkPanel({ unit }: { unit: 'bytes' | 'bits' }) {
           ]}
         />
       </div>
-      <div className="mt-2 flex gap-4 text-xs text-muted">
+      <div className="mt-3 flex gap-4 border-t border-border pt-3 text-[11px] text-muted">
         <Legend color="var(--accent)" label={`Download (${formatBytes(max, unit)} max)`} />
         <Legend color="var(--warn)" label="Upload" />
       </div>
@@ -144,7 +155,9 @@ function MemoryDonut({ snapshot }: { snapshot: SystemSnapshot }) {
   const total = snapshot.memory.totalMb;
   return (
     <section className="panel glass flex flex-col items-center justify-center gap-3 p-5" aria-label="Memory composition">
-      <h2 className="self-start text-sm font-semibold">Memory</h2>
+      <div className="w-full">
+        <PanelHeading title="Memory" />
+      </div>
       <DonutChart
         ariaLabel="Used and free memory"
         slices={[
@@ -154,7 +167,7 @@ function MemoryDonut({ snapshot }: { snapshot: SystemSnapshot }) {
         centerValue={formatPercent(snapshot.memory.usagePercent)}
         centerLabel={formatMb(total)}
       />
-      <p className="text-xs text-muted">{formatMb(used)} in use</p>
+      <p className="text-[11px] text-muted">{formatMb(used)} in use</p>
     </section>
   );
 }
@@ -162,7 +175,7 @@ function MemoryDonut({ snapshot }: { snapshot: SystemSnapshot }) {
 function Legend({ color, label }: { color: string; label: string }) {
   return (
     <span className="flex items-center gap-1.5">
-      <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden />
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} aria-hidden />
       {label}
     </span>
   );

@@ -3,12 +3,12 @@ import { useSettingsStore } from '../../stores/settingsStore';
 import { cn } from '../../lib/cn';
 
 const THEMES: { id: ThemeName; label: string; swatch: string }[] = [
-  { id: 'midnight', label: 'Midnight', swatch: '#7dd3fc' },
-  { id: 'cyan', label: 'Cyan', swatch: '#22d3ee' },
-  { id: 'violet', label: 'Violet', swatch: '#a78bfa' },
-  { id: 'ember', label: 'Ember', swatch: '#fb7185' },
-  { id: 'lime', label: 'Lime', swatch: '#a3e635' },
-  { id: 'amber', label: 'Amber', swatch: '#fbbf24' },
+  { id: 'midnight', label: 'Mint', swatch: '#86efab' },
+  { id: 'cyan', label: 'Cyan', swatch: '#67e8f9' },
+  { id: 'violet', label: 'Violet', swatch: '#c4b5fd' },
+  { id: 'ember', label: 'Ember', swatch: '#fda4af' },
+  { id: 'lime', label: 'Lime', swatch: '#bef264' },
+  { id: 'amber', label: 'Amber', swatch: '#fcd34d' },
 ];
 
 const PLACEHOLDER_PAGES: Partial<Record<ViewId, string>> = {

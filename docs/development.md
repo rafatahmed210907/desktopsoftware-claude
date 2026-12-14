@@ -10,15 +10,23 @@
 
 ## First build
 
+The desktop shell is Tauri with a React frontend in `frontend/`.
+
 ```powershell
-cargo build
+cd frontend; npm install; cd ..   # frontend dependencies (once)
+npm --prefix frontend run build    # build the web UI
+cargo build --release --features custom-protocol
 ```
+
+`custom-protocol` embeds the built frontend in the binary. Without it the
+window loads the Vite dev server at `localhost:5173` instead.
 
 ## Everyday commands
 
 ```powershell
-cargo run                        # opens the app
-cargo build --release            # release binary
+npm --prefix frontend run dev     # terminal A: Vite dev server
+cargo run                        # terminal B: opens the app against it
+cargo build --release --features custom-protocol   # self-contained release binary
 ```
 
 ## Checks (same as CI)

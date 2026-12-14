@@ -2,21 +2,151 @@
 @import './base.css';
 @import './animations.css';
 
-/* Premium glass surface used sparingly on large panels. */
+/*
+ * Glass surface used for every card and panel. A hairline border plus a
+ * top highlight gives the thin, lit-from-above look of the reference design.
+ */
 .panel {
-  background: var(--surface-1);
+  position: relative;
+  background:
+    linear-gradient(165deg, rgb(255 255 255 / 0.035), transparent 42%),
+    var(--surface-1);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 16px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.045),
+    0 24px 60px -32px rgb(0 0 0 / 0.85);
 }
 
 @supports (backdrop-filter: blur(1px)) {
   .glass {
-    backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(130%);
   }
 }
 
 @supports not (backdrop-filter: blur(1px)) {
   .glass {
-    background: #131a2d;
+    background: #0d1511;
   }
+}
+
+/* Tiny uppercase label, like the section eyebrows on the reference site. */
+.label-caps {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* Mint square marker used before labels and active nav items. */
+.marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.marker::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  background: var(--accent);
+}
+.marker-dim::before {
+  background: var(--faint);
+}
+
+/* Large, light display heading with a muted continuation. */
+.display-title {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 3.4vw, 38px);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text);
+}
+.display-title .sub {
+  color: var(--muted);
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+}
+
+/* Fixed starfield sprinkled behind the whole window. */
+.starfield {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1px 1px at 24px 32px, rgb(255 255 255 / 0.4), transparent 1.5px),
+    radial-gradient(1px 1px at 130px 120px, rgb(255 255 255 / 0.22), transparent 1.5px),
+    radial-gradient(1.5px 1.5px at 200px 60px, rgb(190 255 214 / 0.32), transparent 2px),
+    radial-gradient(1px 1px at 300px 200px, rgb(255 255 255 / 0.16), transparent 1.5px),
+    radial-gradient(1px 1px at 70px 240px, rgb(190 255 214 / 0.2), transparent 1.5px),
+    radial-gradient(2px 2px at 420px 330px, rgb(255 255 255 / 0.1), transparent 2.5px);
+  background-size: 460px 380px;
+  opacity: 0.55;
+}
+
+/* Mint primary button. */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #04120a;
+  background: var(--accent);
+  transition: background 140ms ease, transform 140ms ease;
+}
+.btn-primary:hover {
+  background: var(--accent-strong);
+}
+.btn-primary:active {
+  transform: translateY(1px);
+}
+.btn-primary:disabled {
+  opacity: 0.55;
+}
+
+/* Quiet outline button. */
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  padding: 6px 12px;
+  font-size: 12px;
+  color: var(--text);
+  background: rgb(255 255 255 / 0.02);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.btn-ghost:hover {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+}
+
+/* Status pill with a colored square, like Passed / Review / Detected. */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 3px 9px;
+  font-size: 11px;
+  color: var(--muted);
+  background: rgb(255 255 255 / 0.02);
+}
+.status-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: currentColor;
 }

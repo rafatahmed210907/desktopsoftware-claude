@@ -240,16 +240,19 @@ Navigate to the project directory:
 cd desktopsoftware-claude
 ```
 
-Build the application:
+Build the application (the frontend is embedded with the `custom-protocol`
+feature, after building the web UI):
 
 ```bash
-cargo build --release
+npm --prefix frontend install
+npm --prefix frontend run build
+cargo build --release --features custom-protocol
 ```
 
 Run the application:
 
 ```bash
-cargo run --release
+cargo run --release --features custom-protocol
 ```
 
 The compiled executable will generally be located at:

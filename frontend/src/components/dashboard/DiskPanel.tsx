@@ -1,4 +1,3 @@
-import { HardDrive } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { formatBytes } from '../../lib/format';
 import { invoke } from '../../lib/bridge';
@@ -28,9 +27,12 @@ export function DiskPanel() {
 
   return (
     <section className="panel glass p-5" aria-label="Disks">
-      <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-        <HardDrive size={16} aria-hidden /> Disks
-      </h2>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="marker text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
+          Disks
+        </h2>
+        <span className="label-caps">storage</span>
+      </div>
       {disks === null && <p className="text-sm text-muted">Scanning…</p>}
       {disks?.length === 0 && <p className="text-sm text-muted">No disks reported.</p>}
       <ul className="flex flex-col gap-3">

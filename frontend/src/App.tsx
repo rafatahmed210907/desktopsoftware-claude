@@ -18,6 +18,29 @@ import { useUiStore } from './stores/uiStore';
 import type { SystemSnapshot } from './types/metrics';
 import type { ReadyInfo } from './types/models';
 
+/** Display heading per view: a bold lead and a muted continuation. */
+const VIEW_HEADINGS: Record<string, { lead: string; sub: string }> = {
+  dashboard: { lead: 'Welcome back.', sub: "How's your PC running today?" },
+  disks: { lead: 'Disks.', sub: 'Storage health and free space.' },
+  network: { lead: 'Network.', sub: 'Throughput history for this session.' },
+  cleaner: { lead: 'Cleaner.', sub: 'Reclaim space - every file is quarantined first.' },
+  startup: { lead: 'Startup.', sub: 'What launches with Windows.' },
+  debloat: { lead: 'Debloat.', sub: 'Trim features and telemetry. Per user, reversible.' },
+  updater: { lead: 'Updates.', sub: 'Keep the utility current.' },
+  audit: { lead: 'Audit log.', sub: 'Every privileged action, recorded.' },
+  settings: { lead: 'Settings.', sub: 'Preferences and appearance.' },
+};
+
+const KNOWN_VIEWS = [
+  'dashboard',
+  'cleaner',
+  'startup',
+  'audit',
+  'debloat',
+  'updater',
+  'settings',
+];
+
 export function App() {
   const [ready, setReady] = useState<ReadyInfo | null>(null);
   const [minBootDone, setMinBootDone] = useState(false);
@@ -59,13 +82,21 @@ export function App() {
     return <BootLoader />;
   }
 
+  const heading = VIEW_HEADINGS[view] ?? { lead: 'Workspace.', sub: '' };
+
   return (
-    <div className="flex h-full flex-col" style={{ background: 'var(--glow), var(--bg)' }}>
+    <div className="relative flex h-full flex-col" style={{ background: 'var(--glow), var(--bg)' }}>
+      <div className="starfield" aria-hidden />
       <TitleBar />
-      <div className="flex min-h-0 flex-1">
+      <div className="relative z-10 flex min-h-0 flex-1">
         <Sidebar />
-        <main className="min-w-0 flex-1 overflow-auto p-6">
-          <h1 className="mb-5 text-xl font-semibold capitalize">{view}</h1>
+        <main className="min-w-0 flex-1 overflow-auto px-7 py-6">
+          <header key={`${view}-heading`} className="animate-fade-in mb-6 flex flex-col gap-2">
+            <p className="label-caps">{view === 'dashboard' ? 'Home' : 'Workspace'}</p>
+            <h1 className="display-title">
+              {heading.lead} {heading.sub && <span className="sub">{heading.sub}</span>}
+            </h1>
+          </header>
           <div key={view} className="animate-fade-in flex flex-col gap-4">
             {view === 'dashboard' && (
               <>
@@ -82,9 +113,7 @@ export function App() {
             {view === 'debloat' && <DebloatPage />}
             {view === 'updater' && <UpdaterPage />}
             {view === 'settings' && <SettingsPage />}
-            {!['dashboard', 'cleaner', 'startup', 'audit', 'debloat', 'updater', 'settings'].includes(view) && (
-              <PlaceholderPage view={view} />
-            )}
+            {!KNOWN_VIEWS.includes(view) && <PlaceholderPage view={view} />}
           </div>
         </main>
       </div>

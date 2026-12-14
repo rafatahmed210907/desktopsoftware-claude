@@ -49,7 +49,7 @@ jobs:
           cargo test --workspace
 
       - name: Build release binary
-        run: cargo build --release
+        run: cargo build --release --features custom-protocol
         env:
           UPDATE_PUBLIC_KEY_HEX: ${{ secrets.UPDATE_PUBLIC_KEY_HEX }}
 
