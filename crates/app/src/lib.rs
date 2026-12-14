@@ -113,10 +113,14 @@ pub fn run() {
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
+                // The UI draws its own title bar (brand + window controls),
+                // so the native caption is hidden.
                 titlebar: Some(gpui::TitlebarOptions {
                     title: Some("Windows All-in-One Utility".into()),
+                    appears_transparent: true,
                     ..Default::default()
                 }),
+                window_min_size: Some(size(px(960.), px(600.))),
                 ..Default::default()
             },
             move |window, cx| {
