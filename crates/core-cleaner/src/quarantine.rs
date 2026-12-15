@@ -127,6 +127,20 @@ impl Quarantine {
         Ok(purged)
     }
 
+    /// Permanently deletes every entry, regardless of expiry (explicit user
+    /// request: "empty quarantine"). Returns how many were removed.
+    pub fn purge_all(&self) -> Result<usize, QuarantineError> {
+        let mut purged = 0;
+        for entry in self.list() {
+            if let Ok(manifest) = self.read_manifest(&entry.id) {
+                let _ = std::fs::remove_file(self.root.join("files").join(manifest.stored_name));
+                let _ = std::fs::remove_file(self.manifest_path(&entry.id));
+                purged += 1;
+            }
+        }
+        Ok(purged)
+    }
+
     fn manifest_path(&self, id: &str) -> PathBuf {
         self.root.join("manifests").join(format!("{id}.json"))
     }

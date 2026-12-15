@@ -36,6 +36,18 @@ export function UpdaterPage() {
     setStatus(await invoke<UpdateStatus>('updater_set_channel', { channel: next }));
   };
 
+  const download = useCallback(async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setStatus(await invoke<UpdateStatus>('updater_download'));
+    } catch (err) {
+      setError(String(err));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <section className="panel glass p-5" aria-label="Update settings">
@@ -87,21 +99,37 @@ export function UpdaterPage() {
             <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-xs text-muted">
               {status.available.notes || 'No release notes provided.'}
             </pre>
-            <p className="flex items-center gap-2 text-xs" style={{ color: 'var(--warn)' }}>
+            <p className="flex items-center gap-2 text-xs" style={{ color: signed ? 'var(--good)' : 'var(--warn)' }}>
               <Download size={14} aria-hidden />
               {signed
-                ? 'A signed installer will be offered on the releases page.'
-                : 'No signing key is configured in this build — installing updates is disabled.'}
+                ? 'Downloads are verified against the signed checksums before anything is installed.'
+                : 'No signing key is configured in this build - installing updates is disabled.'}
             </p>
-            <a
-              href={`https://github.com/rafatahmed210907/desktopsoftware-claude/releases/tag/v${status.available.version}`}
-              target="_blank"
-              rel="noreferrer"
-              className="self-start rounded-lg px-3 py-1.5 text-sm text-[color:var(--on-accent)]"
-              style={{ background: 'var(--accent)' }}
-            >
-              Open release page
-            </a>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="btn-primary glow-sm disabled:opacity-50"
+                disabled={busy || !signed || status.detail.startsWith('Update ')}
+                onClick={download}
+              >
+                <Download size={14} aria-hidden />
+                {busy ? 'Downloading…' : status.detail.startsWith('Update ') ? 'Downloaded' : 'Download update'}
+              </button>
+              {status.detail.startsWith('Update ') && (
+                <button type="button" className="btn-ghost" onClick={() => void invoke('app_restart')}>
+                  <RefreshCw size={13} aria-hidden /> Restart to finish
+                </button>
+              )}
+              <a
+                href={`https://github.com/rafatahmed210907/desktopsoftware-claude/releases/tag/v${status.available.version}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-xs text-muted underline-offset-2 hover:text-text hover:underline"
+              >
+                Release notes
+              </a>
+            </div>
+            <p className="text-[11px] text-muted">{status.detail}</p>
           </div>
         ) : (
           <p className="text-sm text-muted">{status.detail || 'No update information.'}</p>

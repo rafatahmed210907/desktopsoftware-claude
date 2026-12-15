@@ -23,6 +23,7 @@ pub struct AppSettings {
     pub network_unit: String,
     pub start_minimized: bool,
     pub start_with_windows: bool,
+    pub always_start_as_admin: bool,
     pub log_level: String,
 }
 
@@ -38,6 +39,7 @@ impl Default for AppSettings {
             network_unit: "bytes".to_owned(),
             start_minimized: false,
             start_with_windows: false,
+            always_start_as_admin: false,
             log_level: "info".to_owned(),
         }
     }
@@ -99,6 +101,7 @@ pub struct SettingsPatch {
     pub network_unit: Option<String>,
     pub start_minimized: Option<bool>,
     pub start_with_windows: Option<bool>,
+    pub always_start_as_admin: Option<bool>,
     pub log_level: Option<String>,
 }
 
@@ -120,6 +123,7 @@ impl SettingsPatch {
         set!(network_unit);
         set!(start_minimized);
         set!(start_with_windows);
+        set!(always_start_as_admin);
         set!(log_level);
     }
 }

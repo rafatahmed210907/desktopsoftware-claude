@@ -40,8 +40,35 @@ impl AppState {
     }
 }
 
+/// Swaps in a downloaded update before the UI starts: the old binary is
+/// replaced by the staged one and the new version is launched.
+fn apply_staged_update() {
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let Some(dir) = exe.parent() else {
+        return;
+    };
+    let staged = dir.join("windows-all-in-one-utility.update.exe");
+    if !staged.exists() {
+        return;
+    }
+    let old = dir.join("windows-all-in-one-utility.old.exe");
+    let _ = std::fs::remove_file(&old);
+    if std::fs::rename(&exe, &old).is_ok() {
+        if std::fs::rename(&staged, &exe).is_ok() {
+            let _ = std::fs::remove_file(&old);
+            let _ = std::process::Command::new(&exe).spawn();
+            std::process::exit(0);
+        }
+        // Roll back when the swap fails halfway.
+        let _ = std::fs::rename(&old, &exe);
+    }
+}
+
 /// Runs the desktop application.
 pub fn run() {
+    apply_staged_update();
     let guard = logging::init();
 
     tauri::Builder::default()
@@ -54,6 +81,17 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             let store = settings::SettingsStore::load(&handle)?;
+
+            // "Always start as administrator": relaunch elevated, then exit.
+            if store.get().always_start_as_admin && !core_system::elevation::is_elevated() {
+                match core_system::elevation::relaunch_elevated() {
+                    Ok(()) => std::process::exit(0),
+                    Err(error) => {
+                        tracing::warn!(%error, "could not restart elevated");
+                    }
+                }
+            }
+
             let interval = u64::from(store.get().metrics_interval_ms);
             let data = data_dir(&handle);
             let db_path = data.join("telemetry.sqlite3");
@@ -64,6 +102,23 @@ pub fn run() {
             app.manage(ipc::debloat::DebloatState::new());
             app.manage(ipc::updater::UpdaterState::new());
             app.manage(ipc::files::ScanState::new());
+
+            // Power plan pin + watchdog: re-apply the chosen plan if Windows
+            // (or another tool) switches it behind our back.
+            let pinned = std::sync::Arc::new(std::sync::Mutex::new(None::<String>));
+            app.manage(ipc::system::PowerPlanState::new(pinned.clone()));
+            std::thread::spawn(move || {
+                loop {
+                    std::thread::sleep(std::time::Duration::from_secs(20));
+                    let target = pinned.lock().unwrap().clone();
+                    if let Some(guid) = target
+                        && core_system::power_plans::active_guid().as_deref() != Some(guid.as_str())
+                    {
+                        let _ = core_system::power_plans::set_active(&guid);
+                    }
+                }
+            });
+
             // Owned by AppState so it is stopped when the app exits.
             app.manage(AppState {
                 telemetry: Mutex::new(Some(telemetry::Telemetry::start(handle, db_path, interval))),
@@ -95,10 +150,23 @@ pub fn run() {
             ipc::updater::updater_status,
             ipc::updater::updater_set_channel,
             ipc::updater::updater_signing_configured,
+            ipc::updater::updater_download,
+            ipc::updater::app_restart,
             ipc::files::scan_directory,
             ipc::files::scan_cancel,
             ipc::files::delete_to_bin,
             ipc::files::reveal_path,
+            ipc::maintenance::quarantine_purge,
+            ipc::system::visual_effects_get,
+            ipc::system::visual_effects_mode,
+            ipc::system::visual_effect_set,
+            ipc::system::power_plans_list,
+            ipc::system::power_plan_set,
+            ipc::system::power_plan_pin,
+            ipc::system::power_plan_pinned,
+            ipc::system::power_plan_add_ultimate,
+            ipc::system::app_is_elevated,
+            ipc::system::app_restart_elevated,
         ])
         .build(tauri::generate_context!())
         .expect("failed to build the Tauri application")

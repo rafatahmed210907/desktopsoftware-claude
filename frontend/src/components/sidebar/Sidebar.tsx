@@ -1,14 +1,19 @@
 import {
   Activity,
+  ChevronDown,
+  Eye,
   Gauge,
   HardDrive,
+  History,
   ListChecks,
   Network,
   RefreshCw,
   Settings,
   Sparkles,
   Trash2,
+  Zap,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { ComponentType } from 'react';
 import { cn } from '../../lib/cn';
 import { useUiStore } from '../../stores/uiStore';
@@ -44,10 +49,18 @@ const NAV_GROUPS: NavGroup[] = [
     ],
   },
   {
+    caption: 'System',
+    items: [
+      { id: 'effects', label: 'Visual effects', icon: Eye },
+      { id: 'power', label: 'Power plans', icon: Zap },
+    ],
+  },
+  {
     caption: 'Activity',
     items: [
       { id: 'updater', label: 'Updates', icon: RefreshCw },
       { id: 'audit', label: 'Audit log', icon: ListChecks },
+      { id: 'changelog', label: 'Changelog', icon: History },
     ],
   },
 ];
@@ -80,6 +93,16 @@ export function Sidebar() {
   const setView = useUiStore((s) => s.setView);
   const expanded = useUiStore((s) => s.sidebarExpanded);
   const setExpanded = useUiStore((s) => s.setSidebarExpanded);
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+
+  const toggleGroup = (caption: string) => {
+    setCollapsedGroups((current) => {
+      const next = new Set(current);
+      if (next.has(caption)) next.delete(caption);
+      else next.add(caption);
+      return next;
+    });
+  };
 
   const renderItem = ({ id, label, icon: Icon }: NavItem) => {
     const active = view === id;
@@ -102,7 +125,7 @@ export function Sidebar() {
           aria-hidden
           className={cn(
             'absolute left-0 top-1/2 h-3.5 w-[2px] -translate-y-1/2 rounded-full transition-opacity',
-            active ? 'bg-accent opacity-100' : 'opacity-0',
+            active ? 'glow-sm bg-accent opacity-100' : 'opacity-0',
           )}
         />
         <Icon size={16} className="shrink-0" aria-hidden />
@@ -124,7 +147,7 @@ export function Sidebar() {
     >
       <div
         className={cn(
-          'mb-4 flex items-center transition-all duration-200',
+          'mb-3 flex items-center transition-all duration-200',
           expanded ? 'gap-3 px-2' : 'justify-center px-0',
         )}
       >
@@ -135,23 +158,38 @@ export function Sidebar() {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
-        {NAV_GROUPS.map((group) => (
-          <div key={group.caption} className="flex flex-col gap-1">
-            <div
-              className={cn(
-                'overflow-hidden transition-all duration-200',
-                expanded ? 'mt-4 mb-1 max-h-6 opacity-100' : 'my-2 max-h-px',
-              )}
-            >
+        {NAV_GROUPS.map((group) => {
+          const collapsed = collapsedGroups.has(group.caption);
+          return (
+            <div key={group.caption} className="flex flex-col gap-0.5">
               {expanded ? (
-                <p className="label-caps px-3">{group.caption}</p>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.caption)}
+                  aria-expanded={!collapsed}
+                  className="mt-3 flex items-center justify-between rounded-md px-3 py-1 text-faint transition-colors hover:text-muted"
+                >
+                  <span className="label-caps">{group.caption}</span>
+                  <ChevronDown
+                    size={10}
+                    aria-hidden
+                    className={cn('transition-transform duration-150', collapsed && '-rotate-90')}
+                  />
+                </button>
               ) : (
-                <div className="divider mx-2" />
+                <div className="divider mx-2 my-2" />
               )}
+              <div
+                className={cn(
+                  'flex flex-col gap-0.5 overflow-hidden transition-all duration-200',
+                  collapsed && expanded ? 'max-h-0 opacity-0' : 'max-h-96 opacity-100',
+                )}
+              >
+                {group.items.map(renderItem)}
+              </div>
             </div>
-            {group.items.map(renderItem)}
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       <div className="mt-3 flex flex-col gap-1 border-t border-border pt-3">
@@ -162,9 +200,9 @@ export function Sidebar() {
             expanded ? 'justify-between' : 'justify-center px-0',
           )}
         >
-          <Collapsible expanded={expanded}>v0.1.0</Collapsible>
+          <Collapsible expanded={expanded}>v1.0.1</Collapsible>
           <span className="flex items-center gap-1.5">
-            <span className="h-1.5 w-1.5 rounded-full bg-good" aria-hidden />
+            <span className="glow-dot h-1.5 w-1.5 rounded-full bg-good" aria-hidden />
             <Collapsible expanded={expanded}>live</Collapsible>
           </span>
         </div>

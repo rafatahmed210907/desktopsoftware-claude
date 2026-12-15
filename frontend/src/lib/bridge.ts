@@ -79,7 +79,28 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
     case 'startup_delete':
     case 'startup_reveal':
     case 'quarantine_purge':
+    case 'power_plan_set':
+    case 'power_plan_pin':
+    case 'power_plan_add_ultimate':
+    case 'app_restart_elevated':
       return null as T;
+    case 'quarantine_purge_count':
+      return 0 as T;
+    case 'app_is_elevated':
+      return false as T;
+    case 'power_plan_pinned':
+      return null as T;
+    case 'power_plans_list':
+      return [
+        { guid: '381b4222-f694-41f0-9685-ff5bb260df2e', name: 'Balanced', active: true },
+        { guid: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', name: 'High performance', active: false },
+      ] as T;
+    case 'visual_effects_get':
+      return mockVisualEffects(3) as T;
+    case 'visual_effects_mode':
+      return mockVisualEffects(Number((args as { mode?: number })?.mode ?? 0)) as T;
+    case 'visual_effect_set':
+      return mockVisualEffects(3) as T;
     case 'startup_add':
       return {
         id: `hkcu-run:${String((args as { name?: string })?.name ?? 'Mock')}`,
@@ -93,6 +114,10 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
     case 'updater_check':
     case 'updater_set_channel':
       return { phase: 'idle', detail: 'You are up to date.', available: null } as T;
+    case 'updater_download':
+      return { phase: 'ready', detail: 'Update 1.0.2 downloaded - restart the app to finish.', available: null } as T;
+    case 'app_restart':
+      return null as T;
     case 'updater_signing_configured':
       return false as T;
     default:
@@ -141,6 +166,33 @@ function mockScan(path: string) {
   };
 }
 
+function mockVisualEffects(mode: number) {
+  const effects = [
+    ['animate-windows', 'Animate windows when minimizing and maximizing'],
+    ['animate-controls', 'Animate controls and elements inside windows'],
+    ['fade-menus', 'Fade or slide menus into view'],
+    ['slide-combo', 'Slide open combo boxes'],
+    ['smooth-scroll', 'Smooth-scroll list boxes'],
+    ['fade-tooltips', 'Fade or slide ToolTips into view'],
+    ['drag-full-windows', 'Show window contents while dragging'],
+    ['font-smoothing', 'Smooth edges of screen fonts'],
+    ['thumbnails', 'Show thumbnails instead of icons'],
+    ['icon-label-shadows', 'Use drop shadows for icon labels on the desktop'],
+    ['peek', 'Enable Peek'],
+    ['taskbar-animations', 'Animations in the taskbar'],
+    ['transparency', 'Transparency effects'],
+  ];
+  return {
+    mode,
+    effects: effects.map(([id, label]) => ({
+      id,
+      label,
+      description: 'Mock effect used in browser previews.',
+      enabled: mode === 1 ? true : mode === 2 ? false : true,
+    })),
+  };
+}
+
 function mockSettings() {  return {
     theme: 'midnight' as const,
     reduceMotion: false,
@@ -151,6 +203,7 @@ function mockSettings() {  return {
     networkUnit: 'bytes' as const,
     startMinimized: false,
     startWithWindows: false,
+    alwaysStartAsAdmin: false,
     logLevel: 'info' as const,
   };
 }

@@ -137,14 +137,14 @@ fn walk(
 /// the report ties the action to that confirmation.
 pub fn execute(plan: &CleanPlan, quarantine: &Quarantine, now: i64) -> CleanReport {
     if plan.target == CleanTarget::RecycleBin {
-        let status = empty_recycle_bin();
+        let (status, freed_bytes) = empty_recycle_bin();
         return CleanReport {
             plan_id: plan.plan_id.clone(),
             target: plan.target,
-            freed_bytes: 0,
+            freed_bytes,
             receipts: vec![CleanReceipt {
                 path: "Recycle Bin".to_owned(),
-                size_bytes: 0,
+                size_bytes: freed_bytes,
                 status,
                 restore_id: None,
             }],
@@ -187,10 +187,18 @@ pub fn execute(plan: &CleanPlan, quarantine: &Quarantine, now: i64) -> CleanRepo
 }
 
 #[cfg(windows)]
-fn empty_recycle_bin() -> CleanStatus {
+fn empty_recycle_bin() -> (CleanStatus, u64) {
+    use windows_sys::Win32::System::Com::{
+        COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize,
+    };
     use windows_sys::Win32::UI::Shell::{
         SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND, SHEmptyRecycleBinW,
     };
+
+    let before = recycle_bin_size();
+    // The shell API needs COM on this thread; S_FALSE means it was already
+    // initialized and still needs a matching CoUninitialize.
+    let com = unsafe { CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32) };
     // SAFETY: passing no HWND and no path empties all recycle bins for the user.
     let result = unsafe {
         SHEmptyRecycleBinW(
@@ -199,20 +207,104 @@ fn empty_recycle_bin() -> CleanStatus {
             SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND,
         )
     };
-    if result < 0 {
-        CleanStatus::Failed {
-            error: format!("SHEmptyRecycleBinW failed: 0x{result:08x}"),
-        }
+    if com >= 0 {
+        unsafe { CoUninitialize() };
+    }
+    if result >= 0 {
+        return (CleanStatus::Emptied, before);
+    }
+
+    // Shell refused (locked files, another user's bin): delete what we can.
+    let purged = purge_recycle_bin();
+    if purged > 0 || recycle_bin_size() == 0 {
+        (CleanStatus::Emptied, purged)
     } else {
-        CleanStatus::Emptied
+        (
+            CleanStatus::Failed {
+                error: format!(
+                    "SHEmptyRecycleBinW failed: 0x{result:08x}; the bin contents are locked or owned by another user"
+                ),
+            },
+            0,
+        )
+    }
+}
+
+/// Recycle bins of every mounted drive.
+#[cfg(windows)]
+fn recycle_bin_roots() -> Vec<std::path::PathBuf> {
+    ('A'..='Z')
+        .filter_map(|letter| {
+            let root = std::path::PathBuf::from(format!("{letter}:\\$Recycle.Bin"));
+            root.exists().then_some(root)
+        })
+        .collect()
+}
+
+#[cfg(windows)]
+fn recycle_bin_size() -> u64 {
+    recycle_bin_roots().iter().map(|root| dir_size(root)).sum()
+}
+
+#[cfg(windows)]
+fn dir_size(path: &Path) -> u64 {
+    let Ok(entries) = std::fs::read_dir(path) else {
+        return 0;
+    };
+    let mut total = 0;
+    for entry in entries.flatten() {
+        let Ok(meta) = entry.metadata() else {
+            continue;
+        };
+        if meta.is_dir() {
+            total += dir_size(&entry.path());
+        } else {
+            total += meta.len();
+        }
+    }
+    total
+}
+
+#[cfg(windows)]
+fn purge_recycle_bin() -> u64 {
+    recycle_bin_roots()
+        .iter()
+        .map(|root| remove_tree(root))
+        .sum()
+}
+
+/// Deletes a tree, returning the bytes actually freed.
+#[cfg(windows)]
+fn remove_tree(path: &Path) -> u64 {
+    let Ok(meta) = std::fs::symlink_metadata(path) else {
+        return 0;
+    };
+    if meta.is_dir() {
+        let mut freed = 0;
+        if let Ok(entries) = std::fs::read_dir(path) {
+            for entry in entries.flatten() {
+                freed += remove_tree(&entry.path());
+            }
+        }
+        let _ = std::fs::remove_dir(path);
+        freed
+    } else {
+        let size = meta.len();
+        match std::fs::remove_file(path) {
+            Ok(()) => size,
+            Err(_) => 0,
+        }
     }
 }
 
 #[cfg(not(windows))]
-fn empty_recycle_bin() -> CleanStatus {
-    CleanStatus::Failed {
-        error: "Recycle Bin is only supported on Windows".to_owned(),
-    }
+fn empty_recycle_bin() -> (CleanStatus, u64) {
+    (
+        CleanStatus::Failed {
+            error: "Recycle Bin is only supported on Windows".to_owned(),
+        },
+        0,
+    )
 }
 
 /// Environment with fixed variables, for tests.

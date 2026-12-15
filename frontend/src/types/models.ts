@@ -10,6 +10,7 @@ export interface AppSettings {
   networkUnit: 'bits' | 'bytes';
   startMinimized: boolean;
   startWithWindows: boolean;
+  alwaysStartAsAdmin: boolean;
   logLevel: 'error' | 'warn' | 'info' | 'debug';
 }
 
@@ -27,4 +28,7 @@ export type ViewId =
   | 'debloat'
   | 'updater'
   | 'audit'
+  | 'effects'
+  | 'power'
+  | 'changelog'
   | 'settings';

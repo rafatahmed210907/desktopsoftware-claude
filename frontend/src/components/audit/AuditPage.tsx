@@ -14,7 +14,26 @@ const OPERATIONS = [
   { id: 'cleaner', label: 'Cleaner' },
   { id: 'quarantine', label: 'Quarantine' },
   { id: 'startup', label: 'Startup' },
+  { id: 'debloat', label: 'Debloat' },
+  { id: 'power', label: 'Power' },
+  { id: 'visual', label: 'Visual effects' },
 ];
+
+/** Human-readable size so old entries full of raw byte counts stay readable. */
+function humanBytes(value: number): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let size = value;
+  let unit = 0;
+  while (size >= 1024 && unit < units.length - 1) {
+    size /= 1024;
+    unit += 1;
+  }
+  return unit === 0 ? `${size} B` : `${size.toFixed(1)} ${units[unit]}`;
+}
+
+function humanizeDetail(detail: string): string {
+  return detail.replace(/(\d+) bytes/gi, (_, count: string) => humanBytes(Number(count)));
+}
 
 export function AuditPage() {
   const [entries, setEntries] = useState<AuditEntry[] | null>(null);
@@ -93,8 +112,11 @@ export function AuditPage() {
                 <td className="p-3 font-medium" style={{ color: OUTCOME_TONE[entry.outcome] }}>
                   {entry.outcome}
                 </td>
-                <td className="max-w-64 truncate p-3 text-muted" title={entry.detail}>
-                  {entry.detail}
+                <td
+                  className="max-w-96 truncate p-3 text-muted"
+                  title={humanizeDetail(entry.detail)}
+                >
+                  {humanizeDetail(entry.detail)}
                 </td>
               </tr>
             ))}

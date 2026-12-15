@@ -4,14 +4,17 @@
 //! Directory scanning and safe file operations for the disk explorer.
 //!
 //! [`scan_dir`] reports one directory level at a time: every immediate child
-//! with its recursive size, file and folder counts. Long scans take progress
-//! and cancellation callbacks so the UI stays responsive, and reparse points
-//! (junctions, symlinks) are skipped so cycles are never followed.
+//! with its recursive size, file and folder counts. Subtrees are walked in
+//! parallel across the machine's cores, progress is polled from the caller's
+//! thread while they run, and cancellation stops every worker promptly.
+//! Reparse points (junctions, symlinks) are skipped so cycles are never
+//! followed.
 //!
 //! Deletions always go through the Recycle Bin ([`delete_to_recycle_bin`]).
 
 use std::path::Path;
-use std::time::Instant;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -84,21 +87,24 @@ fn io_error(path: &Path, error: std::io::Error) -> FileError {
 
 /// Scans one directory level: each immediate child is measured recursively.
 ///
-/// `progress` is called as files are counted, and `cancelled` is polled while
-/// walking so a long scan can stop promptly. The result lists children sorted
-/// by size, largest first.
+/// `progress` is polled on the calling thread while worker threads walk the
+/// subtrees, and `cancelled` is checked by every worker so a long scan stops
+/// promptly. The result lists children sorted by size, largest first.
 pub fn scan_dir(
     root: &Path,
     progress: &mut dyn FnMut(ScanProgress),
-    cancelled: &dyn Fn() -> bool,
+    cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<ScanResult, FileError> {
     let started = Instant::now();
     let read = std::fs::read_dir(root).map_err(|error| io_error(root, error))?;
 
-    let mut entries = Vec::new();
-    let mut totals = SubtreeSize::default();
+    // First pass: list the immediate children, queue directories.
+    let mut slots: Vec<Option<ScannedEntry>> = Vec::new();
+    let mut queue: Vec<(usize, std::path::PathBuf)> = Vec::new();
+    let mut top_files = 0u64;
+    let mut top_folders = 0u64;
+    let mut top_bytes = 0u64;
     let mut skipped = 0u64;
-    let mut state = ScanProgress::default();
 
     for item in read {
         if cancelled() {
@@ -119,63 +125,160 @@ pub fn scan_dir(
         }
         let name = item.file_name().to_string_lossy().to_string();
         let is_dir = meta.is_dir();
-        let subtree = if is_dir {
-            state.folders += 1;
-            subtree_size(&path, &mut state, progress, cancelled, &mut skipped)?
+        let modified_ms = meta.modified().ok().and_then(unix_ms);
+        let index = slots.len();
+        if is_dir {
+            top_folders += 1;
+            queue.push((index, path.clone()));
+            slots.push(Some(ScannedEntry {
+                name,
+                path: path.display().to_string(),
+                is_dir,
+                size_bytes: 0,
+                files: 0,
+                folders: 0,
+                modified_ms,
+            }));
         } else {
-            state.files += 1;
-            state.bytes += meta.len();
-            progress(state);
-            SubtreeSize {
-                bytes: meta.len(),
+            top_files += 1;
+            top_bytes += meta.len();
+            slots.push(Some(ScannedEntry {
+                name,
+                path: path.display().to_string(),
+                is_dir,
+                size_bytes: meta.len(),
                 files: 1,
                 folders: 0,
+                modified_ms,
+            }));
+        }
+    }
+    progress(ScanProgress {
+        files: top_files,
+        folders: top_folders,
+        bytes: top_bytes,
+    });
+
+    // Second pass: walk the queued subtrees in parallel.
+    if !queue.is_empty() {
+        let queue = std::sync::Mutex::new(queue);
+        let results: std::sync::Mutex<Vec<(usize, SubtreeSize, u64)>> =
+            std::sync::Mutex::new(Vec::new());
+        let files = AtomicU64::new(top_files);
+        let folders = AtomicU64::new(top_folders);
+        let bytes = AtomicU64::new(top_bytes);
+        let stop = AtomicBool::new(false);
+        let expected = queue.lock().unwrap().len();
+        let workers = std::thread::available_parallelism()
+            .map(|count| count.get())
+            .unwrap_or(4)
+            .min(expected);
+
+        std::thread::scope(|scope| {
+            for _ in 0..workers {
+                scope.spawn(|| {
+                    loop {
+                        if stop.load(Ordering::Relaxed) || cancelled() {
+                            break;
+                        }
+                        let next = queue.lock().unwrap().pop();
+                        let Some((index, path)) = next else {
+                            break;
+                        };
+                        let mut subtree = SubtreeSize::default();
+                        let mut local_skipped = 0u64;
+                        walk_subtree(
+                            &path,
+                            &mut subtree,
+                            &files,
+                            &folders,
+                            &bytes,
+                            &stop,
+                            cancelled,
+                            &mut local_skipped,
+                        );
+                        results
+                            .lock()
+                            .unwrap()
+                            .push((index, subtree, local_skipped));
+                    }
+                });
             }
-        };
-        totals.bytes += subtree.bytes;
-        totals.files += subtree.files;
-        totals.folders += subtree.folders + u64::from(is_dir);
-        entries.push(ScannedEntry {
-            name,
-            path: path.display().to_string(),
-            is_dir,
-            size_bytes: subtree.bytes,
-            files: subtree.files,
-            folders: subtree.folders,
-            modified_ms: meta.modified().ok().and_then(unix_ms),
+
+            // Report progress from the caller's thread until every subtree is done.
+            loop {
+                progress(ScanProgress {
+                    files: files.load(Ordering::Relaxed),
+                    folders: folders.load(Ordering::Relaxed),
+                    bytes: bytes.load(Ordering::Relaxed),
+                });
+                if results.lock().unwrap().len() >= expected || stop.load(Ordering::Relaxed) {
+                    break;
+                }
+                if cancelled() {
+                    stop.store(true, Ordering::Relaxed);
+                }
+                std::thread::sleep(Duration::from_millis(60));
+            }
         });
+
+        if cancelled() {
+            return Err(FileError::Cancelled);
+        }
+        for (index, subtree, local_skipped) in results.into_inner().unwrap() {
+            skipped += local_skipped;
+            if let Some(entry) = slots.get_mut(index).and_then(Option::take) {
+                slots[index] = Some(ScannedEntry {
+                    size_bytes: subtree.bytes,
+                    files: subtree.files,
+                    folders: subtree.folders,
+                    ..entry
+                });
+            }
+        }
     }
 
+    let mut entries: Vec<ScannedEntry> = slots.into_iter().flatten().collect();
     entries.sort_by_key(|entry| std::cmp::Reverse(entry.size_bytes));
+    let total_size = entries.iter().map(|entry| entry.size_bytes).sum();
+    let total_files = entries.iter().map(|entry| entry.files).sum();
+    let total_folders = entries
+        .iter()
+        .map(|entry| entry.folders + u64::from(entry.is_dir))
+        .sum();
+
     Ok(ScanResult {
         root: root.display().to_string(),
         entries,
-        total_size: totals.bytes,
-        total_files: totals.files,
-        total_folders: totals.folders,
+        total_size,
+        total_files,
+        total_folders,
         skipped,
         elapsed_ms: started.elapsed().as_millis() as u64,
     })
 }
 
-fn subtree_size(
+#[allow(clippy::too_many_arguments)]
+fn walk_subtree(
     path: &Path,
-    state: &mut ScanProgress,
-    progress: &mut dyn FnMut(ScanProgress),
-    cancelled: &dyn Fn() -> bool,
+    total: &mut SubtreeSize,
+    files: &AtomicU64,
+    folders: &AtomicU64,
+    bytes: &AtomicU64,
+    stop: &AtomicBool,
+    cancelled: &(dyn Fn() -> bool + Sync),
     skipped: &mut u64,
-) -> Result<SubtreeSize, FileError> {
-    if cancelled() {
-        return Err(FileError::Cancelled);
+) {
+    if stop.load(Ordering::Relaxed) || cancelled() {
+        return;
     }
     let Ok(read) = std::fs::read_dir(path) else {
         *skipped += 1;
-        return Ok(SubtreeSize::default());
+        return;
     };
-    let mut total = SubtreeSize::default();
     for item in read {
-        if cancelled() {
-            return Err(FileError::Cancelled);
+        if stop.load(Ordering::Relaxed) {
+            return;
         }
         let Ok(item) = item else {
             *skipped += 1;
@@ -191,20 +294,24 @@ fn subtree_size(
         }
         if meta.is_dir() {
             total.folders += 1;
-            state.folders += 1;
-            let child = subtree_size(&item.path(), state, progress, cancelled, skipped)?;
-            total.bytes += child.bytes;
-            total.files += child.files;
-            total.folders += child.folders;
+            folders.fetch_add(1, Ordering::Relaxed);
+            walk_subtree(
+                &item.path(),
+                total,
+                files,
+                folders,
+                bytes,
+                stop,
+                cancelled,
+                skipped,
+            );
         } else {
             total.files += 1;
             total.bytes += meta.len();
-            state.files += 1;
-            state.bytes += meta.len();
-            progress(*state);
+            files.fetch_add(1, Ordering::Relaxed);
+            bytes.fetch_add(meta.len(), Ordering::Relaxed);
         }
     }
-    Ok(total)
 }
 
 /// True for junctions, symlinks and other reparse points.
@@ -319,6 +426,21 @@ mod tests {
         assert_eq!(result.entries[1].size_bytes, 10);
         assert_eq!(seen.bytes, 60);
 
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn many_subtrees_are_walked_completely() {
+        let root = scratch_dir("parallel");
+        for folder in 0..8 {
+            for file in 0..5 {
+                write(&root.join(format!("dir{folder}/file{file}.bin")), 10);
+            }
+        }
+        let result = scan_dir(&root, &mut |_| {}, &|| false).unwrap();
+        assert_eq!(result.entries.len(), 8);
+        assert_eq!(result.total_size, 8 * 5 * 10);
+        assert!(result.entries.iter().all(|entry| entry.size_bytes == 50));
         let _ = std::fs::remove_dir_all(&root);
     }
 

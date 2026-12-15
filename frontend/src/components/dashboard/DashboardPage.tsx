@@ -83,11 +83,20 @@ function NetworkCard({ snapshot, unit }: { snapshot: SystemSnapshot; unit: 'byte
     <KpiCard
       label="Network"
       icon={Network}
-      primary={`${formatRate(snapshot.network.rxBytesPerSec, unit)} ↓`}
+      primary={
+        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="whitespace-nowrap">
+            {formatRate(snapshot.network.rxBytesPerSec, unit)}{' '}
+            <span className="text-muted">↓</span>
+          </span>
+          <span className="whitespace-nowrap text-lg text-muted">
+            {formatRate(snapshot.network.txBytesPerSec, unit)} <span>↑</span>
+          </span>
+        </span>
+      }
       hint={
         <>
-          {snapshot.network.interfaceName} · {formatRate(snapshot.network.txBytesPerSec, unit)} ↑ · up{' '}
-          {formatUptime(snapshot.uptimeSeconds)}
+          {snapshot.network.interfaceName} · up {formatUptime(snapshot.uptimeSeconds)}
         </>
       }
     />

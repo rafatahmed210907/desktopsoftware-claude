@@ -7,7 +7,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use crate::{
-    MAX_ASSET_BYTES, Release, ReleaseSource, UpdateError, VerifyingKey, check_size, verify_release,
+    MAX_ASSET_BYTES, Release, ReleaseSource, UpdateError, UpdateInfo, VerifyingKey, check_size,
+    verify_release,
 };
 
 /// Repository slug for release lookups.
@@ -33,6 +34,74 @@ impl GithubSource {
             .map_err(|e| UpdateError::Source(e.to_string()))?;
         Ok(Self { client })
     }
+
+    fn fetch(&self, url: &str) -> Result<Vec<u8>, UpdateError> {
+        let response = self
+            .client
+            .get(url)
+            .send()
+            .map_err(|e| UpdateError::Source(e.to_string()))?;
+        if !response.status().is_success() {
+            return Err(UpdateError::Source(format!(
+                "download failed: {}",
+                response.status()
+            )));
+        }
+        response
+            .bytes()
+            .map(|bytes| bytes.to_vec())
+            .map_err(|e| UpdateError::Source(e.to_string()))
+    }
+
+    /// Downloads the release asset with its signed checksums and verifies
+    /// both layers. Fails closed when the release has no checksum/signature
+    /// assets or no signing key is configured.
+    pub fn stage(
+        &self,
+        info: &UpdateInfo,
+        key_hex: Option<&str>,
+        dir: &Path,
+    ) -> Result<PathBuf, UpdateError> {
+        let checksums_url = info
+            .checksums_url
+            .as_deref()
+            .ok_or_else(|| UpdateError::Checksum("the release has no SHA256SUMS asset".into()))?;
+        let signature_url = info.signature_url.as_deref().ok_or_else(|| {
+            UpdateError::Signature("the release has no SHA256SUMS.sig asset".into())
+        })?;
+        let checksums = self.fetch(checksums_url)?;
+        let signature = String::from_utf8(self.fetch(signature_url)?)
+            .map_err(|e| UpdateError::Signature(e.to_string()))?;
+        download_verified(
+            &self.client,
+            &info.asset_url,
+            &info.asset_name,
+            &checksums,
+            signature.trim(),
+            key_hex,
+            dir,
+        )
+    }
+}
+
+/// Extracts the application executable from a portable update archive.
+pub fn extract_executable(archive: &Path, destination: &Path) -> Result<(), UpdateError> {
+    let file = std::fs::File::open(archive).map_err(|e| UpdateError::Source(e.to_string()))?;
+    let mut zip = zip::ZipArchive::new(file).map_err(|e| UpdateError::Source(e.to_string()))?;
+    for index in 0..zip.len() {
+        let mut entry = zip
+            .by_index(index)
+            .map_err(|e| UpdateError::Source(e.to_string()))?;
+        if entry.name().to_ascii_lowercase().ends_with(".exe") {
+            let mut out = std::fs::File::create(destination)
+                .map_err(|e| UpdateError::Source(e.to_string()))?;
+            std::io::copy(&mut entry, &mut out).map_err(|e| UpdateError::Source(e.to_string()))?;
+            return Ok(());
+        }
+    }
+    Err(UpdateError::Source(
+        "the update archive contains no executable".into(),
+    ))
 }
 
 impl ReleaseSource for GithubSource {

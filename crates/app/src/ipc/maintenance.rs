@@ -90,7 +90,12 @@ pub fn clean_execute(
         AuditOutcome::Success,
         audit.hash_path(&plan.plan_id),
         "medium",
-        format!("{} files, {} bytes", plan.files.len(), plan.total_bytes),
+        format!(
+            "{}: {} files, {}",
+            plan.target.label(),
+            plan.files.len(),
+            human_bytes(plan.total_bytes)
+        ),
     );
 
     let report = execute(&plan, &quarantine(&app), now_ms());
@@ -110,15 +115,54 @@ pub fn clean_execute(
         },
         audit.hash_path(&plan.plan_id),
         "medium",
-        format!("freed {} bytes", report.freed_bytes),
+        format!(
+            "{}: freed {} ({} items)",
+            plan.target.label(),
+            human_bytes(report.freed_bytes),
+            report.receipts.len()
+        ),
     );
     Ok(report)
+}
+
+/// Formats a byte count for humans (`80947464` -> `77.2 MB`).
+fn human_bytes(value: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut value = value as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{} {}", value as u64, UNITS[unit])
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
 }
 
 /// Lists quarantined items that can be restored.
 #[tauri::command]
 pub fn quarantine_list(app: AppHandle) -> Vec<QuarantineEntry> {
     quarantine(&app).list()
+}
+
+/// Permanently deletes every quarantined item.
+#[tauri::command]
+pub fn quarantine_purge(app: AppHandle, audit: State<'_, AuditService>) -> Result<usize, String> {
+    let removed = quarantine(&app)
+        .purge_all()
+        .map_err(|error| error.to_string())?;
+    audit.record(
+        "quarantine.purge",
+        "end",
+        Privilege::Standard,
+        AuditOutcome::Success,
+        audit.hash_path("quarantine"),
+        "low",
+        format!("{removed} entries removed"),
+    );
+    Ok(removed)
 }
 
 /// Restores a quarantined item to where it came from.

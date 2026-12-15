@@ -1,14 +1,22 @@
 # Updating
 
-## How it works (later phase)
+## How it works
 
-1. The app queries the GitHub Releases API for this repository.
-2. It compares the release tag (`vMAJOR.MINOR.PATCH[-pre]`) with its own version.
-3. On a newer release it downloads `SHA256SUMS` and `SHA256SUMS.minisig`, verifies the
-   signature with the embedded public key, then downloads the installer or portable
-   zip and checks its SHA-256.
+1. The app queries the GitHub Releases API for this repository (Updates page →
+   *Check for updates*).
+2. It compares the release tag (`vMAJOR.MINOR.PATCH`) with its own version.
+3. On a newer release it downloads the portable `.zip` asset together with the
+   release's `SHA256SUMS` and `SHA256SUMS.sig`.
+4. The Ed25519 signature over `SHA256SUMS` is verified with the public key
+   embedded at build time, then the archive's SHA-256 is checked against it.
+5. Only after both checks pass is the executable extracted and staged next to
+   the current one as `windows-all-in-one-utility.update.exe`.
+6. The UI shows **"Update downloaded - restart the app to finish"**. On the
+   next launch the old binary is swapped for the staged one and the app
+   restarts into the new version.
 
-Nothing is installed unless every check passes.
+Nothing is installed unless every check passes, and unsigned releases are
+rejected (fail closed).
 
 ## Channels
 
@@ -16,39 +24,41 @@ Nothing is installed unless every check passes.
 - `beta` includes prereleases.
 - `off` disables checking.
 
-Auto-install is **off by default**; the user confirms each update.
-
 ## Signing keys
 
-- A **minisign** key pair signs the checksum file. The public key is embedded in the
-  binary; the private key lives only in CI secrets.
-- An optional **code-signing certificate** signs the installer/executables to reduce
-  SmartScreen warnings. Unsigned beta builds are allowed with a warning in the release
-  notes.
+- `UPDATE_PUBLIC_KEY_HEX` (build-time env) embeds the 32-byte Ed25519 public
+  key in the binary.
+- `MINISIGN_SECRET_KEY` (CI secret) holds the matching secret: a 32-byte seed
+  as 64 hex chars or base64 (a 64-byte keypair hex also works, seed first).
+- The release workflow signs `dist/SHA256SUMS` with
+  `cargo run -p core-update --bin sign -- dist/SHA256SUMS`, producing
+  `SHA256SUMS.sig`.
+- If no public key is embedded the checker still reports new versions but
+  refuses to download anything. Rotating the key requires a new release
+  build; older builds reject assets signed with the new key.
 
-Key rotation: generate a new key pair, add the new public key alongside the old one
-for one release cycle, then remove the old key. Document the switch in the changelog.
+## Version bumps
 
-## Portable self-update
-
-A small helper waits for the running app to exit, renames the old executable to
-`.old`, moves the new one into place, relaunches, and keeps a recovery manifest in
-case something fails.
-
-## Signing keys
-
-Release builds can embed an Ed25519 public key via the `UPDATE_PUBLIC_KEY_HEX`
-build variable. The matching 32-byte seed is stored as the `MINISIGN_SECRET_KEY`
-Actions secret and used by `cargo run -p core-update --bin sign -- dist/SHA256SUMS`.
-If the public key is not embedded, the update checker still reports new versions
-but refuses to download or install anything. Generate a key pair once, keep the
-seed offline, and pin the public key in CI. Rotating the key requires a new
-release build: older builds will reject assets signed by the new key.
+Run `scripts/bump-version.ps1 -Version 1.0.2` - it updates the Cargo
+workspace, `tauri.conf.json`, `package.json` and the lockfile root. Then add
+the CHANGELOG entry (and the in-app `frontend/src/data/changelog.ts`), rebuild
+the frontend and the release exe.
 
 ## Release process
 
-Tagging `v*` (or dispatching the Release workflow) builds and verifies the Rust
-workspace, packages a portable zip plus a per-user NSIS installer, writes
-`SHA256SUMS`, signs it when a key secret is configured, smoke-tests the portable
-executable, and uploads the assets to the GitHub release. Unsigned development
-builds are allowed but display an explicit warning in the Updates screen.
+1. Bump the version and update the changelogs.
+2. `npm --prefix frontend run build`
+3. `cargo build --release --features custom-protocol`
+4. Tag `vX.Y.Z` and push; the Release workflow runs the full checks, packages
+   the portable zip + NSIS installer, writes and signs `SHA256SUMS`, smoke
+   tests the exe and uploads everything to the GitHub release.
+5. Keep a copy of the previous build in `dist\previous\` to test updates.
+
+## Testing an update
+
+1. Keep the current build in `dist\previous\`.
+2. Publish a newer release (bump + tag).
+3. Run the old exe → Updates → *Check for updates*: it should list the new
+   version → *Download update* → "downloaded, restart".
+4. Restart the app: the staged exe replaces the old one and the new version
+   starts (check Settings → About).

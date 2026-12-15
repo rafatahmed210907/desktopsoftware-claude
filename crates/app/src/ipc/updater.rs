@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use core_model::UpdateChannel;
 use core_update::{UpdateInfo, UpdateStatus, check, github};
-use tauri::State;
+use tauri::{AppHandle, State};
 
 /// Embedded Ed25519 public key, supplied at build time by CI/release builds.
 /// When absent, `check` still works (checks are public) but downloads fail closed.
@@ -97,4 +97,46 @@ pub fn updater_check(state: State<'_, UpdaterState>) -> Result<UpdateStatus, Str
 #[tauri::command]
 pub fn updater_signing_configured() -> bool {
     SIGNING_KEY_HEX.is_some()
+}
+
+/// Downloads, verifies and stages the available update next to the executable.
+/// The staged binary is swapped in the next time the app starts.
+#[tauri::command]
+pub fn updater_download(
+    app: AppHandle,
+    state: State<'_, UpdaterState>,
+) -> Result<UpdateStatus, String> {
+    let info = state
+        .status
+        .lock()
+        .unwrap()
+        .available
+        .clone()
+        .ok_or_else(|| "no update available; check again first".to_owned())?;
+    let source = github::GithubSource::new().map_err(|error| error.to_string())?;
+    let staging = crate::data_dir(&app).join("updates");
+    let archive = source
+        .stage(&info, SIGNING_KEY_HEX, &staging)
+        .map_err(|error| error.to_string())?;
+
+    let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+    let staged = exe.with_file_name("windows-all-in-one-utility.update.exe");
+    github::extract_executable(&archive, &staged).map_err(|error| error.to_string())?;
+
+    let status = UpdateStatus {
+        phase: core_update::UpdatePhase::Ready,
+        detail: format!(
+            "Update {} downloaded - restart the app to finish.",
+            info.version
+        ),
+        available: Some(info),
+    };
+    *state.status.lock().unwrap() = status.clone();
+    Ok(status)
+}
+
+/// Restarts the app (after a staged update this launches the new version).
+#[tauri::command]
+pub fn app_restart(app: AppHandle) {
+    app.restart();
 }

@@ -115,6 +115,105 @@ mod registry {
     /// Task Manager's per-entry enabled flag lives here, as REG_BINARY.
     const APPROVED: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
 
+    /// Friendly display name for a Run entry: the executable's version-info
+    /// description ("Microsoft Edge") instead of the raw value name
+    /// ("MicrosoftEdgeAutoLaunch_5EFC...").
+    fn display_name(raw: &str, command: &str) -> String {
+        executable_from_command(command)
+            .and_then(|exe| file_description(&exe))
+            .unwrap_or_else(|| raw.to_owned())
+    }
+
+    /// Best-effort executable path from a Run command line.
+    fn executable_from_command(command: &str) -> Option<std::path::PathBuf> {
+        let command = command.trim();
+        if let Some(rest) = command.strip_prefix('"') {
+            let (path, _) = rest.split_once('"')?;
+            return Some(std::path::PathBuf::from(path));
+        }
+        // Unquoted commands may still contain spaces ("C:\Program Files\...").
+        let lower = command.to_ascii_lowercase();
+        if let Some(index) = lower.find(".exe") {
+            Some(std::path::PathBuf::from(&command[..index + 4]))
+        } else {
+            command
+                .split_whitespace()
+                .next()
+                .map(std::path::PathBuf::from)
+        }
+    }
+
+    /// `FileDescription` (then `ProductName`) from an executable's version
+    /// resource, if it has one.
+    fn file_description(exe: &std::path::Path) -> Option<String> {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW,
+        };
+
+        if !exe.is_file() {
+            return None;
+        }
+        let wide: Vec<u16> = exe.as_os_str().encode_wide().chain([0]).collect();
+        unsafe {
+            let size = GetFileVersionInfoSizeW(wide.as_ptr(), std::ptr::null_mut());
+            if size == 0 {
+                return None;
+            }
+            let mut data = vec![0u8; size as usize];
+            if GetFileVersionInfoW(wide.as_ptr(), 0, size, data.as_mut_ptr().cast()) == 0 {
+                return None;
+            }
+            let translation_query: Vec<u16> =
+                "\\VarFileInfo\\Translation\0".encode_utf16().collect();
+            let mut translation_ptr: *mut core::ffi::c_void = std::ptr::null_mut();
+            let mut translation_len = 0u32;
+            if VerQueryValueW(
+                data.as_ptr().cast(),
+                translation_query.as_ptr(),
+                &mut translation_ptr,
+                &mut translation_len,
+            ) == 0
+                || translation_ptr.is_null()
+                || translation_len < 4
+            {
+                return None;
+            }
+            let translations = std::slice::from_raw_parts(
+                translation_ptr as *const u16,
+                translation_len as usize / 2,
+            );
+            let language = *translations.first()?;
+            let codepage = *translations.get(1)?;
+            for field in ["FileDescription", "ProductName"] {
+                let query: Vec<u16> =
+                    format!("\\StringFileInfo\\{language:04x}{codepage:04x}\\{field}\0")
+                        .encode_utf16()
+                        .collect();
+                let mut value_ptr: *mut core::ffi::c_void = std::ptr::null_mut();
+                let mut value_len = 0u32;
+                if VerQueryValueW(
+                    data.as_ptr().cast(),
+                    query.as_ptr(),
+                    &mut value_ptr,
+                    &mut value_len,
+                ) != 0
+                    && !value_ptr.is_null()
+                    && value_len > 1
+                {
+                    let text =
+                        std::slice::from_raw_parts(value_ptr as *const u16, value_len as usize);
+                    let text = String::from_utf16_lossy(text);
+                    let text = text.trim_end_matches('\0').trim();
+                    if !text.is_empty() {
+                        return Some(text.to_owned());
+                    }
+                }
+            }
+            None
+        }
+    }
+
     fn id_for(location: StartupLocation, name: &str) -> String {
         let prefix = match location {
             StartupLocation::CurrentUserRun => "hkcu-run",
@@ -202,7 +301,7 @@ mod registry {
             let enabled = approved_state(HKEY_CURRENT_USER, "Run", &name).unwrap_or(true);
             entries.push(StartupEntry {
                 id: id_for(StartupLocation::CurrentUserRun, &name),
-                name,
+                name: display_name(&name, &command),
                 command,
                 location: StartupLocation::CurrentUserRun,
                 enabled,
@@ -230,10 +329,11 @@ mod registry {
         {
             for (name, command) in machine_run.enum_values().flatten() {
                 let enabled = approved_state(HKEY_LOCAL_MACHINE, "Run", &name).unwrap_or(true);
+                let command = command.to_string();
                 entries.push(StartupEntry {
                     id: id_for(StartupLocation::MachineRun, &name),
-                    name,
-                    command: command.to_string(),
+                    name: display_name(&name, &command),
+                    command,
                     location: StartupLocation::MachineRun,
                     enabled,
                     requires_admin: true,
@@ -244,10 +344,11 @@ mod registry {
         // RunOnce entries are one-shot; show them so nothing is hidden.
         if let Ok(once) = hkcu.open_subkey_with_flags(RUN_ONCE, KEY_READ) {
             for (name, command) in once.enum_values().flatten() {
+                let command = command.to_string();
                 let mut entry = StartupEntry {
                     id: id_for(StartupLocation::CurrentUserRun, &format!("RunOnce:{name}")),
-                    name: format!("RunOnce: {name}"),
-                    command: command.to_string(),
+                    name: format!("RunOnce: {}", display_name(&name, &command)),
+                    command,
                     location: StartupLocation::CurrentUserRun,
                     enabled: true,
                     requires_admin: false,

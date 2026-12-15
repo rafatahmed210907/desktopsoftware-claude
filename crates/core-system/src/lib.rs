@@ -6,6 +6,9 @@
 //! Each module talks to one part of Windows and is written so it degrades
 //! to an explicit error (never a silent success) when the OS refuses.
 
+pub mod elevation;
+pub mod power_plans;
 pub mod startup;
+pub mod visual_effects;
 
 pub use startup::StartupManager;

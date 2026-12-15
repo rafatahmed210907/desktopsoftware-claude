@@ -30,6 +30,8 @@ pub struct StorageMap {
     pub predict: Vec<(u32, DiskHealth)>,
     /// Reliability counters keyed by physical drive index.
     pub counters: Vec<(u32, DiskSmart)>,
+    /// Health reported by the Windows storage stack, keyed by drive index.
+    pub physical: Vec<(u32, DiskHealth)>,
     /// Physical drive models by index.
     pub drives: Vec<DriveModel>,
     /// Volume root (`C:`) to physical drive index.
@@ -62,23 +64,31 @@ impl StorageMap {
             return (
                 DiskHealth::Unknown {
                     reason: if self.predict_queried {
-                        "No SMART data for this volume".to_owned()
+                        "No SMART data for this volume - run as administrator to read drive health"
+                            .to_owned()
                     } else {
-                        "SMART predictive status is not exposed on this machine".to_owned()
+                        "SMART predictive status is not exposed on this machine - run as administrator to read it"
+                            .to_owned()
                     },
                 },
                 None,
             );
         };
-        match self.predict.iter().find(|(i, _)| *i == index) {
-            Some((_, health)) => (health.clone(), Some(index)),
-            None => (
-                DiskHealth::Unknown {
-                    reason: format!("Drive {index} reports no SMART status"),
-                },
-                Some(index),
-            ),
+        // SMART's own failure prediction wins, then the Windows storage stack.
+        if let Some((_, health)) = self.predict.iter().find(|(i, _)| *i == index) {
+            return (health.clone(), Some(index));
         }
+        if let Some((_, health)) = self.physical.iter().find(|(i, _)| *i == index) {
+            return (health.clone(), Some(index));
+        }
+        (
+            DiskHealth::Unknown {
+                reason: format!(
+                    "Drive {index} reports no SMART status - run as administrator to read it"
+                ),
+            },
+            Some(index),
+        )
     }
 
     fn drive_index_for_volume(&self, mount: &str) -> Option<u32> {
@@ -224,29 +234,60 @@ pub fn read_storage_map() -> StorageMap {
             .collect();
     }
 
-    // Reliability counters (temperature, wear, power-on hours, errors) live in
-    // the Storage namespace. They may require administrator rights; when the
-    // query fails the fields simply stay empty.
-    if let Ok(storage) = WMIConnection::with_namespace_path("root\\Microsoft\\Windows\\Storage")
-        && let Ok(rows) = storage.raw_query::<CounterRow>(
+    // Reliability counters (temperature, wear, power-on hours, errors) and the
+    // storage stack's health verdict live in the Storage namespace. They may
+    // require administrator rights; when a query fails the fields stay empty.
+    if let Ok(storage) = WMIConnection::with_namespace_path("root\\Microsoft\\Windows\\Storage") {
+        #[derive(Deserialize)]
+        #[serde(rename = "MSFT_PhysicalDisk")]
+        struct PhysicalDiskRow {
+            #[serde(rename = "DeviceId", alias = "deviceid", default)]
+            device_id: Option<String>,
+            #[serde(rename = "HealthStatus", alias = "healthstatus", default)]
+            health_status: Option<u16>,
+        }
+
+        if let Ok(rows) = storage
+            .raw_query::<PhysicalDiskRow>("SELECT DeviceId, HealthStatus FROM MSFT_PhysicalDisk")
+        {
+            map.physical = rows
+                .into_iter()
+                .filter_map(|row| {
+                    let index: u32 = row.device_id.as_deref()?.trim().parse().ok()?;
+                    let health = match row.health_status? {
+                        0 => DiskHealth::Good,
+                        1 => DiskHealth::Warning {
+                            reason: "Windows storage reports a warning for this drive".to_owned(),
+                        },
+                        2 => DiskHealth::Critical {
+                            reason: "Windows storage reports this drive as unhealthy".to_owned(),
+                        },
+                        _ => return None,
+                    };
+                    Some((index, health))
+                })
+                .collect();
+        }
+
+        if let Ok(rows) = storage.raw_query::<CounterRow>(
             "SELECT DeviceId, Temperature, Wear, PowerOnHours, ReadErrorsTotal, WriteErrorsTotal FROM MSFT_StorageReliabilityCounter",
-        )
-    {
-        map.counters = rows
-            .into_iter()
-            .filter_map(|row| {
-                let index: u32 = row.device_id.as_deref()?.trim().parse().ok()?;
-                let smart = DiskSmart {
-                    temperature_c: row.temperature.filter(|t| *t > 0),
-                    wear_percent: row.wear,
-                    power_on_hours: row.power_on_hours.map(u32::from),
-                    read_errors: row.read_errors,
-                    write_errors: row.write_errors,
-                    predict_failure: None,
-                };
-                Some((index, smart))
-            })
-            .collect();
+        ) {
+            map.counters = rows
+                .into_iter()
+                .filter_map(|row| {
+                    let index: u32 = row.device_id.as_deref()?.trim().parse().ok()?;
+                    let smart = DiskSmart {
+                        temperature_c: row.temperature.filter(|t| *t > 0),
+                        wear_percent: row.wear,
+                        power_on_hours: row.power_on_hours.map(u32::from),
+                        read_errors: row.read_errors,
+                        write_errors: row.write_errors,
+                        predict_failure: None,
+                    };
+                    Some((index, smart))
+                })
+                .collect();
+        }
     }
 
     // Drive (PHYSICALDRIVEn) -> partition (Disk #n, Partition #m) -> volume (C:).

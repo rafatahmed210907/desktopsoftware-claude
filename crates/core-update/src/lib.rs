@@ -41,6 +41,10 @@ pub struct UpdateInfo {
     pub asset_name: String,
     pub asset_size: u64,
     pub asset_url: String,
+    /// URL of the release's `SHA256SUMS` asset, when published.
+    pub checksums_url: Option<String>,
+    /// URL of the release's `SHA256SUMS.sig` asset, when published.
+    pub signature_url: Option<String>,
 }
 
 /// Progress phase reported while an update is downloaded.
@@ -121,14 +125,29 @@ pub fn check(
         else {
             continue;
         };
+        let asset_url = asset.browser_download_url.clone();
+        let asset_name = asset.name.clone();
+        let asset_size = asset.size;
+        let checksums_url = release
+            .assets
+            .iter()
+            .find(|a| a.name == "SHA256SUMS")
+            .map(|a| a.browser_download_url.clone());
+        let signature_url = release
+            .assets
+            .iter()
+            .find(|a| a.name == "SHA256SUMS.sig")
+            .map(|a| a.browser_download_url.clone());
         let info = UpdateInfo {
             version: version.to_string(),
             channel,
             notes: release.body,
             published_at: release.published_at,
-            asset_name: asset.name.clone(),
-            asset_size: asset.size,
-            asset_url: asset.browser_download_url.clone(),
+            asset_name,
+            asset_size,
+            asset_url,
+            checksums_url,
+            signature_url,
         };
         if best.as_ref().is_none_or(|(v, _)| version > *v) {
             best = Some((version, info));

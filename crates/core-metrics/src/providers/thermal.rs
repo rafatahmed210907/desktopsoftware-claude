@@ -22,21 +22,56 @@ mod windows_impl {
             Ok(wmi) => wmi,
             Err(_) => return unavailable("WMI is unavailable for thermal-zone queries"),
         };
-        // WMI stores tenths of kelvin; filter values outside a plausible
-        // machine-room-to-boiling range to avoid reporting placeholder zeros.
         let query = "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature";
         let rows: Vec<AcpiRow> = match wmi.raw_query(query) {
             Ok(rows) => rows,
             Err(_) => return unavailable("No ACPI thermal zone is exposed on this machine"),
         };
         for row in rows {
-            let tenths = row.current_temperature;
-            if (2832..=4000).contains(&tenths) {
-                let celsius = (tenths as f32 / 10.0) - 273.15;
+            // WMI stores tenths of kelvin.
+            if let Some(celsius) = kelvin_to_celsius(row.current_temperature as f32 / 10.0) {
                 return Metric::available(celsius);
             }
         }
         unavailable("ACPI thermal zone returned no plausible temperature")
+    }
+
+    /// Secondary source: the "Thermal Zone Information" performance class,
+    /// which some machines expose when the ACPI WMI class is empty.
+    pub fn read_thermal_perf_class() -> Metric<f32> {
+        let wmi = match WMIConnection::new() {
+            Ok(wmi) => wmi,
+            Err(_) => return unavailable("WMI is unavailable for thermal-zone queries"),
+        };
+        let query =
+            "SELECT Temperature FROM Win32_PerfFormattedData_Counters_ThermalZoneInformation";
+        let rows: Vec<ThermalPerfRow> = match wmi.raw_query(query) {
+            Ok(rows) => rows,
+            Err(_) => return unavailable("No thermal performance counters are exposed"),
+        };
+        for row in rows {
+            let raw = row.temperature as f32;
+            // Reporters use kelvin, tenths of kelvin, or (rarely) celsius.
+            let kelvin = if raw > 1000.0 {
+                raw / 10.0
+            } else if raw > 100.0 {
+                raw
+            } else {
+                raw + 273.15
+            };
+            if let Some(celsius) = kelvin_to_celsius(kelvin) {
+                return Metric::available(celsius);
+            }
+        }
+        unavailable("Thermal performance counters returned no plausible temperature")
+    }
+
+    fn kelvin_to_celsius(kelvin: f32) -> Option<f32> {
+        if (270.0..=380.0).contains(&kelvin) {
+            Some(kelvin - 273.15)
+        } else {
+            None
+        }
     }
 
     #[derive(serde::Deserialize)]
@@ -44,6 +79,13 @@ mod windows_impl {
     struct AcpiRow {
         #[serde(rename = "CurrentTemperature", alias = "currenttemperature")]
         current_temperature: u32,
+    }
+
+    #[derive(serde::Deserialize)]
+    #[serde(rename = "Win32_PerfFormattedData_Counters_ThermalZoneInformation")]
+    struct ThermalPerfRow {
+        #[serde(rename = "Temperature", alias = "temperature", default)]
+        temperature: u32,
     }
 
     fn unavailable(reason: &str) -> Metric<f32> {
@@ -57,19 +99,26 @@ mod windows_impl {
     pub fn read_acpi_zone() -> Metric<f32> {
         Metric::unavailable("ACPI thermal zones are a Windows-only provider")
     }
+    pub fn read_thermal_perf_class() -> Metric<f32> {
+        Metric::unavailable("Thermal performance counters are a Windows-only provider")
+    }
 }
 
-/// CPU temperature for the snapshot: an ACPI zone with an explicit caveat,
-/// or an honest `Unavailable`.
+/// CPU temperature for the snapshot: ACPI zone first, then thermal performance
+/// counters, or an honest `Unavailable` with the reason.
 pub fn cpu_temperature() -> Metric<f32> {
     // Re-probe every tick: a sensor can appear after a driver finishes loading.
-    // A WMI connection costs ~6 ms, which is acceptable at our 1 Hz cadence.
     match windows_impl::read_acpi_zone() {
-        Metric::Available { value } => Metric::available(value),
-        Metric::Unavailable { .. } => Metric::unavailable(
-            "CPU temperature needs an ACPI thermal zone or a hardware monitor; stock Windows has no CPU-package sensor",
-        ),
+        Metric::Available { value } => return Metric::available(value),
+        Metric::Unavailable { .. } => {}
     }
+    match windows_impl::read_thermal_perf_class() {
+        Metric::Available { value } => return Metric::available(value),
+        Metric::Unavailable { .. } => {}
+    }
+    Metric::unavailable(
+        "No CPU temperature source is exposed: neither an ACPI thermal zone nor thermal counters are available (a hardware monitor is required on many desktops)",
+    )
 }
 
 #[cfg(test)]

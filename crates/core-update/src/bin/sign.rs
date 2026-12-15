@@ -1,41 +1,41 @@
 // Copyright 2026 Tahsan Ahmed Rafat and contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! Release-signing CLI: signs SHA256SUMS with an Ed25519 seed supplied via
-//! `MINISIGN_SECRET_KEY` (64 hex chars) and writes base64 to SHA256SUMS.sig.
-//! It prints the matching public key, which is embedded into release builds as
-//! `UPDATE_PUBLIC_KEY_HEX`.
+//! Signs a checksum file with the project's Ed25519 key.
+//!
+//! Usage: `MINISIGN_SECRET_KEY=<seed> cargo run -p core-update --bin sign -- dist/SHA256SUMS`
+//!
+//! The key may be a 32-byte Ed25519 seed in hex (64 chars), a full 64-byte
+//! keypair in hex (128 chars, seed first) or base64 of either. The signature
+//! is written next to the input as `<name>.sig`, base64 encoded on one line -
+//! the format `core_update::verify_signature` expects.
 
-use std::io::Write;
+use base64::Engine;
 
-use ed25519_dalek::{Signer, SigningKey};
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() {
     let path = std::env::args()
         .nth(1)
-        .unwrap_or_else(|| "SHA256SUMS".into());
-    let document = std::fs::read(&path)?;
-    let hex = std::env::var("MINISIGN_SECRET_KEY")
-        .map_err(|_| "MINISIGN_SECRET_KEY is not set".to_owned())?;
-    let hex: String = hex.chars().filter(|c| c.is_ascii_hexdigit()).collect();
-    if hex.len() != 64 {
-        return Err("MINISIGN_SECRET_KEY must be a 32-byte hex seed".into());
-    }
-    let seed: [u8; 32] = hex::decode(&hex)?
-        .try_into()
-        .map_err(|_| "bad seed length".to_owned())?;
-    let signing = SigningKey::from_bytes(&seed);
-    let signature = signing.sign(&document).to_bytes();
-    let encoded = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, signature);
-    let output = format!("{path}.sig");
-    let mut file = std::fs::File::create(&output)?;
-    writeln!(file, "{encoded}")?;
+        .expect("usage: sign <checksum file>");
+    let secret = std::env::var("MINISIGN_SECRET_KEY").expect("MINISIGN_SECRET_KEY is not set");
+    let payload = std::fs::read(&path).expect("failed to read the file to sign");
+    let seed = parse_seed(secret.trim())
+        .expect("MINISIGN_SECRET_KEY must be a 32-byte Ed25519 seed (hex or base64)");
 
-    let public = signing.verifying_key().to_bytes();
-    eprintln!(
-        "Public key (embed as UPDATE_PUBLIC_KEY_HEX): {}",
-        hex::encode(public)
-    );
-    eprintln!("Signed {path} -> {output}");
-    Ok(())
+    let signing_key = ed25519_dalek::SigningKey::from_bytes(&seed);
+    let signature = ed25519_dalek::Signer::sign(&signing_key, &payload);
+    let encoded = base64::engine::general_purpose::STANDARD.encode(signature.to_bytes());
+    let output = format!("{path}.sig");
+    std::fs::write(&output, format!("{encoded}\n")).expect("failed to write the signature");
+    println!("wrote {output}");
+}
+
+fn parse_seed(text: &str) -> Option<[u8; 32]> {
+    let bytes = if text.len() >= 64 && text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        hex::decode(text).ok()?
+    } else {
+        base64::engine::general_purpose::STANDARD
+            .decode(text)
+            .ok()?
+    };
+    bytes.get(..32)?.try_into().ok()
 }
