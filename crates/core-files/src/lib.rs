@@ -55,6 +55,48 @@ pub struct ScanProgress {
     pub bytes: u64,
 }
 
+/// Per-directory summaries collected during a scan, so expanding a folder
+/// afterwards is instant instead of walking the disk again.
+#[derive(Debug, Default)]
+pub struct ScanTree {
+    dirs: std::collections::HashMap<std::path::PathBuf, Vec<ScannedEntry>>,
+}
+
+impl ScanTree {
+    /// Immediate children of a scanned directory, with full paths filled in.
+    pub fn children(&self, path: &Path) -> Option<Vec<ScannedEntry>> {
+        let entries = self.dirs.get(path)?;
+        Some(
+            entries
+                .iter()
+                .cloned()
+                .map(|mut entry| {
+                    entry.path = path.join(&entry.name).display().to_string();
+                    entry
+                })
+                .collect(),
+        )
+    }
+
+    fn insert(&mut self, path: std::path::PathBuf, mut entries: Vec<ScannedEntry>) {
+        entries.sort_by_key(|entry| std::cmp::Reverse(entry.size_bytes));
+        self.dirs.insert(path, entries);
+    }
+
+    fn merge(&mut self, other: ScanTree) {
+        self.dirs.extend(other.dirs);
+    }
+
+    /// Number of cached directories (for tests and diagnostics).
+    pub fn len(&self) -> usize {
+        self.dirs.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.dirs.is_empty()
+    }
+}
+
 /// Aggregated size of a subtree.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct SubtreeSize {
@@ -95,6 +137,53 @@ pub fn scan_dir(
     progress: &mut dyn FnMut(ScanProgress),
     cancelled: &(dyn Fn() -> bool + Sync),
 ) -> Result<ScanResult, FileError> {
+    scan_tree(root, progress, cancelled).map(|(result, _)| result)
+}
+
+/// Shallow listing of one directory: names, kinds and file sizes immediately;
+/// folder sizes are zero until the full scan reports them.
+pub fn scan_shallow(
+    root: &Path,
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<Vec<ScannedEntry>, FileError> {
+    let read = std::fs::read_dir(root).map_err(|error| io_error(root, error))?;
+    let mut entries = Vec::new();
+    for item in read {
+        if cancelled() {
+            return Err(FileError::Cancelled);
+        }
+        let Ok(item) = item else {
+            continue;
+        };
+        let path = item.path();
+        let Ok(meta) = item.metadata() else {
+            continue;
+        };
+        if is_reparse_point(&meta) {
+            continue;
+        }
+        let is_dir = meta.is_dir();
+        entries.push(ScannedEntry {
+            name: item.file_name().to_string_lossy().to_string(),
+            path: path.display().to_string(),
+            is_dir,
+            size_bytes: if is_dir { 0 } else { meta.len() },
+            files: if is_dir { 0 } else { 1 },
+            folders: 0,
+            modified_ms: meta.modified().ok().and_then(unix_ms),
+        });
+    }
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.size_bytes));
+    Ok(entries)
+}
+
+/// Scans a directory level and returns the result together with a cache of
+/// every visited directory, so expanding folders afterwards is instant.
+pub fn scan_tree(
+    root: &Path,
+    progress: &mut dyn FnMut(ScanProgress),
+    cancelled: &(dyn Fn() -> bool + Sync),
+) -> Result<(ScanResult, ScanTree), FileError> {
     let started = Instant::now();
     let read = std::fs::read_dir(root).map_err(|error| io_error(root, error))?;
 
@@ -160,9 +249,10 @@ pub fn scan_dir(
     });
 
     // Second pass: walk the queued subtrees in parallel.
+    let mut tree = ScanTree::default();
     if !queue.is_empty() {
         let queue = std::sync::Mutex::new(queue);
-        let results: std::sync::Mutex<Vec<(usize, SubtreeSize, u64)>> =
+        let results: std::sync::Mutex<Vec<(usize, SubtreeSize, u64, ScanTree)>> =
             std::sync::Mutex::new(Vec::new());
         let files = AtomicU64::new(top_files);
         let folders = AtomicU64::new(top_folders);
@@ -187,6 +277,7 @@ pub fn scan_dir(
                         };
                         let mut subtree = SubtreeSize::default();
                         let mut local_skipped = 0u64;
+                        let mut local_tree = ScanTree::default();
                         walk_subtree(
                             &path,
                             &mut subtree,
@@ -196,11 +287,12 @@ pub fn scan_dir(
                             &stop,
                             cancelled,
                             &mut local_skipped,
+                            &mut local_tree,
                         );
                         results
                             .lock()
                             .unwrap()
-                            .push((index, subtree, local_skipped));
+                            .push((index, subtree, local_skipped, local_tree));
                     }
                 });
             }
@@ -225,8 +317,9 @@ pub fn scan_dir(
         if cancelled() {
             return Err(FileError::Cancelled);
         }
-        for (index, subtree, local_skipped) in results.into_inner().unwrap() {
+        for (index, subtree, local_skipped, local_tree) in results.into_inner().unwrap() {
             skipped += local_skipped;
+            tree.merge(local_tree);
             if let Some(entry) = slots.get_mut(index).and_then(Option::take) {
                 slots[index] = Some(ScannedEntry {
                     size_bytes: subtree.bytes,
@@ -247,15 +340,31 @@ pub fn scan_dir(
         .map(|entry| entry.folders + u64::from(entry.is_dir))
         .sum();
 
-    Ok(ScanResult {
-        root: root.display().to_string(),
-        entries,
-        total_size,
-        total_files,
-        total_folders,
-        skipped,
-        elapsed_ms: started.elapsed().as_millis() as u64,
-    })
+    // Cache the root level as well (paths are reconstructed by the reader).
+    tree.insert(
+        root.to_path_buf(),
+        entries
+            .iter()
+            .cloned()
+            .map(|mut entry| {
+                entry.path = String::new();
+                entry
+            })
+            .collect(),
+    );
+
+    Ok((
+        ScanResult {
+            root: root.display().to_string(),
+            entries,
+            total_size,
+            total_files,
+            total_folders,
+            skipped,
+            elapsed_ms: started.elapsed().as_millis() as u64,
+        },
+        tree,
+    ))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -268,6 +377,7 @@ fn walk_subtree(
     stop: &AtomicBool,
     cancelled: &(dyn Fn() -> bool + Sync),
     skipped: &mut u64,
+    tree: &mut ScanTree,
 ) {
     if stop.load(Ordering::Relaxed) || cancelled() {
         return;
@@ -276,6 +386,7 @@ fn walk_subtree(
         *skipped += 1;
         return;
     };
+    let mut children = Vec::new();
     for item in read {
         if stop.load(Ordering::Relaxed) {
             return;
@@ -292,26 +403,53 @@ fn walk_subtree(
             *skipped += 1;
             continue;
         }
+        let name = item.file_name().to_string_lossy().to_string();
+        let modified_ms = meta.modified().ok().and_then(unix_ms);
         if meta.is_dir() {
             total.folders += 1;
             folders.fetch_add(1, Ordering::Relaxed);
+            let mut child = SubtreeSize::default();
             walk_subtree(
                 &item.path(),
-                total,
+                &mut child,
                 files,
                 folders,
                 bytes,
                 stop,
                 cancelled,
                 skipped,
+                tree,
             );
+            total.bytes += child.bytes;
+            total.files += child.files;
+            total.folders += child.folders;
+            children.push(ScannedEntry {
+                name,
+                // Paths are filled in by `ScanTree::children`.
+                path: String::new(),
+                is_dir: true,
+                size_bytes: child.bytes,
+                files: child.files,
+                folders: child.folders + 1,
+                modified_ms,
+            });
         } else {
             total.files += 1;
             total.bytes += meta.len();
             files.fetch_add(1, Ordering::Relaxed);
             bytes.fetch_add(meta.len(), Ordering::Relaxed);
+            children.push(ScannedEntry {
+                name,
+                path: String::new(),
+                is_dir: false,
+                size_bytes: meta.len(),
+                files: 1,
+                folders: 0,
+                modified_ms,
+            });
         }
     }
+    tree.insert(path.to_path_buf(), children);
 }
 
 /// True for junctions, symlinks and other reparse points.

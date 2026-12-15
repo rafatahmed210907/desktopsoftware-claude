@@ -152,11 +152,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             aria-label="Search everything"
             className="flex-1 bg-transparent text-[13px] text-text outline-none placeholder:text-faint"
           />
-          <kbd className="rounded border border-border px-1.5 py-0.5 text-[9px] text-faint">Esc</kbd>
+          <kbd className="rounded border border-border px-1.5 py-0.5 text-[10px] text-faint">Esc</kbd>
         </div>
         <ul role="listbox" aria-label="Results" className="max-h-80 overflow-y-auto py-1">
           {results.length === 0 && (
-            <li className="px-4 py-6 text-center text-[12px] text-muted">
+            <li className="px-4 py-6 text-center text-[13px] text-muted">
               Nothing matches “{query}”.
             </li>
           )}
@@ -170,15 +170,15 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   index === active ? 'bg-surface-2' : ''
                 }`}
               >
-                <span className={`text-[12.5px] ${index === active ? 'text-accent' : 'text-text'}`}>
+                <span className={`text-[13.5px] ${index === active ? 'text-accent' : 'text-text'}`}>
                   {result.title}
                 </span>
-                <span className="text-[10px] text-faint">{result.trail}</span>
+                <span className="text-[11px] text-faint">{result.trail}</span>
               </button>
             </li>
           ))}
         </ul>
-        <div className="flex items-center justify-between border-t border-border px-4 py-1.5 text-[9.5px] text-faint">
+        <div className="flex items-center justify-between border-t border-border px-4 py-1.5 text-[10.5px] text-faint">
           <span>↑↓ to move · Enter to open</span>
           <span className="numeric">{results.length} results</span>
         </div>

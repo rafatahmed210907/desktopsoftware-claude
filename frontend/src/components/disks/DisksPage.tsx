@@ -39,7 +39,7 @@ function Stat({
   tone?: string | undefined;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-border/40 py-1.5 text-[11px] last:border-b-0">
+    <div className="flex items-center justify-between gap-3 border-b border-border/40 py-1.5 text-[12px] last:border-b-0">
       <span className="text-muted">{label}</span>
       <span className="numeric" style={tone ? { color: tone } : undefined}>
         {value}
@@ -62,15 +62,15 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <HardDrive size={15} className="shrink-0 text-muted" aria-hidden />
-            <h2 className="truncate text-sm font-semibold">{disk.mount}</h2>
-            <span className="rounded border border-border px-1.5 text-[10px] text-muted">
+            <h2 className="truncate text-[14px] font-semibold">{disk.mount}</h2>
+            <span className="rounded border border-border px-1.5 text-[11px] text-muted">
               {disk.fileSystem || 'unknown fs'}
             </span>
-            <span className="rounded border border-border px-1.5 text-[10px] text-muted">
+            <span className="rounded border border-border px-1.5 text-[11px] text-muted">
               {KIND_LABEL[disk.kind]}
             </span>
           </div>
-          <p className="mt-1 truncate text-[11px] text-muted" title={disk.name}>
+          <p className="mt-1 truncate text-[12px] text-muted" title={disk.name}>
             {disk.name}
           </p>
         </div>
@@ -80,7 +80,7 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
       </div>
 
       <div>
-        <div className="flex items-baseline justify-between text-[11px] text-muted">
+        <div className="flex items-baseline justify-between text-[12px] text-muted">
           <span className="numeric">{formatBytes(disk.usedBytes)} used</span>
           <span className="numeric">
             {formatBytes(disk.freeBytes)} free of {formatBytes(disk.totalBytes)}
@@ -99,7 +99,7 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
             style={{ width: `${used}%`, background: used > 90 ? 'var(--bad)' : health.color }}
           />
         </div>
-        <p className="mt-1 text-[11px]" style={{ color: health.color }}>
+        <p className="mt-1 text-[12px]" style={{ color: health.color }}>
           {reason ?? `${Math.round(used)}% of the volume is in use`}
         </p>
       </div>
@@ -143,7 +143,7 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
             />
           </div>
         ) : (
-          <p className="flex items-center gap-2 py-2 text-[11px] text-muted">
+          <p className="flex items-center gap-2 py-2 text-[12px] text-muted">
             <ShieldAlert size={13} aria-hidden />
             This drive does not expose SMART counters to Windows.
           </p>
@@ -185,7 +185,7 @@ export function DisksPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="flex items-center gap-2 text-[12px] text-muted">
+        <p className="flex items-center gap-2 text-[13px] text-muted">
           <Waves size={13} aria-hidden />
           Volume capacity plus SMART health counters where Windows exposes them.
         </p>
@@ -195,7 +195,7 @@ export function DisksPage() {
       </div>
 
       {error && (
-        <div role="alert" className="panel p-4 text-sm" style={{ borderColor: 'var(--bad)' }}>
+        <div role="alert" className="panel p-4 text-[14px]" style={{ borderColor: 'var(--bad)' }}>
           {error}
         </div>
       )}
@@ -222,7 +222,7 @@ export function DisksPage() {
 
       <DiskExplorer disks={disks ?? []} />
 
-      <p className="flex items-center gap-4 text-[10px] text-faint">
+      <p className="flex items-center gap-4 text-[11px] text-faint">
         <span className="flex items-center gap-1">
           <Thermometer size={11} aria-hidden /> counters may need administrator rights
         </span>

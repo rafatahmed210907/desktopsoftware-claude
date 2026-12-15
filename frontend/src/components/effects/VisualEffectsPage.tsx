@@ -53,12 +53,12 @@ export function VisualEffectsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <p className="text-[12px] text-muted">
+      <p className="text-[13px] text-muted">
         The live values from Windows&rsquo; <span className="code-chip">Performance Options</span>.
         The page reads the current system state on open, and every change is applied instantly.
       </p>
       {error && (
-        <div role="alert" className="callout callout-bad text-sm">
+        <div role="alert" className="callout callout-bad text-[14px]">
           {error}
         </div>
       )}
@@ -72,7 +72,7 @@ export function VisualEffectsPage() {
               type="button"
               disabled={busy || state === null}
               onClick={() => void applyMode(mode.id)}
-              className={`rounded-lg border px-3 py-1.5 text-[12px] transition-colors ${
+              className={`rounded-lg border px-3 py-1.5 text-[13px] transition-colors ${
                 state?.mode === mode.id
                   ? 'glow-sm border-accent text-accent'
                   : 'border-border text-muted hover:text-text'
@@ -85,15 +85,15 @@ export function VisualEffectsPage() {
       </section>
 
       <section className="panel glass flex flex-col p-2" aria-label="Visual effects">
-        {state === null && <p className="p-3 text-sm text-muted">Reading system settings…</p>}
+        {state === null && <p className="p-3 text-[14px] text-muted">Reading system settings…</p>}
         {(state?.effects ?? []).map((effect) => (
           <div
             key={effect.id}
             className="flex items-center justify-between gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-surface-2"
           >
             <div className="min-w-0">
-              <p className="text-[12px]">{effect.label}</p>
-              <p className="text-[10px] text-faint">{effect.description}</p>
+              <p className="text-[13px]">{effect.label}</p>
+              <p className="text-[11px] text-faint">{effect.description}</p>
             </div>
             <Switch
               checked={effect.enabled}

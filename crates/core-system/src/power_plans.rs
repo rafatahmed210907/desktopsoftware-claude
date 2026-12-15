@@ -34,20 +34,27 @@ pub fn parse_plans(text: &str) -> Vec<PowerPlan> {
     text.lines()
         .filter_map(|line| {
             let line = line.trim();
-            let active = line.starts_with('*');
-            let rest = line.trim_start_matches('*').trim_start();
-            let guid: String = rest.chars().take(36).collect();
-            if guid.len() != 36 || !guid.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
-                return None;
-            }
-            let name = rest[36..]
-                .trim()
-                .trim_start_matches('(')
-                .trim_end_matches(')')
-                .to_owned();
+            let guid = find_guid(line)?;
+            let active = line.contains('*');
+            let name = line
+                .rsplit_once('(')
+                .map(|(_, tail)| {
+                    tail.trim_end_matches(|c: char| c == ')' || c == '*' || c.is_whitespace())
+                        .to_owned()
+                })
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| guid.clone());
             Some(PowerPlan { guid, name, active })
         })
         .collect()
+}
+
+/// Finds a GUID token anywhere in a line.
+fn find_guid(line: &str) -> Option<String> {
+    line.split_whitespace()
+        .map(|token| token.trim_matches(|c: char| !c.is_ascii_hexdigit() && c != '-'))
+        .find(|token| is_guid(token))
+        .map(|token| token.to_ascii_lowercase())
 }
 
 /// GUID of the currently active plan.
@@ -97,13 +104,16 @@ mod tests {
 
     #[test]
     fn parses_powercfg_output() {
+        // Real-world shapes: a "Power Scheme GUID:" prefix, and the active
+        // marker either at the start or at the end of the line.
         let text = "Existing Power Schemes (* Active)\r\n-----------------------------------\r\n  \
-            381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)\r\n* \
-            8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (High performance)\r\n  \
-            e9a42b02-d5df-448d-aa00-03f14749eb61  (Ultimate Performance)\r\n";
+            Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)\r\n* \
+            Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (High performance)\r\n  \
+            Power Scheme GUID: e9a42b02-d5df-448d-aa00-03f14749eb61  (Ultimate Performance) *\r\n";
         let plans = parse_plans(text);
         assert_eq!(plans.len(), 3);
         assert!(plans[1].active);
+        assert!(plans[2].active);
         assert_eq!(plans[1].name, "High performance");
         assert_eq!(plans[2].guid, ULTIMATE_PERFORMANCE_GUID);
     }

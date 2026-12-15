@@ -29,7 +29,7 @@ function KpiCard({
       <div className="mt-4 font-display text-[28px] font-light leading-none tracking-tight text-text">
         {primary}
       </div>
-      {hint && <div className="mt-2 text-[11px] leading-relaxed text-muted">{hint}</div>}
+      {hint && <div className="mt-2 text-[12px] leading-relaxed text-muted">{hint}</div>}
     </section>
   );
 }
@@ -106,7 +106,7 @@ function NetworkCard({ snapshot, unit }: { snapshot: SystemSnapshot; unit: 'byte
 function PanelHeading({ title, aside }: { title: string; aside?: React.ReactNode }) {
   return (
     <div className="mb-4 flex items-center justify-between">
-      <h2 className="marker text-[11px] font-medium uppercase tracking-[0.12em] text-muted">{title}</h2>
+      <h2 className="marker text-[12px] font-medium uppercase tracking-[0.12em] text-muted">{title}</h2>
       {aside && <span className="label-caps">{aside}</span>}
     </div>
   );
@@ -128,7 +128,7 @@ function PerformancePanel() {
           ]}
         />
       </div>
-      <div className="mt-3 flex gap-4 border-t border-border pt-3 text-[11px] text-muted">
+      <div className="mt-3 flex gap-4 border-t border-border pt-3 text-[12px] text-muted">
         <Legend color="var(--accent)" label="CPU" />
         <Legend color="var(--good)" label="Memory" />
       </div>
@@ -154,7 +154,7 @@ function NetworkPanel({ unit }: { unit: 'bytes' | 'bits' }) {
           ]}
         />
       </div>
-      <div className="mt-3 flex gap-4 border-t border-border pt-3 text-[11px] text-muted">
+      <div className="mt-3 flex gap-4 border-t border-border pt-3 text-[12px] text-muted">
         <Legend color="var(--accent)" label={`Download (${formatBytes(max, unit)} max)`} />
         <Legend color="var(--warn)" label="Upload" />
       </div>
@@ -182,7 +182,7 @@ function MemoryDonut({ snapshot }: { snapshot: SystemSnapshot }) {
         centerValue={formatPercent(snapshot.memory.usagePercent)}
         centerLabel={formatMb(total)}
       />
-      <p className="text-[11px] text-muted">{formatMb(used)} in use</p>
+      <p className="text-[12px] text-muted">{formatMb(used)} in use</p>
     </section>
   );
 }

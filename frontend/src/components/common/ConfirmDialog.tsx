@@ -53,12 +53,12 @@ export function ConfirmDialog({
         <h2 id="confirm-title" className="text-lg font-semibold">
           {title}
         </h2>
-        <div className="mt-2 text-sm text-muted">{body}</div>
+        <div className="mt-2 text-[14px] text-muted">{body}</div>
         <div className="mt-6 flex justify-end gap-2">
           <button
             ref={cancelRef}
             type="button"
-            className="rounded-lg border border-border px-4 py-2 text-sm hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent"
+            className="rounded-lg border border-border px-4 py-2 text-[14px] hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent"
             onClick={onCancel}
             disabled={busy}
           >
@@ -66,7 +66,7 @@ export function ConfirmDialog({
           </button>
           <button
             type="button"
-            className="rounded-lg px-4 py-2 text-sm font-medium text-[color:var(--on-accent)] focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
+            className="rounded-lg px-4 py-2 text-[14px] font-medium text-[color:var(--on-accent)] focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-60"
             style={{ background: tone === 'danger' ? 'var(--bad)' : 'var(--accent)' }}
             onClick={onConfirm}
             disabled={busy}

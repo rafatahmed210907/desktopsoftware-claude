@@ -1,4 +1,3 @@
-import { Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 function useClock(): string {
@@ -20,35 +19,18 @@ export function BrandMark({ size = 18 }: { size?: number }) {
   );
 }
 
-export function TitleBar({
-  lastCleaned,
-  onOpenSearch,
-}: {
-  lastCleaned?: string | null;
-  onOpenSearch: () => void;
-}) {
+export function TitleBar({ lastCleaned }: { lastCleaned?: string | null }) {
   const time = useClock();
   return (
-    <header className="relative z-10 flex h-11 shrink-0 items-center justify-between gap-4 border-b border-border px-4 text-xs text-muted">
-      <button
-        type="button"
-        onClick={onOpenSearch}
-        className="flex w-72 max-w-[45%] items-center gap-2 rounded-lg border border-border bg-[rgb(255_255_255_/_0.02)] px-3 py-1.5 text-[11px] text-faint transition-colors hover:border-[var(--border-strong)] hover:text-muted"
-      >
-        <Search size={12} aria-hidden />
-        <span className="truncate">Search everything…</span>
-        <kbd className="ml-auto shrink-0 rounded border border-border px-1.5 py-0.5 text-[9px]">Ctrl K</kbd>
-      </button>
-      <div className="flex items-center gap-5">
-        <span className="numeric text-[11px] text-muted" aria-live="off">
-          {time}
-        </span>
-        <span className="hidden items-center gap-1.5 sm:flex">
-          <span className="glow-dot h-1.5 w-1.5 rounded-full bg-good" aria-hidden />
-          live
-        </span>
-        <span className="hidden md:inline">Last cleaned: {lastCleaned ?? 'never'}</span>
-      </div>
+    <header className="relative z-10 flex h-11 shrink-0 items-center justify-end gap-5 border-b border-border px-4 text-[13px] text-muted">
+      <span className="numeric text-[12px] text-muted" aria-live="off">
+        {time}
+      </span>
+      <span className="hidden items-center gap-1.5 sm:flex">
+        <span className="glow-dot h-1.5 w-1.5 rounded-full bg-good" aria-hidden />
+        live
+      </span>
+      <span className="hidden md:inline">Last cleaned: {lastCleaned ?? 'never'}</span>
     </header>
   );
 }

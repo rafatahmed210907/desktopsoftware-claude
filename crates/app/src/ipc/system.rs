@@ -44,10 +44,13 @@ pub fn visual_effect_set(
 
 // -- Power plans -----------------------------------------------------------
 
-/// Lists every power plan, marking the active one.
+/// Lists every power plan, marking the active one. Runs off the UI thread:
+/// spawning `powercfg` takes a moment.
 #[tauri::command]
-pub fn power_plans_list() -> Vec<power_plans::PowerPlan> {
-    power_plans::list()
+pub async fn power_plans_list() -> Vec<power_plans::PowerPlan> {
+    tauri::async_runtime::spawn_blocking(power_plans::list)
+        .await
+        .unwrap_or_default()
 }
 
 /// Activates a plan and keeps it pinned against Windows resets.

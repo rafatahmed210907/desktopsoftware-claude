@@ -62,10 +62,15 @@ pub fn get_history(
         .map_err(|error| error.to_string())
 }
 
-/// Lists disks with capacity and best-effort health.
+/// Lists disks with capacity and best-effort health. Runs off the UI thread:
+/// WMI enumeration can take a second or more.
 #[tauri::command]
-pub fn list_disks() -> Vec<DiskInfo> {
-    let mut disks = SystemDiskProvider::new().list();
-    smart::enrich(&mut disks);
-    disks
+pub async fn list_disks() -> Vec<DiskInfo> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut disks = SystemDiskProvider::new().list();
+        smart::enrich(&mut disks);
+        disks
+    })
+    .await
+    .unwrap_or_default()
 }

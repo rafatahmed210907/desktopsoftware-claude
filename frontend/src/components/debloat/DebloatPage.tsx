@@ -31,9 +31,9 @@ function ItemRow({
       />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[12.5px] font-medium">{item.name}</span>
+          <span className="text-[13.5px] font-medium">{item.name}</span>
           <span
-            className="rounded px-1.5 text-[9px] font-semibold uppercase"
+            className="rounded px-1.5 text-[10px] font-semibold uppercase"
             style={{
               background: item.recommendation === 'safe' ? 'var(--good)' : 'var(--warn)',
               color: '#04120a',
@@ -43,7 +43,7 @@ function ItemRow({
           </span>
           {item.privilege === 'elevated' && (
             <span
-              className="rounded border px-1.5 text-[9px] uppercase"
+              className="rounded border px-1.5 text-[10px] uppercase"
               style={{ borderColor: 'var(--warn)', color: 'var(--warn)' }}
               title="Writing these keys needs an elevated process"
             >
@@ -51,20 +51,20 @@ function ItemRow({
             </span>
           )}
           {item.windows11Only && (
-            <span className="rounded border border-border px-1.5 text-[9px] uppercase text-muted">
+            <span className="rounded border border-border px-1.5 text-[10px] uppercase text-muted">
               Win 11
             </span>
           )}
           {applied && (
             <span
-              className="rounded px-1.5 text-[9px] font-semibold uppercase"
+              className="rounded px-1.5 text-[10px] font-semibold uppercase"
               style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
             >
               applied
             </span>
           )}
         </div>
-        <p className="mt-0.5 line-clamp-2 text-[10.5px] text-muted">{item.description}</p>
+        <p className="mt-0.5 line-clamp-2 text-[11.5px] text-muted">{item.description}</p>
       </div>
       {applied && onRevert && (
         <button type="button" className="btn-ghost shrink-0" onClick={onRevert}>
@@ -207,9 +207,9 @@ export function DebloatPage() {
           onChange={(event) => setQuery(event.target.value)}
           placeholder="Search tweaks…"
           aria-label="Search tweaks"
-          className="min-w-56 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="min-w-56 rounded-lg border border-border bg-surface px-3 py-2 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
         />
-        <span className="flex items-center gap-1.5 text-[11px] text-muted">
+        <span className="flex items-center gap-1.5 text-[12px] text-muted">
           <ShieldCheck size={13} aria-hidden /> Per-user only · original value backed up before
           every change
         </span>
@@ -224,26 +224,26 @@ export function DebloatPage() {
       </div>
 
       {error && (
-        <div role="alert" className="callout callout-bad text-sm">
+        <div role="alert" className="callout callout-bad text-[14px]">
           {error}
         </div>
       )}
 
-      {items === null && <p className="text-sm text-muted">Loading available tweaks…</p>}
-      {items?.length === 0 && <p className="text-sm text-muted">No tweaks match that search.</p>}
+      {items === null && <p className="text-[14px] text-muted">Loading available tweaks…</p>}
+      {items?.length === 0 && <p className="text-[14px] text-muted">No tweaks match that search.</p>}
 
       {/* Category "mother cards": three per row. */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
         {categories.map(([category, categoryItems]) => (
           <section key={category} className="panel glass flex flex-col p-4" aria-label={category}>
             <header className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="marker text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
+              <h2 className="marker text-[12px] font-medium uppercase tracking-[0.12em] text-muted">
                 {category}
                 <span className="ml-1.5 text-faint">({categoryItems.length})</span>
               </h2>
               <button
                 type="button"
-                className="rounded-md border border-border px-2 py-0.5 text-[9.5px] text-muted transition-colors hover:bg-surface-2 hover:text-text"
+                className="rounded-md border border-border px-2 py-0.5 text-[10.5px] text-muted transition-colors hover:bg-surface-2 hover:text-text"
                 onClick={() => toggleCategory(categoryItems)}
               >
                 Select all
@@ -256,7 +256,7 @@ export function DebloatPage() {
               <button
                 type="button"
                 onClick={() => setViewAll(category)}
-                className="mt-2 self-start rounded-md border border-border px-2.5 py-1 text-[10px] text-muted transition-colors hover:border-[var(--border-strong)] hover:text-text"
+                className="mt-2 self-start rounded-md border border-border px-2.5 py-1 text-[11px] text-muted transition-colors hover:border-[var(--border-strong)] hover:text-text"
               >
                 View all {categoryItems.length} options
               </button>
@@ -287,7 +287,7 @@ export function DebloatPage() {
               <div className="flex items-center gap-3">
                 <button
                   type="button"
-                  className="rounded-md border border-border px-2 py-0.5 text-[10px] text-muted hover:bg-surface-2 hover:text-text"
+                  className="rounded-md border border-border px-2 py-0.5 text-[11px] text-muted hover:bg-surface-2 hover:text-text"
                   onClick={() => toggleCategory(viewAllItems)}
                 >
                   Select all
@@ -317,7 +317,7 @@ export function DebloatPage() {
                       className="mt-0.5"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="text-[12px] font-medium leading-snug">{item.name}</p>
+                      <p className="text-[13px] font-medium leading-snug">{item.name}</p>
                       <div className="mt-1 flex flex-wrap gap-1">
                         <span
                           className="rounded px-1.5 text-[8.5px] font-semibold uppercase"
@@ -348,7 +348,7 @@ export function DebloatPage() {
                       </div>
                     </div>
                   </div>
-                  <p className="line-clamp-3 text-[10.5px] leading-relaxed text-muted">
+                  <p className="line-clamp-3 text-[11.5px] leading-relaxed text-muted">
                     {item.description}
                   </p>
                   {applied.get(item.id) && (
@@ -369,10 +369,10 @@ export function DebloatPage() {
 
       {report && (
         <section className="panel glass p-5" aria-label="Apply result">
-          <h2 className="text-sm font-semibold">
+          <h2 className="text-[14px] font-semibold">
             Applied {report.appliedCount} of {report.receipts.length} changes
           </h2>
-          <ul className="mt-2 text-xs text-muted">
+          <ul className="mt-2 text-[13px] text-muted">
             {report.receipts.map((receipt) => (
               <li key={receipt.itemId}>
                 {receipt.itemId}: {receipt.detail}
@@ -394,7 +394,7 @@ export function DebloatPage() {
           plan && (
             <div className="flex flex-col gap-2">
               <p>These per-user settings will change. Each original value is saved first.</p>
-              <ul className="max-h-52 overflow-auto text-xs">
+              <ul className="max-h-52 overflow-auto text-[13px]">
                 {plan.changes.map((change, index) => (
                   <li
                     key={`${change.itemId}-${change.key}-${change.valueName}-${index}`}
@@ -409,7 +409,7 @@ export function DebloatPage() {
                   </li>
                 ))}
               </ul>
-              <p className="text-xs text-muted">Explorer may need a restart for some changes to show.</p>
+              <p className="text-[13px] text-muted">Explorer may need a restart for some changes to show.</p>
             </div>
           )
         }

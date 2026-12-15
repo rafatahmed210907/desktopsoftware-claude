@@ -17,7 +17,7 @@ export function BootLoader() {
         </div>
         <div className="text-center">
           <p className="text-[13px] font-medium uppercase tracking-[0.18em]">All-in-One Utility</p>
-          <p className="mt-1.5 text-xs text-muted">Starting services…</p>
+          <p className="mt-1.5 text-[13px] text-muted">Starting services…</p>
         </div>
         <div className="h-px w-48 overflow-hidden bg-surface-2">
           <div className="h-full w-1/3 animate-shimmer bg-accent" />

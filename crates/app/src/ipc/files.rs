@@ -3,31 +3,38 @@
 
 //! IPC commands for the disk space explorer.
 //!
-//! Scans run on a blocking worker so the WebView never freezes; progress is
-//! streamed as `scan://progress` events and can be cancelled. Deletions go to
-//! the Recycle Bin only - the backend has no permanent-delete command.
+//! Scans run on blocking workers so the WebView never freezes; progress is
+//! streamed as `scan://progress` events and can be cancelled. The last scan's
+//! directory tree is cached in the backend, so expanding a folder afterwards is
+//! instant. Deletions go to the Recycle Bin only.
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use core_files::{ScanProgress, ScanResult, delete_to_recycle_bin, scan_dir};
+use core_files::{
+    ScanProgress, ScanResult, ScanTree, ScannedEntry, delete_to_recycle_bin,
+    scan_shallow as shallow_listing, scan_tree,
+};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
 /// Event emitted while a scan runs (matches the frontend constant).
 pub const SCAN_PROGRESS_EVENT: &str = "scan://progress";
 
-/// Cancellation flag for the running scan.
+/// Cancellation flag plus the cached tree of the last scan.
 pub struct ScanState {
     cancel: Arc<AtomicBool>,
+    tree: Mutex<Option<ScanTree>>,
 }
 
 impl ScanState {
     pub fn new() -> Self {
         Self {
             cancel: Arc::new(AtomicBool::new(false)),
+            tree: Mutex::new(None),
         }
     }
 }
@@ -47,7 +54,14 @@ struct ScanProgressPayload {
     bytes: u64,
 }
 
-/// Scans one directory level, streaming progress events on the way.
+/// Fast shallow listing: names and file sizes without walking subfolders.
+#[tauri::command]
+pub fn scan_shallow(path: String) -> Result<Vec<ScannedEntry>, String> {
+    shallow_listing(std::path::Path::new(&path), &|| false).map_err(|error| error.to_string())
+}
+
+/// Scans one directory level, streaming progress events on the way. The
+/// resulting tree is cached for instant folder expansion.
 #[tauri::command]
 pub async fn scan_directory(
     app: AppHandle,
@@ -59,7 +73,7 @@ pub async fn scan_directory(
     let root = PathBuf::from(&path);
     let progress_path = path.clone();
 
-    tauri::async_runtime::spawn_blocking(move || {
+    let (result, tree) = tauri::async_runtime::spawn_blocking(move || {
         let mut last_emit = Instant::now() - Duration::from_millis(500);
         let mut progress = |sample: ScanProgress| {
             if last_emit.elapsed() >= Duration::from_millis(150) {
@@ -75,11 +89,22 @@ pub async fn scan_directory(
                 );
             }
         };
-        scan_dir(&root, &mut progress, &|| cancel.load(Ordering::Relaxed))
+        scan_tree(&root, &mut progress, &|| cancel.load(Ordering::Relaxed))
     })
     .await
     .map_err(|error| error.to_string())?
-    .map_err(|error| error.to_string())
+    .map_err(|error| error.to_string())?;
+
+    *state.tree.lock().unwrap() = Some(tree);
+    Ok(result)
+}
+
+/// Cached children of a directory from the last scan, or `None` when the
+/// directory was never scanned (the caller then runs a normal scan).
+#[tauri::command]
+pub fn scan_children(state: State<'_, ScanState>, path: String) -> Option<Vec<ScannedEntry>> {
+    let guard = state.tree.lock().unwrap();
+    guard.as_ref()?.children(std::path::Path::new(&path))
 }
 
 /// Requests cancellation of the running scan.

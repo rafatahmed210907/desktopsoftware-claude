@@ -57,7 +57,7 @@ export function AuditPage() {
             type="button"
             onClick={() => setOperation(item.id)}
             aria-pressed={operation === item.id}
-            className={`rounded-full border px-3 py-1 text-xs transition-colors ${
+            className={`rounded-full border px-3 py-1 text-[13px] transition-colors ${
               operation === item.id ? 'border-transparent text-[color:var(--on-accent)]' : 'border-border text-muted hover:bg-surface-2'
             }`}
             style={operation === item.id ? { background: 'var(--accent)' } : undefined}
@@ -65,19 +65,19 @@ export function AuditPage() {
             {item.label}
           </button>
         ))}
-        <span className="ml-auto text-xs text-muted">
+        <span className="ml-auto text-[13px] text-muted">
           Target paths are stored as keyed hashes, never in clear text.
         </span>
       </div>
 
       {error && (
-        <div role="alert" className="panel border p-4 text-sm" style={{ borderColor: 'var(--bad)' }}>
+        <div role="alert" className="panel border p-4 text-[14px]" style={{ borderColor: 'var(--bad)' }}>
           {error}
         </div>
       )}
 
       <section className="panel glass overflow-hidden p-0" aria-label="Audit log">
-        <table className="w-full text-left text-xs">
+        <table className="w-full text-left text-[13px]">
           <thead className="border-b border-border/40 text-muted">
             <tr>
               <th className="p-3 font-medium">Time</th>

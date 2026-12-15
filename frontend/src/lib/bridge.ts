@@ -63,6 +63,12 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
       const path = String((args as { path?: string })?.path ?? 'C:\\');
       return mockScan(path) as T;
     }
+    case 'scan_shallow': {
+      const path = String((args as { path?: string })?.path ?? 'C:\\');
+      return (mockScan(path) as { entries: unknown[] }).entries as T;
+    }
+    case 'scan_children':
+      return null as T;
     case 'scan_cancel':
     case 'delete_to_bin':
     case 'reveal_path':

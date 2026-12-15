@@ -1,6 +1,7 @@
 import { Download, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
+import { notify } from '../../stores/notificationStore';
 import type { UpdateChannel, UpdateStatus } from '../../types/maintenance';
 
 /**
@@ -40,9 +41,12 @@ export function UpdaterPage() {
     setBusy(true);
     setError(null);
     try {
-      setStatus(await invoke<UpdateStatus>('updater_download'));
+      const next = await invoke<UpdateStatus>('updater_download');
+      setStatus(next);
+      notify('medium', 'Update downloaded', 'Restart the app to finish the update.');
     } catch (err) {
       setError(String(err));
+      notify('high', 'Update download failed', String(err));
     } finally {
       setBusy(false);
     }
@@ -52,7 +56,7 @@ export function UpdaterPage() {
     <div className="flex max-w-3xl flex-col gap-4">
       <section className="panel glass p-5" aria-label="Update settings">
         <h1 className="text-lg font-semibold">Updates</h1>
-        <p className="mt-1 text-sm text-muted">
+        <p className="mt-1 text-[14px] text-muted">
           Checks are performed against signed GitHub Releases. Nothing is downloaded or installed
           automatically.
         </p>
@@ -63,7 +67,7 @@ export function UpdaterPage() {
               type="button"
               aria-pressed={channel === option}
               onClick={() => changeChannel(option)}
-              className={`rounded-full border px-3 py-1 text-xs capitalize ${
+              className={`rounded-full border px-3 py-1 text-[13px] capitalize ${
                 channel === option ? 'border-transparent text-[color:var(--on-accent)]' : 'border-border text-muted hover:bg-surface-2'
               }`}
               style={channel === option ? { background: 'var(--accent)' } : undefined}
@@ -75,7 +79,7 @@ export function UpdaterPage() {
             type="button"
             onClick={check}
             disabled={busy || channel === 'off'}
-            className="ml-auto flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm disabled:opacity-50"
+            className="ml-auto flex items-center gap-2 rounded-lg px-3 py-1.5 text-[14px] disabled:opacity-50"
             style={{ background: 'var(--surface-2)' }}
           >
             <RefreshCw size={14} className={busy ? 'animate-spin' : ''} aria-hidden />
@@ -85,21 +89,21 @@ export function UpdaterPage() {
       </section>
 
       {error && (
-        <div role="alert" className="panel border p-4 text-sm" style={{ borderColor: 'var(--bad)' }}>
+        <div role="alert" className="panel border p-4 text-[14px]" style={{ borderColor: 'var(--bad)' }}>
           {error}
         </div>
       )}
 
       <section className="panel glass p-5" aria-label="Update status" aria-live="polite">
         {status === null ? (
-          <p className="text-sm text-muted">No update check has run yet.</p>
+          <p className="text-[14px] text-muted">No update check has run yet.</p>
         ) : status.available ? (
           <div className="flex flex-col gap-3">
             <h2 className="font-semibold">Version {status.available.version} is available</h2>
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-xs text-muted">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-[13px] text-muted">
               {status.available.notes || 'No release notes provided.'}
             </pre>
-            <p className="flex items-center gap-2 text-xs" style={{ color: signed ? 'var(--good)' : 'var(--warn)' }}>
+            <p className="flex items-center gap-2 text-[13px]" style={{ color: signed ? 'var(--good)' : 'var(--warn)' }}>
               <Download size={14} aria-hidden />
               {signed
                 ? 'Downloads are verified against the signed checksums before anything is installed.'
@@ -124,15 +128,15 @@ export function UpdaterPage() {
                 href={`https://github.com/rafatahmed210907/desktopsoftware-claude/releases/tag/v${status.available.version}`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-xs text-muted underline-offset-2 hover:text-text hover:underline"
+                className="text-[13px] text-muted underline-offset-2 hover:text-text hover:underline"
               >
                 Release notes
               </a>
             </div>
-            <p className="text-[11px] text-muted">{status.detail}</p>
+            <p className="text-[12px] text-muted">{status.detail}</p>
           </div>
         ) : (
-          <p className="text-sm text-muted">{status.detail || 'No update information.'}</p>
+          <p className="text-[14px] text-muted">{status.detail || 'No update information.'}</p>
         )}
       </section>
     </div>

@@ -8,12 +8,13 @@ import {
   ListChecks,
   Network,
   RefreshCw,
+  Search,
   Settings,
   Sparkles,
   Trash2,
   Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
 import { cn } from '../../lib/cn';
 import { useUiStore } from '../../stores/uiStore';
@@ -88,12 +89,27 @@ function Collapsible({
   );
 }
 
-export function Sidebar() {
+export function Sidebar({ onOpenSearch }: { onOpenSearch: () => void }) {
   const view = useUiStore((s) => s.view);
   const setView = useUiStore((s) => s.setView);
   const expanded = useUiStore((s) => s.sidebarExpanded);
   const setExpanded = useUiStore((s) => s.setSidebarExpanded);
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+
+  // Auto-close 0.7 s after the pointer leaves, so it does not snap shut
+  // while moving between the rail and a flyout.
+  const closeTimer = useRef<number | null>(null);
+  const cancelClose = () => {
+    if (closeTimer.current !== null) {
+      window.clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  };
+  const scheduleClose = () => {
+    cancelClose();
+    closeTimer.current = window.setTimeout(() => setExpanded(false), 700);
+  };
+  useEffect(() => cancelClose, []);
 
   const toggleGroup = (caption: string) => {
     setCollapsedGroups((current) => {
@@ -137,9 +153,15 @@ export function Sidebar() {
   return (
     <nav
       aria-label="Primary"
-      onMouseEnter={() => setExpanded(true)}
-      onMouseLeave={() => setExpanded(false)}
-      onFocus={() => setExpanded(true)}
+      onMouseEnter={() => {
+        cancelClose();
+        setExpanded(true);
+      }}
+      onMouseLeave={scheduleClose}
+      onFocus={() => {
+        cancelClose();
+        setExpanded(true);
+      }}
       className={cn(
         'relative z-10 flex h-full flex-col border-r border-border bg-surface px-2.5 py-4 transition-[width] duration-200 ease-out',
         expanded ? 'w-[228px]' : 'w-[64px]',
@@ -156,6 +178,24 @@ export function Sidebar() {
           All-in-One
         </Collapsible>
       </div>
+
+      {/* Global search lives in the sidebar, not the title bar. */}
+      <button
+        type="button"
+        onClick={onOpenSearch}
+        title="Search everything (Ctrl+K)"
+        aria-label="Search everything"
+        className={cn(
+          'mb-2 flex items-center rounded-lg border border-border bg-[rgb(255_255_255_/_0.02)] text-[12px] text-faint transition-colors hover:border-[var(--border-strong)] hover:text-muted',
+          expanded ? 'w-full gap-2 px-2.5 py-1.5' : 'h-8 w-8 justify-center self-center',
+        )}
+      >
+        <Search size={12} aria-hidden className="shrink-0" />
+        <Collapsible expanded={expanded}>Search…</Collapsible>
+        {expanded && (
+          <kbd className="ml-auto rounded border border-border px-1 text-[10px]">Ctrl K</kbd>
+        )}
+      </button>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
         {NAV_GROUPS.map((group) => {
@@ -196,7 +236,7 @@ export function Sidebar() {
         {renderItem({ id: 'settings', label: 'Settings', icon: Settings })}
         <div
           className={cn(
-            'flex items-center px-3 pt-2 text-[10px] text-faint transition-all duration-200',
+            'flex items-center px-3 pt-2 text-[11px] text-faint transition-all duration-200',
             expanded ? 'justify-between' : 'justify-center px-0',
           )}
         >

@@ -14,6 +14,8 @@ import { PowerPage } from './components/power/PowerPage';
 import { ChangelogPage } from './components/changelog/ChangelogPage';
 import { CommandPalette } from './components/search/CommandPalette';
 import { PlaceholderPage, SettingsPage } from './components/settings/SettingsPage';
+import { Toaster } from './components/notifications/Toaster';
+import { ChangeReview } from './components/changes/ChangeReview';
 import { invoke } from './lib/bridge';
 import { SNAPSHOT_EVENT, onBackendEvent } from './lib/events';
 import { useMetricsStore } from './stores/metricsStore';
@@ -111,9 +113,9 @@ export function App() {
   return (
     <div className="relative flex h-full flex-col" style={{ background: 'var(--glow), var(--bg)' }}>
       <div className="starfield" aria-hidden />
-      <TitleBar onOpenSearch={() => setSearchOpen(true)} />
+      <TitleBar />
       <div className="relative z-10 flex min-h-0 flex-1">
-        <Sidebar />
+        <Sidebar onOpenSearch={() => setSearchOpen(true)} />
         <main className="min-w-0 flex-1 overflow-auto px-7 py-6">
           <header key={`${view}-heading`} className="animate-fade-in mb-6 flex flex-col gap-2">
             <p className="label-caps">{view === 'dashboard' ? 'Home' : 'Workspace'}</p>
@@ -138,6 +140,8 @@ export function App() {
         </main>
       </div>
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <Toaster />
+      <ChangeReview />
     </div>
   );
 }

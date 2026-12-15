@@ -15,6 +15,7 @@ import type { UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from '../../lib/bridge';
 import { onBackendEvent } from '../../lib/events';
 import { formatBytes } from '../../lib/format';
+import { notify } from '../../stores/notificationStore';
 import type { DiskInfo } from '../../types/metrics';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 
@@ -94,7 +95,7 @@ function SortHeader({
     <button
       type="button"
       onClick={onClick}
-      className={`flex items-center gap-1 text-[10px] uppercase tracking-[0.12em] transition-colors ${
+      className={`flex items-center gap-1 text-[11px] uppercase tracking-[0.12em] transition-colors ${
         active ? 'text-accent' : 'text-faint hover:text-muted'
       } ${align === 'right' ? 'justify-end' : 'justify-start'}`}
     >
@@ -120,10 +121,11 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
   const [selected, setSelected] = useState<ScanEntry | null>(null);
   const [pendingDelete, setPendingDelete] = useState<ScanEntry | null>(null);
 
-  // Default to the first drive once disks arrive.
+  // Default to the Windows drive (C:) once disks arrive, not the first mount.
   useEffect(() => {
     if (!drive && drives.length > 0) {
-      setDrive(drives[0] ?? '');
+      const systemDrive = drives.find((mount) => /^c:/i.test(mount)) ?? drives[0];
+      setDrive(systemDrive ?? '');
     }
   }, [drive, drives]);
 
@@ -153,8 +155,30 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
       setSelected(null);
       setScanning(true);
       setProgress(null);
+      // Instant shallow listing first, then the full size scan refines it.
+      try {
+        const shallow = await invoke<ScanEntry[]>('scan_shallow', { path });
+        setRootEntries((current) => current ?? shallow);
+      } catch {
+        // The full scan below surfaces the real error.
+      }
     } else {
       setLoading((current) => new Set(current).add(path));
+      // The last drive scan cached every folder: expanding costs no disk walk.
+      try {
+        const cached = await invoke<ScanEntry[] | null>('scan_children', { path });
+        if (cached) {
+          setChildren((current) => new Map(current).set(path, cached));
+          setLoading((current) => {
+            const next = new Set(current);
+            next.delete(path);
+            return next;
+          });
+          return;
+        }
+      } catch {
+        // Fall through to a normal scan.
+      }
     }
     try {
       const result = await invoke<ScanResult>('scan_directory', { path });
@@ -213,11 +237,13 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
     if (!pendingDelete) return;
     try {
       await invoke('delete_to_bin', { path: pendingDelete.path });
+      notify('medium', 'Moved to the Recycle Bin', pendingDelete.path);
       setPendingDelete(null);
       setSelected(null);
       void runScan(rootPath, 'root');
     } catch (err) {
       setError(String(err));
+      notify('high', 'Delete failed', String(err));
       setPendingDelete(null);
     }
   };
@@ -233,7 +259,7 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
         <div
           key={entry.path}
           role="row"
-          className={`group grid cursor-default items-center gap-2 border-b border-border/30 px-3 py-1.5 text-[12px] transition-colors ${
+          className={`group grid cursor-default items-center gap-2 border-b border-border/30 px-3 py-1.5 text-[13px] transition-colors ${
             isSelected ? 'bg-[rgb(var(--accent-rgb)/0.08)]' : 'hover:bg-surface-2'
           }`}
           style={{ gridTemplateColumns: 'minmax(0,1fr) 92px 64px 64px 64px 96px' }}
@@ -275,11 +301,11 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
               {entry.name}
             </span>
           </div>
-          <span className="numeric text-right text-[11px]">{formatBytes(entry.sizeBytes)}</span>
-          <span className="numeric text-right text-[11px] text-muted">{entry.files.toLocaleString()}</span>
-          <span className="numeric text-right text-[11px] text-muted">{entry.folders.toLocaleString()}</span>
-          <span className="numeric text-right text-[11px] text-muted">{percent.toFixed(1)}%</span>
-          <span className="text-right text-[10px] text-faint">
+          <span className="numeric text-right text-[12px]">{formatBytes(entry.sizeBytes)}</span>
+          <span className="numeric text-right text-[12px] text-muted">{entry.files.toLocaleString()}</span>
+          <span className="numeric text-right text-[12px] text-muted">{entry.folders.toLocaleString()}</span>
+          <span className="numeric text-right text-[12px] text-muted">{percent.toFixed(1)}%</span>
+          <span className="text-right text-[11px] text-faint">
             {entry.modifiedMs ? new Date(entry.modifiedMs).toLocaleDateString() : '—'}
           </span>
         </div>,
@@ -302,7 +328,7 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
           value={drive}
           onChange={(event) => setDrive(event.target.value)}
           aria-label="Drive to explore"
-          className="rounded-md border border-border bg-surface px-2 py-1 text-[12px] text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="rounded-md border border-border bg-surface px-2 py-1 text-[13px] text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           {drives.map((mount) => (
             <option key={mount} value={mount}>
@@ -311,7 +337,7 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
           ))}
         </select>
 
-        <nav aria-label="Current path" className="flex min-w-0 items-center gap-1 text-[11px] text-muted">
+        <nav aria-label="Current path" className="flex min-w-0 items-center gap-1 text-[12px] text-muted">
           {rootPath.split('\\').filter(Boolean).map((segment, index, all) => {
             const path = all.slice(0, index + 1).join('\\') + '\\';
             const last = index === all.length - 1;
@@ -365,7 +391,7 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
       {/* Progress */}
       {scanning && (
         <div className="border-b border-border px-3 py-2" role="status" aria-live="polite">
-          <div className="flex items-center justify-between text-[11px] text-muted">
+          <div className="flex items-center justify-between text-[12px] text-muted">
             <span className="flex items-center gap-2">
               <Loader2 size={12} className="animate-spin" aria-hidden />
               Scanning {rootPath}…
@@ -381,7 +407,7 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
       )}
 
       {error && (
-        <div role="alert" className="border-b border-border px-3 py-2 text-[11px]" style={{ color: 'var(--bad)' }}>
+        <div role="alert" className="border-b border-border px-3 py-2 text-[12px]" style={{ color: 'var(--bad)' }}>
           {error}
         </div>
       )}
@@ -405,7 +431,7 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
                 }}
               >
                 {share > 0.06 && (
-                  <span className="truncate text-[9px] font-medium text-[#04120a]">{entry.name}</span>
+                  <span className="truncate text-[10px] font-medium text-[#04120a]">{entry.name}</span>
                 )}
               </div>
             );
@@ -421,15 +447,15 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
         <SortHeader label="Name" active={sort.key === 'name'} dir={sort.dir} onClick={() => setSortKey('name')} align="left" />
         <SortHeader label="Size" active={sort.key === 'size'} dir={sort.dir} onClick={() => setSortKey('size')} />
         <SortHeader label="Files" active={sort.key === 'files'} dir={sort.dir} onClick={() => setSortKey('files')} />
-        <span className="text-right text-[10px] uppercase tracking-[0.12em] text-faint">Folders</span>
-        <span className="text-right text-[10px] uppercase tracking-[0.12em] text-faint">% parent</span>
+        <span className="text-right text-[11px] uppercase tracking-[0.12em] text-faint">Folders</span>
+        <span className="text-right text-[11px] uppercase tracking-[0.12em] text-faint">% parent</span>
         <SortHeader label="Modified" active={sort.key === 'modified'} dir={sort.dir} onClick={() => setSortKey('modified')} />
       </div>
 
       {/* Tree */}
       <div className="min-h-64 flex-1 overflow-auto" role="treegrid" aria-label="Directory contents">
         {rootEntries === null && !scanning && (
-          <p className="p-4 text-[12px] text-muted">Pick a drive to start scanning.</p>
+          <p className="p-4 text-[13px] text-muted">Pick a drive to start scanning.</p>
         )}
         {scanning && rootEntries === null && (
           <div className="flex flex-col gap-2 p-4" aria-hidden>
@@ -444,13 +470,13 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
         )}
         {rootEntries && renderRows(rootEntries, 0, totals?.totalSize ?? treemapTotal)}
         {rootEntries?.length === 0 && (
-          <p className="p-4 text-[12px] text-muted">This folder is empty.</p>
+          <p className="p-4 text-[13px] text-muted">This folder is empty.</p>
         )}
       </div>
 
       {/* Footer */}
       {totals && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-1.5 text-[10px] text-faint">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-1.5 text-[11px] text-faint">
           <span className="numeric">
             {formatBytes(totals.totalSize)} · {totals.totalFiles.toLocaleString()} files ·{' '}
             {totals.totalFolders.toLocaleString()} folders
@@ -471,7 +497,7 @@ export function DiskExplorer({ disks }: { disks: DiskInfo[] }) {
           pendingDelete && (
             <div className="flex flex-col gap-2">
               <p>
-                <span className="font-mono text-[11px]">{pendingDelete.path}</span>
+                <span className="font-mono text-[12px]">{pendingDelete.path}</span>
               </p>
               <p>
                 {pendingDelete.isDir

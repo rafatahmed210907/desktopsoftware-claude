@@ -12,7 +12,7 @@ function Tag({ tag }: { tag: ChangeTag }) {
   const style = TAG_STYLE[tag];
   return (
     <span
-      className="inline-flex w-20 shrink-0 items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.08em]"
+      className="inline-flex w-20 shrink-0 items-center justify-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.08em]"
       style={{ color: style.color, borderColor: style.color, background: 'rgb(255 255 255 / 0.02)' }}
     >
       {tag === 'new' ? '+' : tag === 'fixed' ? '●' : '✦'} {style.label}
@@ -36,7 +36,7 @@ export function ChangelogPage() {
 
   return (
     <div className="flex max-w-4xl flex-col gap-2">
-      <p className="mb-4 text-[12px] text-muted">Product updates, newest first.</p>
+      <p className="mb-4 text-[13px] text-muted">Product updates, newest first.</p>
       <ol className="relative flex flex-col gap-4 border-l border-border pl-6">
         {CHANGELOG.map((release) => {
           const expanded = open.has(release.version);
@@ -64,14 +64,14 @@ export function ChangelogPage() {
                   </span>
                   {release.latest && (
                     <span
-                      className="rounded-full border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.1em]"
+                      className="rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]"
                       style={{ color: 'var(--accent)', borderColor: 'var(--accent)' }}
                     >
                       Latest
                     </span>
                   )}
-                  <span className="text-[11px] text-muted">{release.date}</span>
-                  <span className="ml-auto flex items-center gap-3 text-[10px] text-faint">
+                  <span className="text-[12px] text-muted">{release.date}</span>
+                  <span className="ml-auto flex items-center gap-3 text-[11px] text-faint">
                     {release.changes.length} change{release.changes.length === 1 ? '' : 's'}
                     <ChevronDown
                       size={13}
@@ -93,7 +93,7 @@ export function ChangelogPage() {
                           className="flex items-center gap-3 rounded-md px-1 py-1 transition-colors hover:bg-surface-2"
                         >
                           <Tag tag={change.tag} />
-                          <span className="text-[12px] text-muted">{change.text}</span>
+                          <span className="text-[13px] text-muted">{change.text}</span>
                         </li>
                       ))}
                     </ul>

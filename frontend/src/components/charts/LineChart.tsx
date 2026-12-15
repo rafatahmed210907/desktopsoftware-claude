@@ -131,7 +131,7 @@ export function LineChart({
             );
           })}
           <div
-            className="pointer-events-none absolute top-2 z-10 min-w-24 rounded-lg border border-border bg-[rgb(5_8_7/0.92)] px-2.5 py-1.5 text-[10px] text-muted shadow-lg backdrop-blur"
+            className="pointer-events-none absolute top-2 z-10 min-w-24 rounded-lg border border-border bg-[rgb(5_8_7/0.92)] px-2.5 py-1.5 text-[11px] text-muted shadow-lg backdrop-blur"
             style={tooltipStyle(fraction)}
           >
             {series.map((s) => {

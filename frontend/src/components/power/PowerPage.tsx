@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
+import { cachedInvoke, invalidate } from '../../lib/cache';
+import { notify } from '../../stores/notificationStore';
 
 interface PowerPlan {
   guid: string;
@@ -14,7 +16,7 @@ export function PowerPage() {
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(() => {
-    invoke<PowerPlan[]>('power_plans_list')
+    cachedInvoke<PowerPlan[]>('power_plans_list', undefined, 10_000)
       .then(setPlans)
       .catch((err) => setError(String(err)));
     invoke<string | null>('power_plan_pinned')
@@ -24,14 +26,21 @@ export function PowerPage() {
 
   useEffect(load, [load]);
 
-  const activate = async (guid: string) => {
-    setBusy(guid);
+  const refresh = () => {
+    invalidate('power_plans_list');
+    load();
+  };
+
+  const activate = async (plan: PowerPlan) => {
+    setBusy(plan.guid);
     setError(null);
     try {
-      await invoke('power_plan_set', { guid });
-      load();
+      await invoke('power_plan_set', { guid: plan.guid });
+      notify('medium', 'Power plan activated', `${plan.name} is now kept active.`);
+      refresh();
     } catch (err) {
       setError(String(err));
+      notify('high', 'Could not change the power plan', String(err));
     } finally {
       setBusy(null);
     }
@@ -40,7 +49,8 @@ export function PowerPage() {
   const unpin = async () => {
     try {
       await invoke('power_plan_pin', { guid: null });
-      load();
+      notify('low', 'Power plan no longer pinned', 'Windows can switch plans again.');
+      refresh();
     } catch (err) {
       setError(String(err));
     }
@@ -49,26 +59,28 @@ export function PowerPage() {
   const addUltimate = async () => {
     try {
       await invoke('power_plan_add_ultimate');
-      load();
+      notify('low', 'Ultimate Performance added', 'It now appears in the plan list.');
+      refresh();
     } catch (err) {
       setError(String(err));
+      notify('high', 'Could not add Ultimate Performance', String(err));
     }
   };
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <p className="text-[12px] text-muted">
+      <p className="text-[13px] text-muted">
         Pick a plan and it stays active: a watchdog re-applies it whenever Windows (or another
         tool) switches it behind your back.
       </p>
       {error && (
-        <div role="alert" className="callout callout-bad text-sm">
+        <div role="alert" className="callout callout-bad text-[14px]">
           {error}
         </div>
       )}
 
       <section className="panel glass flex flex-col p-2" aria-label="Power plans">
-        {plans === null && <p className="p-3 text-sm text-muted">Reading power plans…</p>}
+        {plans === null && <p className="p-3 text-[14px] text-muted">Reading power plans…</p>}
         {(plans ?? []).map((plan) => (
           <div
             key={plan.guid}
@@ -81,8 +93,8 @@ export function PowerPage() {
                 aria-hidden
               />
               <div className="min-w-0">
-                <p className="truncate text-[12.5px]">{plan.name}</p>
-                <p className="truncate font-mono text-[9.5px] text-faint">{plan.guid}</p>
+                <p className="truncate text-[13.5px]">{plan.name}</p>
+                <p className="truncate font-mono text-[10.5px] text-faint">{plan.guid}</p>
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
@@ -100,7 +112,7 @@ export function PowerPage() {
                   type="button"
                   className="btn-ghost"
                   disabled={busy !== null}
-                  onClick={() => void activate(plan.guid)}
+                  onClick={() => void activate(plan)}
                 >
                   {busy === plan.guid ? 'Activating…' : 'Activate'}
                 </button>

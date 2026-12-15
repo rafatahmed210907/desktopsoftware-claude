@@ -112,21 +112,21 @@ export function DonutChart({
               >
                 {activePercent.toFixed(0)}%
               </span>
-              <span className="max-w-[80%] truncate text-[10px] text-muted">
+              <span className="max-w-[80%] truncate text-[11px] text-muted">
                 {activeSlice.label}
               </span>
             </>
           ) : (
             <>
               {centerValue && <span className="numeric text-base font-semibold">{centerValue}</span>}
-              {centerLabel && <span className="text-[10px] text-muted">{centerLabel}</span>}
+              {centerLabel && <span className="text-[11px] text-muted">{centerLabel}</span>}
             </>
           )}
         </div>
       )}
       {activeSlice && (
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[130%] whitespace-nowrap rounded-lg border border-border bg-[rgb(5_8_7/0.92)] px-2.5 py-1.5 text-[10px] text-muted shadow-lg backdrop-blur"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[130%] whitespace-nowrap rounded-lg border border-border bg-[rgb(5_8_7/0.92)] px-2.5 py-1.5 text-[11px] text-muted shadow-lg backdrop-blur"
           style={{ left: pointer.x, top: pointer.y }}
         >
           <span

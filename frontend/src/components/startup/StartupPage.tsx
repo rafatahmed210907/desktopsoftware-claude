@@ -1,6 +1,8 @@
 import { FolderSearch, Plus, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { cachedInvoke, invalidate } from '../../lib/cache';
 import { invoke } from '../../lib/bridge';
+import { notify } from '../../stores/notificationStore';
 import type { StartupEntry, StartupLocation } from '../../types/maintenance';
 import { Switch } from '../common/Switch';
 
@@ -20,21 +22,28 @@ export function StartupPage() {
   const [newCommand, setNewCommand] = useState('');
 
   const load = useCallback(() => {
-    invoke<StartupEntry[]>('startup_list')
+    cachedInvoke<StartupEntry[]>('startup_list', undefined, 10_000)
       .then(setEntries)
       .catch((err) => setError(String(err)));
   }, []);
 
   useEffect(load, [load]);
 
+  const refresh = () => {
+    invalidate('startup_list');
+    load();
+  };
+
   const toggle = async (entry: StartupEntry) => {
     setPending(entry.id);
     setError(null);
     try {
       await invoke('startup_set', { id: entry.id, enabled: !entry.enabled });
-      load();
+      notify('medium', `${entry.name} ${entry.enabled ? 'disabled' : 'enabled'}`, 'Startup change applied.');
+      refresh();
     } catch (err) {
       setError(String(err));
+      notify('high', 'Startup change failed', String(err));
     } finally {
       setPending(null);
     }
@@ -45,9 +54,11 @@ export function StartupPage() {
     setError(null);
     try {
       await invoke('startup_delete', { id: entry.id });
-      load();
+      notify('medium', 'Startup entry removed', entry.name);
+      refresh();
     } catch (err) {
       setError(String(err));
+      notify('high', 'Could not remove the entry', String(err));
     } finally {
       setPending(null);
     }
@@ -65,12 +76,14 @@ export function StartupPage() {
     setError(null);
     try {
       await invoke('startup_add', { name: newName, command: newCommand });
+      notify('medium', 'Startup entry added', newName);
       setNewName('');
       setNewCommand('');
       setAdding(false);
-      load();
+      refresh();
     } catch (err) {
       setError(String(err));
+      notify('high', 'Could not add the entry', String(err));
     }
   };
 
@@ -88,7 +101,7 @@ export function StartupPage() {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
-        <p className="min-w-56 flex-1 text-[12px] text-muted">
+        <p className="min-w-56 flex-1 text-[13px] text-muted">
           The same entries Task Manager shows. Toggles write the system StartupApproved flags;
           nothing is deleted unless you ask.
         </p>
@@ -98,7 +111,7 @@ export function StartupPage() {
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Filter entries…"
           aria-label="Filter startup entries"
-          className="w-56 rounded-lg border border-border bg-surface px-3 py-1.5 text-[12px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="w-56 rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
         />
         <button type="button" className="btn-primary glow-sm" onClick={() => setAdding((value) => !value)}>
           {adding ? <X size={13} aria-hidden /> : <Plus size={13} aria-hidden />}
@@ -108,22 +121,22 @@ export function StartupPage() {
 
       {adding && (
         <div className="panel glass flex flex-wrap items-end gap-3 p-4">
-          <label className="flex min-w-40 flex-1 flex-col gap-1 text-[11px] text-muted">
+          <label className="flex min-w-40 flex-1 flex-col gap-1 text-[12px] text-muted">
             Name
             <input
               value={newName}
               onChange={(event) => setNewName(event.target.value)}
               placeholder="My app"
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-[12px] text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="rounded-lg border border-border bg-surface px-3 py-1.5 text-[13px] text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
             />
           </label>
-          <label className="flex min-w-56 flex-[2] flex-col gap-1 text-[11px] text-muted">
+          <label className="flex min-w-56 flex-[2] flex-col gap-1 text-[12px] text-muted">
             Command
             <input
               value={newCommand}
               onChange={(event) => setNewCommand(event.target.value)}
               placeholder={'C:\\Program Files\\App\\app.exe'}
-              className="rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-[12px] text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              className="rounded-lg border border-border bg-surface px-3 py-1.5 font-mono text-[13px] text-text outline-none focus-visible:ring-2 focus-visible:ring-accent"
             />
           </label>
           <button
@@ -138,15 +151,15 @@ export function StartupPage() {
       )}
 
       {error && (
-        <div role="alert" className="callout callout-bad text-sm">
+        <div role="alert" className="callout callout-bad text-[14px]">
           {error}
         </div>
       )}
 
-      {entries === null && <p className="text-sm text-muted">Reading startup entries…</p>}
-      {entries?.length === 0 && <p className="text-sm text-muted">No startup entries found.</p>}
+      {entries === null && <p className="text-[14px] text-muted">Reading startup entries…</p>}
+      {entries?.length === 0 && <p className="text-[14px] text-muted">No startup entries found.</p>}
       {entries !== null && filtered.length === 0 && entries.length > 0 && (
-        <p className="text-sm text-muted">No entry matches “{filter}”.</p>
+        <p className="text-[14px] text-muted">No entry matches “{filter}”.</p>
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -156,21 +169,21 @@ export function StartupPage() {
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <h2 className="truncate text-[13px] font-medium">{entry.name}</h2>
                 {entry.requiresAdmin && (
-                  <span className="rounded border border-border px-1.5 text-[9px] uppercase tracking-wide text-muted">
+                  <span className="rounded border border-border px-1.5 text-[10px] uppercase tracking-wide text-muted">
                     admin
                   </span>
                 )}
                 {!entry.enabled && (
-                  <span className="rounded bg-surface-2 px-1.5 text-[9px] uppercase tracking-wide text-muted">
+                  <span className="rounded bg-surface-2 px-1.5 text-[10px] uppercase tracking-wide text-muted">
                     disabled
                   </span>
                 )}
               </div>
             </div>
-            <p className="line-clamp-2 break-all font-mono text-[10px] text-muted" title={entry.command}>
+            <p className="line-clamp-2 break-all font-mono text-[11px] text-muted" title={entry.command}>
               {entry.command}
             </p>
-            <p className="text-[10px] text-faint">{LOCATION_LABEL[entry.location]}</p>
+            <p className="text-[11px] text-faint">{LOCATION_LABEL[entry.location]}</p>
             <div className="mt-auto flex items-center justify-between border-t border-border/60 pt-3">
               <Switch
                 checked={entry.enabled}

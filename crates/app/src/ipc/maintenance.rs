@@ -165,6 +165,15 @@ pub fn quarantine_purge(app: AppHandle, audit: State<'_, AuditService>) -> Resul
     Ok(removed)
 }
 
+/// Permanently deletes one quarantined item.
+#[tauri::command]
+pub fn quarantine_delete(app: AppHandle, id: String) -> Result<(), String> {
+    quarantine(&app)
+        .delete_entry(&id)
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
 /// Restores a quarantined item to where it came from.
 #[tauri::command]
 pub fn quarantine_restore(
@@ -187,12 +196,17 @@ pub fn quarantine_restore(
     Ok(entry)
 }
 
-/// Lists startup entries.
+/// Lists startup entries. Runs off the UI thread: registry reads and
+/// version-info lookups are not instant.
 #[tauri::command]
-pub fn startup_list() -> Result<Vec<StartupEntry>, String> {
-    StartupManager::new()
-        .list()
-        .map_err(|error| error.to_string())
+pub async fn startup_list() -> Result<Vec<StartupEntry>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        StartupManager::new()
+            .list()
+            .map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Enables or disables a startup entry.
