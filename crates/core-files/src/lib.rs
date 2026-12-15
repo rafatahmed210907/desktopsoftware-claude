@@ -114,6 +114,8 @@ pub enum FileError {
     Cancelled,
     #[error("the shell could not complete the operation (code 0x{code:08x})")]
     Shell { code: u32 },
+    #[error("the shell could not complete the operation: {message}")]
+    ShellMessage { message: String },
     #[error("the operation was aborted in the shell dialog")]
     Aborted,
     #[error("this operation is only supported on Windows")]
@@ -489,38 +491,64 @@ pub fn delete_to_recycle_bin(path: &Path) -> Result<(), FileError> {
 #[cfg(windows)]
 fn recycle(path: &Path) -> Result<(), FileError> {
     use std::os::windows::ffi::OsStrExt;
+    use windows::Win32::System::Com::{
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+        CoUninitialize,
+    };
     use windows::Win32::UI::Shell::{
-        FO_DELETE, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, SHFILEOPSTRUCTW,
-        SHFileOperationW,
+        FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOFX_ADDUNDORECORD,
+        FileOperation, IFileOperation, IShellItem, SHCreateItemFromParsingName,
     };
     use windows::core::PCWSTR;
 
-    if !path.exists() {
+    // Normalize: absolute path, no trailing separators (except a drive root).
+    let mut absolute = std::path::absolute(path).map_err(|error| FileError::Io {
+        path: path.display().to_string(),
+        message: error.to_string(),
+    })?;
+    let text = absolute.to_string_lossy();
+    if text.len() > 3 && (text.ends_with('\\') || text.ends_with('/')) {
+        absolute = std::path::PathBuf::from(text.trim_end_matches(['\\', '/']));
+    }
+    if !absolute.exists() {
         return Err(FileError::Io {
-            path: path.display().to_string(),
-            message: "the path does not exist".to_owned(),
+            path: absolute.display().to_string(),
+            message: "the path does not exist any more (it may have been moved or deleted)"
+                .to_owned(),
         });
     }
+    let wide: Vec<u16> = absolute.as_os_str().encode_wide().chain([0]).collect();
 
-    // The shell API expects a double-null-terminated list of paths.
-    let mut from: Vec<u16> = path.as_os_str().encode_wide().collect();
-    from.push(0);
-    from.push(0);
-
-    let mut operation = SHFILEOPSTRUCTW {
-        wFunc: FO_DELETE,
-        pFrom: PCWSTR(from.as_ptr()),
-        fFlags: (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI).0 as u16,
-        ..Default::default()
-    };
-    let code = unsafe { SHFileOperationW(&mut operation) };
-    if code != 0 {
-        return Err(FileError::Shell { code: code as u32 });
+    // SAFETY: COM is initialized for this call and released afterwards.
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+    let result = (|| -> windows::core::Result<()> {
+        unsafe {
+            let operation: IFileOperation =
+                CoCreateInstance(&FileOperation, None, CLSCTX_INPROC_SERVER)?;
+            operation.SetOperationFlags(
+                FOF_ALLOWUNDO
+                    | FOF_NOCONFIRMATION
+                    | FOF_SILENT
+                    | FOF_NOERRORUI
+                    | FOFX_ADDUNDORECORD,
+            )?;
+            let item: IShellItem = SHCreateItemFromParsingName(PCWSTR(wide.as_ptr()), None)?;
+            operation.DeleteItem(&item, None)?;
+            operation.PerformOperations()?;
+            if operation.GetAnyOperationsAborted()?.as_bool() {
+                return Err(windows::core::Error::from_hresult(
+                    windows::Win32::Foundation::E_ABORT,
+                ));
+            }
+        }
+        Ok(())
+    })();
+    if com.is_ok() {
+        unsafe { CoUninitialize() };
     }
-    if operation.fAnyOperationsAborted.as_bool() {
-        return Err(FileError::Aborted);
-    }
-    Ok(())
+    result.map_err(|error| FileError::ShellMessage {
+        message: error.message(),
+    })
 }
 
 #[cfg(test)]
