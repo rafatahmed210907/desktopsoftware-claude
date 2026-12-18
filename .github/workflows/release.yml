@@ -17,8 +17,16 @@ jobs:
     runs-on: windows-2022
     permissions:
       contents: write # only this job uploads release assets
+    env:
+      # Tag push: the pushed tag. Manual run: the tag typed in the form.
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+      # Secrets can't be used in `if:` expressions, so expose whether the
+      # signing key exists as a plain env flag instead.
+      HAS_SIGNING_KEY: ${{ secrets.MINISIGN_SECRET_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -54,22 +62,31 @@ jobs:
           UPDATE_PUBLIC_KEY_HEX: ${{ secrets.UPDATE_PUBLIC_KEY_HEX }}
 
       - name: Install NSIS
-        run: choco install nsis -y --no-progress
+        shell: pwsh
+        run: |
+          choco install nsis -y --no-progress
+          # Chocolatey's NSIS package doesn't put makensis on PATH.
+          "${env:ProgramFiles(x86)}\NSIS" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
       - name: Package portable and installer
         shell: pwsh
-        run: ./scripts/package-release.ps1 -Version "${{ github.ref_name }}"
+        run: ./scripts/package-release.ps1 -Version "$env:RELEASE_TAG"
 
       - name: Sign checksums
-        if: ${{ secrets.MINISIGN_SECRET_KEY != '' }}
+        if: env.HAS_SIGNING_KEY == 'true'
         shell: pwsh
         env:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
         run: cargo run -p core-update --bin sign -- dist/SHA256SUMS
 
+      - name: Warn about unsigned release
+        if: env.HAS_SIGNING_KEY != 'true'
+        shell: pwsh
+        run: echo "::warning::MINISIGN_SECRET_KEY is not set. The release is unsigned, so installed copies will find it but won't auto-install it (they link to the release page instead)."
+
       - name: Release notes from CHANGELOG.md
         shell: pwsh
-        run: ./scripts/release-notes.ps1 -Version "${{ github.ref_name }}" -OutFile dist/RELEASE_NOTES.md
+        run: ./scripts/release-notes.ps1 -Version "$env:RELEASE_TAG" -OutFile dist/RELEASE_NOTES.md
 
       - name: Smoke test portable executable
         shell: pwsh
@@ -90,8 +107,8 @@ jobs:
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: Windows All-in-One Utility ${{ github.ref_name }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: Windows All-in-One Utility ${{ env.RELEASE_TAG }}
           body_path: dist/RELEASE_NOTES.md
           generate_release_notes: true
           files: |
