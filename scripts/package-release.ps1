@@ -2,7 +2,7 @@
 # then writes SHA256SUMS over both (the release workflow signs it).
 #
 # Requires: frontend built, `cargo build --release --features custom-protocol`,
-# and NSIS (makensis on PATH, or unpacked under target/tools/nsis-*).
+# and NSIS (makensis on PATH, or unpacked under .tools/nsis-*).
 param([Parameter(Mandatory = $true)][string]$Version)
 
 $ErrorActionPreference = 'Stop'
@@ -45,16 +45,18 @@ Remove-Item $stage -Recurse -Force
 # -- Installer ---------------------------------------------------------------
 $makensis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
 if (-not $makensis) {
-  $bundled = Get-ChildItem (Join-Path $root 'target/tools') -Filter makensis.exe -Recurse -ErrorAction SilentlyContinue |
-    Where-Object { $_.DirectoryName -notlike '*\Bin' } | Select-Object -First 1
-  if ($bundled) { $makensis = $bundled.FullName }
+  foreach ($folder in @('.tools', 'target/tools')) {
+    $bundled = Get-ChildItem (Join-Path $root $folder) -Filter makensis.exe -Recurse -ErrorAction SilentlyContinue |
+      Where-Object { $_.DirectoryName -notlike '*\Bin' } | Select-Object -First 1
+    if ($bundled) { $makensis = $bundled.FullName; break }
+  }
 }
 $setup = Join-Path $dist "windows-all-in-one-utility-$clean-setup.exe"
 if ($makensis) {
   & $makensis /V2 "/DVERSION=$clean" "/DSOURCE_EXE=$exe" "/DROOT=$root" "/DOUT_FILE=$setup" (Join-Path $root 'scripts/installer.nsi')
   if ($LASTEXITCODE -ne 0) { throw "makensis failed with $LASTEXITCODE" }
 } else {
-  Write-Warning 'makensis not found (PATH or target/tools); skipping the installer.'
+  Write-Warning 'makensis not found (PATH or .tools/nsis-*); skipping the installer.'
 }
 
 # -- Checksums ---------------------------------------------------------------

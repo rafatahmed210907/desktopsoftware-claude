@@ -19,6 +19,17 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 tracing-appender = "0.2"
 directories = "6"
 
+# Debug builds were ~20 GB, mostly full debug info (.pdb/.rlib) repeated for
+# every build flavour (build, test, clippy). Line tables keep file:line in
+# panics and backtraces for our code at a fraction of the size; dependencies
+# get none. Use `debug = true` locally if you need to step through in a
+# debugger.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 opt-level = "s"
 lto = "thin"

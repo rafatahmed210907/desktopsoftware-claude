@@ -34,7 +34,7 @@
   `portable.flag` file makes the app keep settings, quarantine, audit log and
   logs in the `data` folder beside the exe.
 - Built by `scripts/package-release.ps1` with NSIS (`scripts/installer.nsi`).
-  `makensis` is taken from PATH or from `target/tools/nsis-*`.
+  `makensis` is taken from PATH or from `.tools/nsis-*` (gitignored).
 
 ## Channels
 
