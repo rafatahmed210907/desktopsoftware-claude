@@ -50,6 +50,12 @@ jobs:
           npm run test
         working-directory: frontend
 
+      # The custom-protocol build embeds frontend/dist into the exe, so it
+      # must exist before cargo runs tauri::generate_context!().
+      - name: Build frontend
+        run: npm run build
+        working-directory: frontend
+
       - name: Verify Rust
         run: |
           cargo fmt --all -- --check
