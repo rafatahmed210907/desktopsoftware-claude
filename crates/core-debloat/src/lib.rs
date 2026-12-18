@@ -76,6 +76,71 @@ struct CatalogApp {
 
 /// Ported Win11Debloat catalog, embedded at compile time.
 const CATALOG_JSON: &str = include_str!("../data/win11debloat.json");
+/// This app's own additions: more registry tweaks, services and tasks.
+const EXTRAS_JSON: &str = include_str!("../data/extras.json");
+/// Curated one-click selections (reversible items only).
+const PRESETS_JSON: &str = include_str!("../data/presets.json");
+
+#[derive(Debug, serde::Deserialize)]
+struct ExtrasFile {
+    features: Vec<CatalogFeature>,
+    tasks: Vec<CatalogTask>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct CatalogTask {
+    id: String,
+    category: String,
+    name: String,
+    description: String,
+    recommendation: Recommendation,
+    tasks: Vec<String>,
+}
+
+/// A named one-click selection of catalog items.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DebloatPreset {
+    pub id: String,
+    pub label: String,
+    pub description: String,
+    pub item_ids: Vec<String>,
+}
+
+fn extras_file() -> &'static ExtrasFile {
+    static EXTRAS: OnceLock<ExtrasFile> = OnceLock::new();
+    EXTRAS.get_or_init(|| {
+        serde_json::from_str(EXTRAS_JSON).expect("the embedded extras catalog is valid JSON")
+    })
+}
+
+/// The curated presets (Light, Balanced, Aggressive).
+pub fn presets() -> Vec<DebloatPreset> {
+    serde_json::from_str(PRESETS_JSON).expect("the embedded presets are valid JSON")
+}
+
+/// Every registry feature: the ported catalog plus this app's extras.
+fn all_features() -> impl Iterator<Item = &'static CatalogFeature> {
+    catalog_file()
+        .features
+        .iter()
+        .chain(extras_file().features.iter())
+}
+
+fn item_for_task(task: &CatalogTask) -> DebloatItem {
+    DebloatItem {
+        id: task.id.clone(),
+        category: task.category.clone(),
+        name: task.name.clone(),
+        description: task.description.clone(),
+        recommendation: task.recommendation,
+        // Microsoft's tasks live in the system task folder.
+        privilege: Privilege::Elevated,
+        kind: ChangeKind::ScheduledTask,
+        target: task.tasks.first().cloned().unwrap_or_default(),
+        windows11_only: false,
+    }
+}
 
 fn catalog_file() -> &'static CatalogFile {
     static CATALOG: OnceLock<CatalogFile> = OnceLock::new();
@@ -134,7 +199,8 @@ fn item_for_app(app: &CatalogApp) -> DebloatItem {
 /// The whole catalog: registry features plus bundled apps.
 pub fn catalog() -> Vec<DebloatItem> {
     let file = catalog_file();
-    let mut items: Vec<DebloatItem> = file.features.iter().map(item_for_feature).collect();
+    let mut items: Vec<DebloatItem> = all_features().map(item_for_feature).collect();
+    items.extend(extras_file().tasks.iter().map(item_for_task));
     items.extend(file.apps.iter().map(item_for_app));
     items
 }
@@ -146,7 +212,7 @@ pub fn build_plan(ids: &[String], now_ms: i64) -> Result<DebloatPlan, DebloatErr
     let mut items = Vec::new();
     let mut changes = Vec::new();
     for id in ids {
-        if let Some(feature) = file.features.iter().find(|feature| &feature.id == id) {
+        if let Some(feature) = all_features().find(|feature| &feature.id == id) {
             items.push(item_for_feature(feature));
             for change in &feature.apply {
                 changes.push(RegistryChange {
@@ -156,6 +222,8 @@ pub fn build_plan(ids: &[String], now_ms: i64) -> Result<DebloatPlan, DebloatErr
                     value: change.value.clone(),
                 });
             }
+        } else if let Some(task) = extras_file().tasks.iter().find(|task| &task.id == id) {
+            items.push(item_for_task(task));
         } else if let Some(app) = file.apps.iter().find(|app| &app.id == id) {
             items.push(item_for_app(app));
         } else {
@@ -211,8 +279,13 @@ impl DebloatBackups {
         let mut restored = 0;
         while let Some(index) = backups.iter().rposition(|backup| backup.item_id == item_id) {
             let backup = backups.remove(index);
-            registry::write_backup(&backup.key, &backup.value_name, backup.original.as_deref())
-                .map_err(DebloatError::Registry)?;
+            if let Some(task) = backup.key.strip_prefix(TASK_PREFIX) {
+                tasks::set_enabled(task, backup.original.as_deref() != Some("disabled"))
+                    .map_err(DebloatError::Registry)?;
+            } else {
+                registry::write_backup(&backup.key, &backup.value_name, backup.original.as_deref())
+                    .map_err(DebloatError::Registry)?;
+            }
             restored += 1;
         }
         if restored == 0 {
@@ -236,6 +309,8 @@ pub fn apply(
     for item in &plan.items {
         let result = if item.kind == ChangeKind::Appx {
             remove_app(&item.target).map(|()| "app package removed".to_owned())
+        } else if item.kind == ChangeKind::ScheduledTask {
+            apply_tasks(item, &mut saved, now_ms)
         } else {
             let changes: Vec<&RegistryChange> = plan
                 .changes
@@ -312,6 +387,136 @@ fn apply_item(
         applied += 1;
     }
     Ok(format!("{applied} registry value(s) updated"))
+}
+
+/// Backup key prefix marking a scheduled-task backup.
+const TASK_PREFIX: &str = "TASK:";
+
+fn apply_tasks(
+    item: &DebloatItem,
+    saved: &mut Vec<DebloatBackup>,
+    now_ms: i64,
+) -> Result<String, DebloatError> {
+    let task = extras_file()
+        .tasks
+        .iter()
+        .find(|task| task.id == item.id)
+        .ok_or_else(|| DebloatError::Unknown(item.id.clone()))?;
+    let mut disabled = 0;
+    let mut missing = 0;
+    for (index, path) in task.tasks.iter().enumerate() {
+        let Some(enabled) = tasks::is_enabled(path).map_err(DebloatError::Registry)? else {
+            // Not present on this Windows build: nothing to change or restore.
+            missing += 1;
+            continue;
+        };
+        saved.push(DebloatBackup {
+            id: format!("{}-{now_ms}-{index}", item.id),
+            item_id: item.id.clone(),
+            applied_at_ms: now_ms,
+            key: format!("{TASK_PREFIX}{path}"),
+            value_name: String::new(),
+            original: Some(if enabled { "enabled" } else { "disabled" }.to_owned()),
+        });
+        tasks::set_enabled(path, false).map_err(DebloatError::Registry)?;
+        disabled += 1;
+    }
+    if disabled == 0 && missing > 0 {
+        return Err(DebloatError::Registry(
+            "none of these tasks exist on this PC".to_owned(),
+        ));
+    }
+    Ok(format!("{disabled} scheduled task(s) disabled"))
+}
+
+mod tasks {
+    //! Scheduled tasks through schtasks.exe. Task paths are passed as their
+    //! own argv entries, never through a shell string.
+
+    #[cfg(windows)]
+    fn schtasks(args: &[&str]) -> Result<std::process::Output, String> {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        std::process::Command::new("schtasks.exe")
+            .args(args)
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+            .map_err(|error| error.to_string())
+    }
+
+    /// `Some(enabled)` for an existing task, `None` when it doesn't exist.
+    /// Reads the XML definition, whose element names are not localized.
+    #[cfg(windows)]
+    pub fn is_enabled(path: &str) -> Result<Option<bool>, String> {
+        let output = schtasks(&["/Query", "/TN", path, "/XML"])?;
+        if !output.status.success() {
+            return Ok(None);
+        }
+        // schtasks emits UTF-16 or the OEM code page depending on the console;
+        // strip NULs so both read as ASCII for the tag search.
+        let text: String = String::from_utf8_lossy(&output.stdout)
+            .chars()
+            .filter(|c| *c != '\0')
+            .collect();
+        Ok(Some(!enabled_false(&text)))
+    }
+
+    #[cfg(windows)]
+    pub fn set_enabled(path: &str, enabled: bool) -> Result<(), String> {
+        let flag = if enabled { "/ENABLE" } else { "/DISABLE" };
+        let output = schtasks(&["/Change", "/TN", path, flag])?;
+        if output.status.success() {
+            Ok(())
+        } else {
+            let message = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+            Err(if message.is_empty() {
+                format!("could not change task {path} (administrator rights needed)")
+            } else {
+                message
+            })
+        }
+    }
+
+    /// The task's top-level settings say `<Enabled>false</Enabled>`.
+    pub fn enabled_false(xml: &str) -> bool {
+        let Some(settings) = xml.find("<Settings>") else {
+            return false;
+        };
+        let end = xml[settings..]
+            .find("</Settings>")
+            .map_or(xml.len(), |offset| settings + offset);
+        let block = &xml[settings..end];
+        // Triggers have their own <Enabled>; only the one directly in
+        // <Settings> (outside nested blocks such as <IdleSettings>) counts.
+        let mut depth = 0i32;
+        let mut index = 0;
+        while index < block.len() {
+            let rest = &block[index..];
+            if rest.starts_with("<Enabled>") && depth == 1 {
+                return rest["<Enabled>".len()..].trim_start().starts_with("false");
+            }
+            if rest.starts_with("</") {
+                depth -= 1;
+            } else if rest.starts_with('<') && !rest.starts_with("<!") && !rest.starts_with("<?") {
+                let close = rest.find('>').unwrap_or(rest.len());
+                if !rest[..close].ends_with('/') {
+                    depth += 1;
+                }
+            }
+            index += rest.chars().next().map_or(1, char::len_utf8);
+        }
+        false
+    }
+
+    #[cfg(not(windows))]
+    pub fn is_enabled(_path: &str) -> Result<Option<bool>, String> {
+        Ok(None)
+    }
+
+    #[cfg(not(windows))]
+    pub fn set_enabled(_path: &str, _enabled: bool) -> Result<(), String> {
+        Err("scheduled tasks are only supported on Windows".to_owned())
+    }
 }
 
 /// Removes an Appx package for the current user. Not automatically
@@ -721,5 +926,57 @@ mod tests {
 
         registry::delete_key(key).unwrap();
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn presets_reference_only_reversible_items() {
+        let catalog = catalog();
+        for preset in presets() {
+            assert!(!preset.item_ids.is_empty());
+            for id in &preset.item_ids {
+                let item = catalog
+                    .iter()
+                    .find(|item| &item.id == id)
+                    .unwrap_or_else(|| panic!("{id} missing"));
+                assert_ne!(
+                    item.kind,
+                    ChangeKind::Appx,
+                    "{id}: presets must not remove apps"
+                );
+                assert_ne!(
+                    item.recommendation,
+                    Recommendation::Danger,
+                    "{id}: no dangerous items in presets"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn presets_nest() {
+        let all = presets();
+        let ids = |name: &str| all.iter().find(|p| p.id == name).unwrap().item_ids.clone();
+        let (light, balanced, aggressive) = (ids("light"), ids("balanced"), ids("aggressive"));
+        assert!(light.iter().all(|id| balanced.contains(id)));
+        assert!(balanced.iter().all(|id| aggressive.contains(id)));
+    }
+
+    #[test]
+    fn extras_are_planned_like_catalog_items() {
+        let plan = build_plan(&["svc-diagtrack".into(), "task-ceip".into()], 1).unwrap();
+        assert_eq!(plan.items.len(), 2);
+        assert_eq!(plan.changes.len(), 1);
+        assert!(plan.changes[0].key.ends_with(r"Services\DiagTrack"));
+        assert_eq!(plan.items[1].kind, ChangeKind::ScheduledTask);
+    }
+
+    #[test]
+    fn task_xml_enabled_flag_ignores_nested_blocks() {
+        let enabled = "<Task><Settings><IdleSettings><Enabled>false</Enabled></IdleSettings><Enabled>true</Enabled></Settings></Task>";
+        let disabled = "<Task><Triggers><BootTrigger><Enabled>true</Enabled></BootTrigger></Triggers><Settings><Enabled>false</Enabled></Settings></Task>";
+        let implicit = "<Task><Settings><Priority>7</Priority></Settings></Task>";
+        assert!(!tasks::enabled_false(enabled));
+        assert!(tasks::enabled_false(disabled));
+        assert!(!tasks::enabled_false(implicit));
     }
 }

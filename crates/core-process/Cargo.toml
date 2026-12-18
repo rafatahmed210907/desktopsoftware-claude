@@ -1,0 +1,21 @@
+[package]
+name = "core-process"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Process list, priorities and Windows services for the Monitor pages."
+
+[dependencies]
+serde.workspace = true
+sysinfo = "0.40"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Services",
+    "Win32_System_Threading",
+] }

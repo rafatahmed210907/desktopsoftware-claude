@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
 import { formatBytes } from '../../lib/format';
 import type { DiskHealth, DiskInfo } from '../../types/metrics';
-import { DiskExplorer } from './DiskExplorer';
+import { useUiStore } from '../../stores/uiStore';
 
 const KIND_LABEL: Record<DiskInfo['kind'], string> = {
   ssd: 'SSD',
@@ -169,6 +169,7 @@ function SkeletonCard() {
 }
 
 export function DisksPage() {
+  const navigate = useUiStore((s) => s.navigate);
   const [disks, setDisks] = useState<DiskInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -220,7 +221,17 @@ export function DisksPage() {
         ))}
       </div>
 
-      <DiskExplorer disks={disks ?? []} />
+      <div className="panel glass flex flex-wrap items-center justify-between gap-3 p-4">
+        <p className="text-[13px] text-muted">See which folders and files fill these drives, with a treemap and right-click actions.</p>
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-secondary" onClick={() => navigate('largefiles')}>
+            Find duplicates
+          </button>
+          <button type="button" className="btn btn-primary" onClick={() => navigate('analyzer')}>
+            Open Space analyzer
+          </button>
+        </div>
+      </div>
 
       <p className="flex items-center gap-4 text-[11px] text-faint">
         <span className="flex items-center gap-1">

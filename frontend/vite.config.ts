@@ -9,6 +9,8 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // CHANGELOG.md lives at the repository root and is bundled into the app.
+    fs: { allow: ['..'] },
   },
   build: {
     outDir: 'dist',
@@ -16,6 +18,8 @@ export default defineConfig({
     target: 'es2022',
     sourcemap: false,
     cssCodeSplit: false,
-    chunkSizeWarningLimit: 250,
+    // The app is served from inside the exe, not over a network; the shared
+    // chunk (React + motion) is ~440 kB and every page is split out lazily.
+    chunkSizeWarningLimit: 500,
   },
 });

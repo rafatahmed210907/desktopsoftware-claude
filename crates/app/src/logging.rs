@@ -37,6 +37,12 @@ pub fn init() -> WorkerGuard {
 
 /// Directory that receives log files.
 pub fn log_directory() -> PathBuf {
+    if let Some(root) = crate::portable_root() {
+        let dir = root.join("data").join("logs");
+        if std::fs::create_dir_all(&dir).is_ok() {
+            return dir;
+        }
+    }
     if let Some(project) =
         directories::ProjectDirs::from("com", "rafatahmed210907", "WindowsAllInOneUtility")
     {

@@ -1,0 +1,325 @@
+{
+ "features": [
+  {
+   "id": "x-disablewidgets",
+   "category": "Taskbar",
+   "name": "Disable Widgets (news & interests)",
+   "description": "Turns off the Widgets board and its taskbar button for all users. Re-enable any time with Revert.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Dsh",
+     "name": "AllowNewsAndInterests",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "x-disableconsumerfeatures",
+   "category": "Privacy & Suggested Content",
+   "name": "Stop automatic app suggestions installs",
+   "description": "Prevents Windows from silently installing promoted Store apps and games (Candy Crush style).",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableWindowsConsumerFeatures",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "x-disablecloudoptimizedcontent",
+   "category": "Privacy & Suggested Content",
+   "name": "Disable cloud-optimized content",
+   "description": "Stops Windows from showing cloud-sourced promotional content in Start and the taskbar.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent",
+     "name": "DisableCloudOptimizedContent",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "x-disableedgestartupboost",
+   "category": "Other",
+   "name": "Disable Edge Startup boost",
+   "description": "Stops Microsoft Edge from pre-loading at sign-in, freeing memory and startup time.",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "StartupBoostEnabled",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "x-disableedgebackground",
+   "category": "Other",
+   "name": "Stop Edge running in the background",
+   "description": "Microsoft Edge fully closes when its last window closes.",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Edge",
+     "name": "BackgroundModeEnabled",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "x-disablecortana",
+   "category": "AI",
+   "name": "Disable Cortana",
+   "description": "Turns off Cortana via policy.",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\Windows Search",
+     "name": "AllowCortana",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "x-disableadvertisingid",
+   "category": "Privacy & Suggested Content",
+   "name": "Disable advertising ID",
+   "description": "Stops apps from using your advertising ID for personalized ads.",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo",
+     "name": "Enabled",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "x-disabletypinginsights",
+   "category": "Privacy & Suggested Content",
+   "name": "Disable typing insights",
+   "description": "Stops Windows collecting typing statistics for suggestions.",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Input\\Settings",
+     "name": "InsightsEnabled",
+     "value": "dword:0"
+    }
+   ]
+  },
+  {
+   "id": "x-disablewebsearchsuggestions",
+   "category": "Start Menu & Search",
+   "name": "Disable search box web suggestions",
+   "description": "Searches in Start stay on this PC instead of sending keystrokes to Bing.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Policies\\Microsoft\\Windows\\Explorer",
+     "name": "DisableSearchBoxSuggestions",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "x-disablebackgroundapps",
+   "category": "System",
+   "name": "Stop Store apps running in the background",
+   "description": "Store apps no longer run when you aren't using them. Some notifications may arrive later.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\BackgroundAccessApplications",
+     "name": "GlobalUserDisabled",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "svc-diagtrack",
+   "category": "Services",
+   "name": "Disable telemetry service (DiagTrack)",
+   "description": "Connected User Experiences and Telemetry: uploads diagnostic data to Microsoft. Takes effect after restart.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\DiagTrack",
+     "name": "Start",
+     "value": "dword:4"
+    }
+   ]
+  },
+  {
+   "id": "svc-dmwappushservice",
+   "category": "Services",
+   "name": "Disable WAP push routing service",
+   "description": "Routes device-management push messages, mostly used for telemetry on consumer PCs. Takes effect after restart.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\dmwappushservice",
+     "name": "Start",
+     "value": "dword:4"
+    }
+   ]
+  },
+  {
+   "id": "svc-mapsbroker",
+   "category": "Services",
+   "name": "Set Downloaded Maps Manager to manual",
+   "description": "Only starts when an app uses offline maps.",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\MapsBroker",
+     "name": "Start",
+     "value": "dword:3"
+    }
+   ]
+  },
+  {
+   "id": "svc-retaildemo",
+   "category": "Services",
+   "name": "Disable Retail Demo service",
+   "description": "Only used by store display PCs.",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\RetailDemo",
+     "name": "Start",
+     "value": "dword:4"
+    }
+   ]
+  },
+  {
+   "id": "svc-wersvc",
+   "category": "Services",
+   "name": "Set Windows Error Reporting to manual",
+   "description": "Error reports are only sent when something requests it.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\WerSvc",
+     "name": "Start",
+     "value": "dword:3"
+    }
+   ]
+  },
+  {
+   "id": "svc-xblauthmanager",
+   "category": "Services",
+   "name": "Set Xbox Live Auth Manager to manual",
+   "description": "Starts only when an Xbox app needs it.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\XblAuthManager",
+     "name": "Start",
+     "value": "dword:3"
+    }
+   ]
+  },
+  {
+   "id": "svc-xblgamesave",
+   "category": "Services",
+   "name": "Set Xbox Live Game Save to manual",
+   "description": "Starts only when a game uses cloud saves.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\XblGameSave",
+     "name": "Start",
+     "value": "dword:3"
+    }
+   ]
+  },
+  {
+   "id": "svc-fax",
+   "category": "Services",
+   "name": "Disable Fax service",
+   "description": "Unused on almost every PC.",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\Fax",
+     "name": "Start",
+     "value": "dword:4"
+    }
+   ]
+  },
+  {
+   "id": "svc-remoteregistry",
+   "category": "Services",
+   "name": "Disable Remote Registry",
+   "description": "Prevents remote users from editing this PC's registry (already off by default on most systems).",
+   "recommendation": "safe",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Services\\RemoteRegistry",
+     "name": "Start",
+     "value": "dword:4"
+    }
+   ]
+  }
+ ],
+ "tasks": [
+  {
+   "id": "task-telemetry",
+   "category": "Scheduled tasks",
+   "name": "Disable compatibility telemetry tasks",
+   "description": "Microsoft Compatibility Appraiser and Program Data Updater scan your apps and upload the results.",
+   "recommendation": "review",
+   "tasks": [
+    "\\Microsoft\\Windows\\Application Experience\\Microsoft Compatibility Appraiser",
+    "\\Microsoft\\Windows\\Application Experience\\ProgramDataUpdater"
+   ]
+  },
+  {
+   "id": "task-ceip",
+   "category": "Scheduled tasks",
+   "name": "Disable Customer Experience Improvement tasks",
+   "description": "CEIP consolidator and USB data collection tasks.",
+   "recommendation": "safe",
+   "tasks": [
+    "\\Microsoft\\Windows\\Customer Experience Improvement Program\\Consolidator",
+    "\\Microsoft\\Windows\\Customer Experience Improvement Program\\UsbCeip"
+   ]
+  },
+  {
+   "id": "task-feedback",
+   "category": "Scheduled tasks",
+   "name": "Disable feedback prompts tasks",
+   "description": "Stops the Feedback Hub survey tasks.",
+   "recommendation": "safe",
+   "tasks": [
+    "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClient",
+    "\\Microsoft\\Windows\\Feedback\\Siuf\\DmClientOnScenarioDownload"
+   ]
+  },
+  {
+   "id": "task-diskdiag",
+   "category": "Scheduled tasks",
+   "name": "Disable disk diagnostic data collector",
+   "description": "Collects and uploads disk diagnostic information.",
+   "recommendation": "review",
+   "tasks": [
+    "\\Microsoft\\Windows\\DiskDiagnostic\\Microsoft-Windows-DiskDiagnosticDataCollector"
+   ]
+  },
+  {
+   "id": "task-werqueue",
+   "category": "Scheduled tasks",
+   "name": "Disable queued error reporting task",
+   "description": "Uploads queued Windows Error Reporting reports in the background.",
+   "recommendation": "review",
+   "tasks": [
+    "\\Microsoft\\Windows\\Windows Error Reporting\\QueueReporting"
+   ]
+  }
+ ]
+}

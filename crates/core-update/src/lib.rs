@@ -45,6 +45,19 @@ pub struct UpdateInfo {
     pub checksums_url: Option<String>,
     /// URL of the release's `SHA256SUMS.sig` asset, when published.
     pub signature_url: Option<String>,
+    /// The release's setup wizard, used to update installed copies so
+    /// Windows' Apps list stays correct. Covered by the same checksums.
+    #[serde(default)]
+    pub installer: Option<UpdateAsset>,
+}
+
+/// One downloadable release file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateAsset {
+    pub name: String,
+    pub size: u64,
+    pub url: String,
 }
 
 /// Progress phase reported while an update is downloaded.
@@ -109,7 +122,8 @@ pub fn check(
     let mut best: Option<(semver::Version, UpdateInfo)> = None;
 
     for release in source.latest()? {
-        if release.draft || release.prerelease != (channel == UpdateChannel::Beta) {
+        // Stable sees stable releases; Beta sees both stable and prereleases.
+        if release.draft || (release.prerelease && channel != UpdateChannel::Beta) {
             continue;
         }
         let version = semver::Version::parse(release.tag_name.trim_start_matches('v'))?;
@@ -138,7 +152,17 @@ pub fn check(
             .iter()
             .find(|a| a.name == "SHA256SUMS.sig")
             .map(|a| a.browser_download_url.clone());
+        let installer = release
+            .assets
+            .iter()
+            .find(|a| a.name.to_ascii_lowercase().ends_with("-setup.exe"))
+            .map(|a| UpdateAsset {
+                name: a.name.clone(),
+                size: a.size,
+                url: a.browser_download_url.clone(),
+            });
         let info = UpdateInfo {
+            installer,
             version: version.to_string(),
             channel,
             notes: release.body,
@@ -307,6 +331,36 @@ mod tests {
                 .version,
             "0.2.0-beta"
         );
+    }
+
+    #[test]
+    fn beta_channel_also_sees_newer_stable_releases() {
+        let source = StaticSource(vec![release("v0.2.0-beta", true), release("v0.3.0", false)]);
+        assert_eq!(
+            check(&source, "0.1.0", UpdateChannel::Beta)
+                .unwrap()
+                .unwrap()
+                .version,
+            "0.3.0"
+        );
+    }
+
+    #[test]
+    fn installer_asset_is_picked_up() {
+        let mut with_setup = release("v0.4.0", false);
+        with_setup.assets.push(ReleaseAsset {
+            name: "windows-all-in-one-utility-0.4.0-setup.exe".into(),
+            size: 9,
+            browser_download_url: "https://example.invalid/setup.exe".into(),
+        });
+        let found = check(
+            &StaticSource(vec![with_setup]),
+            "0.1.0",
+            UpdateChannel::Stable,
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(found.installer.unwrap().size, 9);
     }
 
     #[test]

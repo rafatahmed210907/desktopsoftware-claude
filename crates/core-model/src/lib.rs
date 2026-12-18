@@ -61,7 +61,18 @@ pub struct SystemSnapshot {
     pub gpu: GpuSnapshot,
     pub memory: MemorySnapshot,
     pub network: NetworkSnapshot,
+    /// Machine-wide disk throughput.
+    #[serde(default)]
+    pub disk: DiskIoSnapshot,
     pub uptime_seconds: u64,
+}
+
+/// Read/write rates summed over all local disks.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DiskIoSnapshot {
+    pub read_bytes_per_sec: u64,
+    pub write_bytes_per_sec: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -72,6 +83,9 @@ pub struct CpuSnapshot {
     pub cores: usize,
     pub temperature_c: Metric<f32>,
     pub package_watts: Metric<f32>,
+    /// Usage of each logical core (0-100).
+    #[serde(default)]
+    pub per_core: Vec<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -224,12 +238,53 @@ pub enum CleanTarget {
     WindowsTemp,
     Prefetch,
     RecycleBin,
+    ThumbnailCache,
+    ChromeCache,
+    EdgeCache,
+    BraveCache,
+    OperaCache,
+    FirefoxCache,
+    ShaderCache,
+    CrashDumps,
+    WindowsUpdateCache,
+    DeliveryOptimization,
+    WindowsLogs,
+    AppCaches,
+    DevCaches,
 }
 
 impl CleanTarget {
+    /// Every category, in display order.
+    pub const ALL: [CleanTarget; 17] = [
+        Self::UserTemp,
+        Self::WindowsTemp,
+        Self::Prefetch,
+        Self::RecycleBin,
+        Self::ThumbnailCache,
+        Self::ChromeCache,
+        Self::EdgeCache,
+        Self::BraveCache,
+        Self::OperaCache,
+        Self::FirefoxCache,
+        Self::ShaderCache,
+        Self::CrashDumps,
+        Self::WindowsUpdateCache,
+        Self::DeliveryOptimization,
+        Self::WindowsLogs,
+        Self::AppCaches,
+        Self::DevCaches,
+    ];
+
     /// Minimum privilege: `true` when the category needs elevation.
     pub fn requires_admin(self) -> bool {
-        matches!(self, Self::WindowsTemp | Self::Prefetch)
+        matches!(
+            self,
+            Self::WindowsTemp
+                | Self::Prefetch
+                | Self::WindowsUpdateCache
+                | Self::DeliveryOptimization
+                | Self::WindowsLogs
+        )
     }
 
     /// Human-readable label.
@@ -239,6 +294,62 @@ impl CleanTarget {
             Self::WindowsTemp => "Windows temporary files",
             Self::Prefetch => "Prefetch cache",
             Self::RecycleBin => "Recycle Bin",
+            Self::ThumbnailCache => "Thumbnail and icon cache",
+            Self::ChromeCache => "Google Chrome cache",
+            Self::EdgeCache => "Microsoft Edge cache",
+            Self::BraveCache => "Brave cache",
+            Self::OperaCache => "Opera cache",
+            Self::FirefoxCache => "Firefox cache",
+            Self::ShaderCache => "GPU shader caches",
+            Self::CrashDumps => "Crash dumps and error reports",
+            Self::WindowsUpdateCache => "Windows Update downloads",
+            Self::DeliveryOptimization => "Delivery Optimization cache",
+            Self::WindowsLogs => "Windows setup and servicing logs",
+            Self::AppCaches => "App caches (Discord, VS Code, Slack, Teams, Spotify)",
+            Self::DevCaches => "Developer caches (npm, pip, NuGet, Yarn)",
+        }
+    }
+
+    /// Stable kebab-case id (plan ids, logs).
+    pub fn slug(self) -> &'static str {
+        match self {
+            Self::UserTemp => "user-temp",
+            Self::WindowsTemp => "windows-temp",
+            Self::Prefetch => "prefetch",
+            Self::RecycleBin => "recycle-bin",
+            Self::ThumbnailCache => "thumbnail-cache",
+            Self::ChromeCache => "chrome-cache",
+            Self::EdgeCache => "edge-cache",
+            Self::BraveCache => "brave-cache",
+            Self::OperaCache => "opera-cache",
+            Self::FirefoxCache => "firefox-cache",
+            Self::ShaderCache => "shader-cache",
+            Self::CrashDumps => "crash-dumps",
+            Self::WindowsUpdateCache => "windows-update-cache",
+            Self::DeliveryOptimization => "delivery-optimization",
+            Self::WindowsLogs => "windows-logs",
+            Self::AppCaches => "app-caches",
+            Self::DevCaches => "dev-caches",
+        }
+    }
+
+    /// Executables that hold this category's files open; cleaning while
+    /// they run mostly fails on locked files.
+    pub fn owner_processes(self) -> &'static [&'static str] {
+        match self {
+            Self::ChromeCache => &["chrome.exe"],
+            Self::EdgeCache => &["msedge.exe"],
+            Self::BraveCache => &["brave.exe"],
+            Self::OperaCache => &["opera.exe"],
+            Self::FirefoxCache => &["firefox.exe"],
+            Self::AppCaches => &[
+                "discord.exe",
+                "code.exe",
+                "slack.exe",
+                "teams.exe",
+                "spotify.exe",
+            ],
+            _ => &[],
         }
     }
 }
@@ -282,6 +393,9 @@ pub struct CleanPlan {
     pub skipped: Vec<SkippedFile>,
     pub total_bytes: u64,
     pub created_at_ms: i64,
+    /// Running apps that lock files in this category (close them first).
+    #[serde(default)]
+    pub running_apps: Vec<String>,
 }
 
 /// Outcome of executing one item.
@@ -437,6 +551,8 @@ pub enum ChangeKind {
     Registry,
     /// Removes a per-user Appx package. Downloaded packages cannot be restored automatically.
     Appx,
+    /// Disables Windows scheduled tasks (previous state backed up, reversible).
+    ScheduledTask,
 }
 
 /// A conservative, reversible customization item.
@@ -571,6 +687,7 @@ mod tests {
                 cores: 8,
                 temperature_c: Metric::unavailable("no sensor"),
                 package_watts: Metric::unavailable("no sensor"),
+                per_core: vec![10.0, 15.0],
             },
             gpu: GpuSnapshot {
                 name: "GPU".into(),
@@ -594,6 +711,7 @@ mod tests {
                 total_rx_bytes: 1000,
                 total_tx_bytes: 500,
             },
+            disk: DiskIoSnapshot::default(),
             uptime_seconds: 123,
         };
         let sample = MetricSample::from_snapshot(&snapshot);

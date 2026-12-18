@@ -46,6 +46,12 @@ pub fn update_settings(
     store: State<'_, SettingsStore>,
     patch: SettingsPatch,
 ) -> Result<AppSettings, String> {
+    // "Start with Windows" is a real Run-key entry, not just a preference.
+    if let Some(enabled) = patch.start_with_windows {
+        let exe = std::env::current_exe().map_err(|error| error.to_string())?;
+        core_system::autostart::set(enabled, &exe)
+            .map_err(|error| format!("Couldn't change Start with Windows: {error}"))?;
+    }
     store.update(patch).map_err(|error| error.to_string())
 }
 

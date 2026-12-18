@@ -9,18 +9,61 @@
 
 pub mod audit;
 pub mod ipc;
+pub mod jobs;
 pub mod logging;
 pub mod settings;
 pub mod telemetry;
+pub mod tray;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use tauri::{AppHandle, Manager};
 
+/// Marker file that turns a copy of the exe into a portable install.
+pub const PORTABLE_FLAG: &str = "portable.flag";
+
+/// The exe's folder when running as a portable copy (a `portable.flag`
+/// file sits next to the exe). All data then lives in `data\` beside it.
+pub fn portable_root() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let dir = exe.parent()?;
+    dir.join(PORTABLE_FLAG).is_file().then(|| dir.to_path_buf())
+}
+
+/// How this copy was deployed, which decides how it updates itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum InstallKind {
+    /// Installed by the setup wizard (an uninstaller sits next to the exe).
+    Installed,
+    /// Unzipped portable copy.
+    Portable,
+    /// Any other copy (development builds, a bare exe).
+    Standalone,
+}
+
+pub fn install_kind() -> InstallKind {
+    if portable_root().is_some() {
+        return InstallKind::Portable;
+    }
+    let installed = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("uninstall.exe").is_file()))
+        .unwrap_or(false);
+    if installed {
+        InstallKind::Installed
+    } else {
+        InstallKind::Standalone
+    }
+}
+
 /// Directory for all persisted app data (database, quarantine, audit log).
 /// The telemetry database lives here too, so callers must agree on one path.
 pub fn data_dir(app: &AppHandle) -> PathBuf {
+    if let Some(root) = portable_root() {
+        return root.join("data");
+    }
     app.path()
         .app_data_dir()
         .unwrap_or_else(|_| std::env::temp_dir().join("windows-all-in-one-utility"))
@@ -73,11 +116,12 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.set_focus();
-                let _ = window.unminimize();
-            }
+            // A second launch (e.g. from the Start menu) brings back the
+            // running copy, even when it is hidden in the tray.
+            tray::show_main_window(app);
         }))
+        .on_window_event(tray::on_window_event)
+        .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let handle = app.handle().clone();
             let store = settings::SettingsStore::load(&handle)?;
@@ -92,12 +136,62 @@ pub fn run() {
                 }
             }
 
+            // Keep "Start with Windows" in step with the Run key, which the
+            // installer's finish page may have set.
+            let registered = core_system::autostart::is_enabled();
+            if registered != store.get().start_with_windows {
+                let _ = store.update(settings::SettingsPatch {
+                    start_with_windows: Some(registered),
+                    ..Default::default()
+                });
+            }
+            // Launched at sign-in with "Start minimized": stay out of the way.
+            let autostarted =
+                std::env::args().any(|arg| arg == core_system::autostart::AUTOSTART_ARG);
+            if autostarted
+                && store.get().start_minimized
+                && let Some(window) = app.get_webview_window("main")
+            {
+                // With the tray available, start out of sight entirely.
+                if store.get().close_to_tray {
+                    let _ = window.hide();
+                } else {
+                    let _ = window.minimize();
+                }
+            }
+
+            // Paint the native backdrop before the page loads so the
+            // transparent window never flashes empty.
+            if let Some(window) = app.get_webview_window("main") {
+                let saved = store.get();
+                ipc::window::apply_backdrop(&window, &saved.backdrop, &saved.mode);
+            }
+
+            // Quarantined files older than the 30-day retention are deleted
+            // in the background, so cleaned space is eventually reclaimed.
+            let quarantine_dir = data_dir(&handle).join("quarantine");
+            std::thread::spawn(move || {
+                let quarantine = core_cleaner::quarantine::Quarantine::new(quarantine_dir);
+                match quarantine.purge_expired(core_cleaner::now_ms()) {
+                    Ok(removed) if removed > 0 => {
+                        tracing::info!(removed, "expired quarantine entries purged")
+                    }
+                    Ok(_) => {}
+                    Err(error) => tracing::warn!(%error, "quarantine expiry failed"),
+                }
+            });
+
             let interval = u64::from(store.get().metrics_interval_ms);
             let data = data_dir(&handle);
             let db_path = data.join("telemetry.sqlite3");
             let audit = audit::AuditService::open(&data)?;
             app.manage(store);
             app.manage(audit);
+            if let Err(error) = tray::create(&handle) {
+                tracing::warn!(%error, "could not create the tray icon");
+            }
+            app.manage(jobs::Jobs::new());
+            app.manage(ipc::monitor::ProcessState::new());
             app.manage(ipc::maintenance::CleanerState::new());
             app.manage(ipc::debloat::DebloatState::new());
             app.manage(ipc::updater::UpdaterState::new());
@@ -128,6 +222,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             ipc::commands::app_ready,
+            ipc::window::window_apply_backdrop,
             ipc::commands::get_settings,
             ipc::commands::update_settings,
             ipc::commands::get_history,
@@ -143,6 +238,9 @@ pub fn run() {
             ipc::maintenance::startup_reveal,
             ipc::maintenance::audit_list,
             ipc::debloat::debloat_list,
+            ipc::debloat::debloat_applied,
+            ipc::debloat::debloat_presets,
+            ipc::debloat::create_restore_point,
             ipc::debloat::debloat_plan,
             ipc::debloat::debloat_apply,
             ipc::debloat::debloat_revert,
@@ -151,6 +249,8 @@ pub fn run() {
             ipc::updater::updater_set_channel,
             ipc::updater::updater_signing_configured,
             ipc::updater::updater_download,
+            ipc::updater::updater_install,
+            ipc::updater::updater_info,
             ipc::updater::app_restart,
             ipc::files::scan_directory,
             ipc::files::scan_shallow,
@@ -158,6 +258,22 @@ pub fn run() {
             ipc::files::scan_cancel,
             ipc::files::delete_to_bin,
             ipc::files::reveal_path,
+            ipc::files::analyze_folder,
+            ipc::files::find_duplicates,
+            ipc::files::delete_many_to_bin,
+            ipc::files::file_open,
+            ipc::files::file_properties,
+            ipc::files::file_rename,
+            ipc::files::open_terminal_here,
+            ipc::files::shell_context_menu,
+            ipc::files::known_folders,
+            ipc::monitor::process_list,
+            ipc::monitor::process_kill,
+            ipc::monitor::process_set_priority,
+            ipc::monitor::services_list,
+            ipc::monitor::service_control,
+            ipc::monitor::service_set_start_type,
+            ipc::monitor::service_revert,
             ipc::maintenance::quarantine_purge,
             ipc::maintenance::quarantine_delete,
             ipc::system::visual_effects_get,

@@ -1,5 +1,8 @@
-# Packages the built release binary into a portable zip and an NSIS installer.
-# Requires: cargo build --release --features custom-protocol, frontend built, NSIS on PATH.
+# Packages the release binary into a portable zip and a per-user installer,
+# then writes SHA256SUMS over both (the release workflow signs it).
+#
+# Requires: frontend built, `cargo build --release --features custom-protocol`,
+# and NSIS (makensis on PATH, or unpacked under target/tools/nsis-*).
 param([Parameter(Mandatory = $true)][string]$Version)
 
 $ErrorActionPreference = 'Stop'
@@ -7,44 +10,57 @@ $root = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $root 'target/release/windows-all-in-one-utility.exe'
 if (-not (Test-Path $exe)) { throw "Build the release binary first: $exe" }
 
+$clean = $Version.TrimStart('v')
 $dist = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force -Path $dist | Out-Null
 Get-ChildItem $dist -File -ErrorAction SilentlyContinue | Remove-Item -Force
-$cleanVersion = $Version.TrimStart('v')
-$portableName = "windows-all-in-one-utility-$cleanVersion-portable"
 
+# -- Portable zip ------------------------------------------------------------
+# portable.flag makes the app keep settings, quarantine, audit log and logs in
+# the data\ folder beside the exe, so the whole app lives inside the zip.
+$portableName = "windows-all-in-one-utility-$clean-portable"
 $stage = Join-Path $dist $portableName
-New-Item -ItemType Directory -Force -Path $stage | Out-Null
-Copy-Item $exe (Join-Path $stage "$portableName.exe")
-"Portable build $Version`nDo not modify files in this folder." | Set-Content (Join-Path $stage 'README.txt')
-Compress-Archive -Path (Join-Path $stage '*') -DestinationPath (Join-Path $dist "$portableName.zip") -Force
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item -ItemType Directory -Force -Path (Join-Path $stage 'data') | Out-Null
+Copy-Item $exe (Join-Path $stage 'windows-all-in-one-utility.exe')
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
+@"
+This file makes Windows All-in-One Utility run in portable mode.
+Settings, quarantined files, the audit log and logs are stored in the
+data folder next to the program instead of in your user profile.
+Delete this file to use the normal per-user locations instead.
+"@ | Set-Content (Join-Path $stage 'portable.flag') -Encoding utf8
+@"
+Windows All-in-One Utility $clean (portable)
+
+Run windows-all-in-one-utility.exe. Nothing is installed; everything the app
+stores goes into the data folder. To move it, move the whole folder.
+Updates: the app checks GitHub Releases and replaces its own exe after you
+confirm (signed and checksum-verified).
+"@ | Set-Content (Join-Path $stage 'README.txt') -Encoding utf8
+"App data for portable mode lives here." | Set-Content (Join-Path $stage 'data/README.txt') -Encoding utf8
+Compress-Archive -Path $stage -DestinationPath (Join-Path $dist "$portableName.zip") -Force
 Remove-Item $stage -Recurse -Force
 
-$nsi = Join-Path $dist 'installer.nsi'
-@"
-OutFile "$dist\windows-all-in-one-utility-$cleanVersion-setup.exe"
-InstallDir `$LOCALAPPDATA\WindowsAllInOneUtility
-RequestExecutionLevel user
-SilentInstall silent
-Section "Install"
-  SetOutPath `$INSTDIR
-  File "$exe"
-SectionEnd
-Section "Uninstall"
-  Delete `$INSTDIR\windows-all-in-one-utility.exe
-SectionEnd
-"@ | Set-Content $nsi
-
-$makensis = Get-Command makensis -ErrorAction SilentlyContinue
+# -- Installer ---------------------------------------------------------------
+$makensis = (Get-Command makensis -ErrorAction SilentlyContinue).Source
+if (-not $makensis) {
+  $bundled = Get-ChildItem (Join-Path $root 'target/tools') -Filter makensis.exe -Recurse -ErrorAction SilentlyContinue |
+    Where-Object { $_.DirectoryName -notlike '*\Bin' } | Select-Object -First 1
+  if ($bundled) { $makensis = $bundled.FullName }
+}
+$setup = Join-Path $dist "windows-all-in-one-utility-$clean-setup.exe"
 if ($makensis) {
-  & $makensis.Source $nsi
+  & $makensis /V2 "/DVERSION=$clean" "/DSOURCE_EXE=$exe" "/DROOT=$root" "/DOUT_FILE=$setup" (Join-Path $root 'scripts/installer.nsi')
   if ($LASTEXITCODE -ne 0) { throw "makensis failed with $LASTEXITCODE" }
 } else {
-  Write-Warning 'makensis not found on PATH; skipping installer.'
+  Write-Warning 'makensis not found (PATH or target/tools); skipping the installer.'
 }
 
-$hashLines = Get-ChildItem $dist -File | Where-Object { $_.Name -notlike 'SHA256SUMS*' -and $_.Name -ne 'installer.nsi' } | ForEach-Object {
+# -- Checksums ---------------------------------------------------------------
+$hashLines = Get-ChildItem $dist -File | Where-Object { $_.Name -notlike 'SHA256SUMS*' } | ForEach-Object {
   "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
 }
 $hashLines | Set-Content (Join-Path $dist 'SHA256SUMS')
-Write-Host "Packaged $Version into $dist"
+Write-Host "Packaged $clean into $dist"
+Get-ChildItem $dist -File | ForEach-Object { Write-Host ("  {0,-55} {1,8:N1} MB" -f $_.Name, ($_.Length / 1MB)) }

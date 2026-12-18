@@ -3,9 +3,15 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles/app.css';
 
-// The shipped app is not a browser: no devtools, no right-click menu.
+// The shipped app is not a browser: no devtools and no browser right-click
+// menu. Text fields keep theirs (copy/paste); components with their own
+// <ContextMenu> call preventDefault themselves.
 if (!import.meta.env.DEV) {
-  window.addEventListener('contextmenu', (event) => event.preventDefault());
+  window.addEventListener('contextmenu', (event) => {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+    event.preventDefault();
+  });
   window.addEventListener('keydown', (event) => {
     const devtools =
       event.key === 'F12' ||

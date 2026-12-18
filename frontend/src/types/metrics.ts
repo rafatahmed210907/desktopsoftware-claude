@@ -10,6 +10,8 @@ export interface CpuSnapshot {
   cores: number;
   temperatureC: Metric<number>;
   packageWatts: Metric<number>;
+  /** Per logical core, 0-100. */
+  perCore?: number[];
 }
 
 export interface GpuSnapshot {
@@ -43,6 +45,7 @@ export interface SystemSnapshot {
   gpu: GpuSnapshot;
   memory: MemorySnapshot;
   network: NetworkSnapshot;
+  disk?: { readBytesPerSec: number; writeBytesPerSec: number };
   uptimeSeconds: number;
 }
 

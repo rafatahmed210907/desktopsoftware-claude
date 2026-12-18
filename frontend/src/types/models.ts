@@ -1,9 +1,20 @@
-export type ThemeName = 'midnight' | 'cyan' | 'violet' | 'ember' | 'lime' | 'amber';
+export type ThemeName = 'midnight' | 'blue' | 'violet' | 'cyan' | 'ember' | 'lime' | 'amber';
+export type ColorMode = 'light' | 'dark' | 'system';
+export type GlassIntensity = 'off' | 'subtle' | 'normal' | 'vivid';
+export type MotionLevel = 'full' | 'reduced' | 'off';
+export type BackdropKind = 'mica' | 'acrylic' | 'none';
 
 export interface AppSettings {
   theme: ThemeName;
-  reduceMotion: boolean;
-  glassBlur: boolean;
+  mode: ColorMode;
+  glassIntensity: GlassIntensity;
+  motionLevel: MotionLevel;
+  backdrop: BackdropKind;
+  desktopNotifications: boolean;
+  closeToTray: boolean;
+  updateChannel: 'stable' | 'beta' | 'off';
+  autoCheckUpdates: boolean;
+  skippedVersion: string;
   autoHideSidebar: boolean;
   sidebarCollapsed: boolean;
   metricsIntervalMs: 1000 | 2000 | 5000;
@@ -21,14 +32,20 @@ export interface ReadyInfo {
 
 export type ViewId =
   | 'dashboard'
+  | 'performance'
+  | 'processes'
+  | 'services'
   | 'disks'
-  | 'network'
+  | 'analyzer'
+  | 'largefiles'
   | 'cleaner'
-  | 'startup'
+  | 'quarantine'
   | 'debloat'
-  | 'updater'
-  | 'audit'
-  | 'effects'
+  | 'startup'
   | 'power'
+  | 'effects'
+  | 'notifications'
+  | 'audit'
+  | 'updater'
   | 'changelog'
   | 'settings';

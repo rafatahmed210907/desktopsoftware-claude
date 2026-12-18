@@ -1,32 +1,22 @@
 import { ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ThemeName, ViewId } from '../../types/models';
+import type { BackdropKind, ColorMode, GlassIntensity, MotionLevel, ThemeName } from '../../types/models';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useChanges } from '../../stores/changesStore';
 import { invoke } from '../../lib/bridge';
 import { cn } from '../../lib/cn';
 import { Switch } from '../common/Switch';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
-const THEMES: { id: ThemeName; label: string; swatch: string }[] = [
-  { id: 'midnight', label: 'Mint', swatch: '#86efab' },
-  { id: 'cyan', label: 'Cyan', swatch: '#67e8f9' },
-  { id: 'violet', label: 'Violet', swatch: '#c4b5fd' },
-  { id: 'ember', label: 'Ember', swatch: '#fda4af' },
-  { id: 'lime', label: 'Lime', swatch: '#bef264' },
-  { id: 'amber', label: 'Amber', swatch: '#fcd34d' },
+const THEMES: { id: ThemeName; label: string }[] = [
+  { id: 'midnight', label: 'Neon mint' },
+  { id: 'blue', label: 'Blue' },
+  { id: 'violet', label: 'Violet' },
+  { id: 'cyan', label: 'Cyan' },
+  { id: 'ember', label: 'Ember' },
+  { id: 'lime', label: 'Lime' },
+  { id: 'amber', label: 'Amber' },
 ];
-
-const PLACEHOLDER_PAGES: Partial<Record<ViewId, string>> = {
-  network: 'Network history arrives with the telemetry phase.',
-};
-
-export function PlaceholderPage({ view }: { view: ViewId }) {
-  return (
-    <div className="panel glass animate-rise-in flex min-h-48 items-center justify-center p-8 text-center text-muted">
-      {PLACEHOLDER_PAGES[view] ?? 'Coming soon.'}
-    </div>
-  );
-}
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -122,6 +112,10 @@ export function SettingsPage() {
   };
 
   const theme = (stagedValue('Settings', 'Accent theme') ?? settings.theme) as ThemeName;
+  const mode = (stagedValue('Settings', 'Color mode') ?? settings.mode) as ColorMode;
+  const glass = (stagedValue('Settings', 'Glass intensity') ?? settings.glassIntensity) as GlassIntensity;
+  const motionLevel = (stagedValue('Settings', 'Motion') ?? settings.motionLevel) as MotionLevel;
+  const backdrop = (stagedValue('Settings', 'Window backdrop') ?? settings.backdrop) as BackdropKind;
   const unit = (stagedValue('Settings', 'Network unit') ?? settings.networkUnit) as 'bytes' | 'bits';
   const interval = Number(
     stagedValue('Settings', 'Metrics interval') ?? settings.metricsIntervalMs,
@@ -139,6 +133,57 @@ export function SettingsPage() {
   return (
     <div className="flex max-w-3xl flex-col gap-4">
       <Section title="Appearance" hint="Staged - accept them in the Change review panel.">
+        <Row title="Color mode" description="Light frosted glass, dark glass, or follow Windows">
+          <SegmentedControl
+            label="Color mode"
+            options={[
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+              { value: 'system', label: 'System' },
+            ]}
+            value={mode}
+            onChange={(next) => option('Color mode', settings.mode, next, () => update({ mode: next }))}
+          />
+        </Row>
+        <Row title="Window backdrop" description="Blur the desktop behind the window (Mica needs Windows 11)">
+          <SegmentedControl
+            label="Window backdrop"
+            options={[
+              { value: 'mica', label: 'Mica' },
+              { value: 'acrylic', label: 'Acrylic' },
+              { value: 'none', label: 'Gradient' },
+            ]}
+            value={backdrop}
+            onChange={(next) => option('Window backdrop', settings.backdrop, next, () => update({ backdrop: next }))}
+          />
+        </Row>
+        <Row title="Glass intensity" description="How translucent cards are. Off is fastest">
+          <SegmentedControl
+            label="Glass intensity"
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'subtle', label: 'Subtle' },
+              { value: 'normal', label: 'Normal' },
+              { value: 'vivid', label: 'Vivid' },
+            ]}
+            value={glass}
+            onChange={(next) =>
+              option('Glass intensity', settings.glassIntensity, next, () => update({ glassIntensity: next }))
+            }
+          />
+        </Row>
+        <Row title="Motion" description="Animations across the app. Windows' reduce-motion setting is always honored">
+          <SegmentedControl
+            label="Motion"
+            options={[
+              { value: 'full', label: 'Full' },
+              { value: 'reduced', label: 'Reduced' },
+              { value: 'off', label: 'Off' },
+            ]}
+            value={motionLevel}
+            onChange={(next) => option('Motion', settings.motionLevel, next, () => update({ motionLevel: next }))}
+          />
+        </Row>
         <Row title="Accent theme" description="Applies to the whole interface">
           <div className="flex flex-wrap justify-end gap-2">
             {THEMES.map((item) => (
@@ -152,7 +197,7 @@ export function SettingsPage() {
                   theme === item.id ? 'border-accent text-text' : 'border-border text-muted hover:text-text',
                 )}
               >
-                <span className="h-2.5 w-2.5 rounded-full" style={{ background: item.swatch }} aria-hidden />
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: `var(--swatch-${item.id})` }} aria-hidden />
                 {item.label}
               </button>
             ))}
@@ -186,22 +231,6 @@ export function SettingsPage() {
       </Section>
 
       <Section title="General">
-        <Row title="Reduce motion" description="Disable non-essential animations">
-          <Switch
-            checked={bool('Reduce motion', settings.reduceMotion)}
-            label="Reduce motion"
-            onChange={() =>
-              stageBool('Reduce motion', settings.reduceMotion, (next) => update({ reduceMotion: next }))
-            }
-          />
-        </Row>
-        <Row title="Glass blur" description="Translucent card surfaces">
-          <Switch
-            checked={bool('Glass blur', settings.glassBlur)}
-            label="Glass blur"
-            onChange={() => stageBool('Glass blur', settings.glassBlur, (next) => update({ glassBlur: next }))}
-          />
-        </Row>
         <Row title="Start minimized" description="Open quietly instead of showing the window">
           <Switch
             checked={bool('Start minimized', settings.startMinimized)}
@@ -211,12 +240,31 @@ export function SettingsPage() {
             }
           />
         </Row>
+        <Row
+          title="Close to tray"
+          description="On: closing the window keeps the app running in the notification area next to the clock. Off: closing quits the app."
+        >
+          <Switch
+            checked={bool('Close to tray', settings.closeToTray)}
+            label="Close to tray"
+            onChange={() => stageBool('Close to tray', settings.closeToTray, (next) => update({ closeToTray: next }))}
+          />
+        </Row>
         <Row title="Start with Windows" description="Launch the utility when you sign in">
           <Switch
             checked={bool('Start with Windows', settings.startWithWindows)}
             label="Start with Windows"
             onChange={() =>
               stageBool('Start with Windows', settings.startWithWindows, (next) => update({ startWithWindows: next }))
+            }
+          />
+        </Row>
+        <Row title="Desktop notifications" description="Show a Windows notification when a clean or tweak finishes while the app is in the background">
+          <Switch
+            checked={bool('Desktop notifications', settings.desktopNotifications)}
+            label="Desktop notifications"
+            onChange={() =>
+              stageBool('Desktop notifications', settings.desktopNotifications, (next) => update({ desktopNotifications: next }))
             }
           />
         </Row>

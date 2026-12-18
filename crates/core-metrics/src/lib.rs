@@ -12,9 +12,11 @@ pub mod providers;
 
 use std::time::Instant;
 
-use core_model::{CpuSnapshot, MemorySnapshot, Metric, NetworkSnapshot, SystemSnapshot};
+use core_model::{
+    CpuSnapshot, DiskIoSnapshot, MemorySnapshot, Metric, NetworkSnapshot, SystemSnapshot,
+};
 use providers::{GpuProvider, default_gpu_provider, thermal};
-use sysinfo::{MINIMUM_CPU_UPDATE_INTERVAL, Networks, System};
+use sysinfo::{Disks, MINIMUM_CPU_UPDATE_INTERVAL, Networks, System};
 
 /// Milliseconds since the Unix epoch.
 pub fn unix_ms_now() -> i64 {
@@ -36,6 +38,7 @@ pub fn rate_per_sec(current: u64, previous: u64, elapsed_secs: f64) -> u64 {
 pub struct Sampler {
     system: System,
     networks: Networks,
+    disks: Disks,
     gpu: Box<dyn GpuProvider>,
     last_tick: Option<Instant>,
     last_rx: u64,
@@ -62,9 +65,13 @@ impl Sampler {
             .map(|name| name.to_string_lossy().to_string())
             .unwrap_or_else(|| "No adapter".to_owned());
 
+        let disks = Disks::new_with_refreshed_list()
+            .unwrap_or_else(|_| unreachable!("disk listing never fails"));
+
         Self {
             system,
             networks,
+            disks,
             gpu: default_gpu_provider(),
             last_tick: None,
             last_rx: 0,
@@ -103,7 +110,28 @@ impl Sampler {
         self.last_rx = rx;
         self.last_tx = tx;
 
+        // Bytes read/written since the previous refresh, across all disks.
+        self.disks.refresh(true);
+        let (read, written) =
+            self.disks
+                .iter()
+                .map(|disk| disk.usage())
+                .fold((0u64, 0u64), |(r, w), usage| {
+                    (
+                        r.saturating_add(usage.read_bytes),
+                        w.saturating_add(usage.written_bytes),
+                    )
+                });
+        let per_second = |bytes: u64| {
+            if elapsed > 0.0 {
+                (bytes as f64 / elapsed) as u64
+            } else {
+                0
+            }
+        };
+
         let cpu = self.system.global_cpu_usage();
+        let per_core: Vec<f32> = self.system.cpus().iter().map(|core| core.usage()).collect();
         let cpu_name = self
             .system
             .cpus()
@@ -125,6 +153,7 @@ impl Sampler {
                 package_watts: Metric::unavailable(
                     "CPU package power has no supported Windows API; requires hardware monitoring tools",
                 ),
+                per_core,
             },
             gpu: self.gpu.sample(),
             memory: MemorySnapshot {
@@ -144,6 +173,10 @@ impl Sampler {
                 tx_bytes_per_sec: tx_rate,
                 total_rx_bytes: rx,
                 total_tx_bytes: tx,
+            },
+            disk: DiskIoSnapshot {
+                read_bytes_per_sec: per_second(read),
+                write_bytes_per_sec: per_second(written),
             },
             uptime_seconds: System::uptime().unwrap_or_default(),
         }

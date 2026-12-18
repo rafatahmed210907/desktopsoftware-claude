@@ -10,6 +10,8 @@ interface MetricsState {
   ramHistory: number[];
   rxHistory: number[];
   txHistory: number[];
+  diskReadHistory: number[];
+  diskWriteHistory: number[];
   push: (snapshot: SystemSnapshot) => void;
 }
 
@@ -24,6 +26,8 @@ export const useMetricsStore = create<MetricsState>((set) => ({
   ramHistory: [],
   rxHistory: [],
   txHistory: [],
+  diskReadHistory: [],
+  diskWriteHistory: [],
   push: (snapshot) =>
     set((state) => ({
       latest: snapshot,
@@ -31,5 +35,7 @@ export const useMetricsStore = create<MetricsState>((set) => ({
       ramHistory: append(state.ramHistory, snapshot.memory.usagePercent),
       rxHistory: append(state.rxHistory, snapshot.network.rxBytesPerSec),
       txHistory: append(state.txHistory, snapshot.network.txBytesPerSec),
+      diskReadHistory: append(state.diskReadHistory, snapshot.disk?.readBytesPerSec ?? 0),
+      diskWriteHistory: append(state.diskWriteHistory, snapshot.disk?.writeBytesPerSec ?? 0),
     })),
 }));

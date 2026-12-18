@@ -1,4 +1,8 @@
-/* Only transform/opacity are animated so WebView2 stays at 60fps. */
+/*
+ * CSS keyframes for the few effects that don't need JS (spinners, shimmer)
+ * and for legacy pages not yet moved to motion variants (lib/motion.ts).
+ * Only transform/opacity animate so WebView2 stays at 60fps.
+ */
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -18,13 +22,23 @@
   to { transform: rotate(360deg); }
 }
 
-.animate-fade-in { animation: fade-in 220ms ease-out both; }
-.animate-rise-in { animation: rise-in 240ms ease-out both; }
+@keyframes mesh-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-2%, 1.5%, 0) scale(1.04); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.animate-fade-in { animation: fade-in var(--dur-base) var(--ease-out) both; }
+.animate-rise-in { animation: rise-in 260ms var(--ease-out) both; }
 .animate-spin-slow { animation: spin 900ms linear infinite; }
 .animate-shimmer { animation: shimmer 1.2s ease-in-out infinite; }
+:root:not([data-backdrop='native']) .app-backdrop { animation: mesh-drift 40s ease-in-out infinite; }
 
-/* Only animations are shortened for reduced motion; transitions (hover,
- * sidebar width) stay intact unless the app setting turns them off too. */
+/*
+ * Motion levels (Settings > Appearance), mirrored by <MotionConfig> for JS
+ * animations. "reduced" keeps hover/press feedback but drops movement;
+ * "off" removes all of it. The OS preference maps to "reduced".
+ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -34,9 +48,16 @@
   }
 }
 
-:root[data-reduce-motion='true'] *,
-:root[data-reduce-motion='true'] *::before,
-:root[data-reduce-motion='true'] *::after {
+:root[data-motion='reduced'] *,
+:root[data-motion='reduced'] *::before,
+:root[data-motion='reduced'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+:root[data-motion='off'] *,
+:root[data-motion='off'] *::before,
+:root[data-motion='off'] *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;

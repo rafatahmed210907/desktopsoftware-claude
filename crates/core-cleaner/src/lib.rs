@@ -10,6 +10,7 @@
 
 pub mod paths;
 pub mod quarantine;
+pub mod running;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -46,45 +47,52 @@ fn modified_ms(path: &Path) -> i64 {
         .unwrap_or_default()
 }
 
-/// Walks `root` and builds a dry-run plan for `target`.
+/// Walks every allowlisted root of `target` and builds a dry-run plan.
 pub fn plan(env: &dyn Env, target: CleanTarget, now: i64) -> CleanPlan {
     let cutoff = now - MIN_AGE.as_millis() as i64;
     let mut files = Vec::new();
     let mut skipped = Vec::new();
 
-    if let Some(root) = paths::root_for(env, target)
-        && let Ok(canonical_root) = std::fs::canonicalize(&root)
-    {
-        walk(
-            &canonical_root,
-            &canonical_root,
-            cutoff,
-            &mut files,
-            &mut skipped,
-        );
+    for root in paths::roots_for(env, target) {
+        if let Ok(canonical_root) = std::fs::canonicalize(&root) {
+            walk(
+                target,
+                &canonical_root,
+                &canonical_root,
+                cutoff,
+                &mut files,
+                &mut skipped,
+            );
+        }
     }
 
-    let total_bytes = files.iter().map(|file| file.size_bytes).sum();
+    let mut total_bytes = files.iter().map(|file| file.size_bytes).sum();
+    if target == CleanTarget::RecycleBin {
+        total_bytes = recycle_bin_bytes();
+    }
     CleanPlan {
-        plan_id: format!("{}-{}-{}", target_label(target), now, files.len()),
+        plan_id: format!("{}-{}-{}", target.slug(), now, files.len()),
         target,
         files,
         skipped,
         total_bytes,
         created_at_ms: now,
+        running_apps: running::running_owners(target),
     }
 }
 
-fn target_label(target: CleanTarget) -> &'static str {
-    match target {
-        CleanTarget::UserTemp => "user-temp",
-        CleanTarget::WindowsTemp => "windows-temp",
-        CleanTarget::Prefetch => "prefetch",
-        CleanTarget::RecycleBin => "recycle-bin",
-    }
+#[cfg(windows)]
+fn recycle_bin_bytes() -> u64 {
+    recycle_bin_size()
+}
+
+#[cfg(not(windows))]
+fn recycle_bin_bytes() -> u64 {
+    0
 }
 
 fn walk(
+    target: CleanTarget,
     root: &Path,
     dir: &Path,
     cutoff_ms: i64,
@@ -113,7 +121,15 @@ fn walk(
                     continue;
                 };
                 if meta.file_type().is_dir() {
-                    walk(root, &valid, cutoff_ms, files, skipped);
+                    walk(target, root, &valid, cutoff_ms, files, skipped);
+                } else if !paths::file_allowed(
+                    target,
+                    &valid
+                        .file_name()
+                        .map(|name| name.to_string_lossy().to_string())
+                        .unwrap_or_default(),
+                ) {
+                    continue;
                 } else if modified_ms(&valid) > cutoff_ms {
                     skipped.push(SkippedFile {
                         path: valid.to_string_lossy().to_string(),
@@ -136,6 +152,16 @@ fn walk(
 /// The caller must pass the exact plan it showed the user; the plan id in
 /// the report ties the action to that confirmation.
 pub fn execute(plan: &CleanPlan, quarantine: &Quarantine, now: i64) -> CleanReport {
+    execute_with_progress(plan, quarantine, now, &mut |_, _| {})
+}
+
+/// [`execute`], reporting `(done, total)` after each file.
+pub fn execute_with_progress(
+    plan: &CleanPlan,
+    quarantine: &Quarantine,
+    now: i64,
+    progress: &mut dyn FnMut(usize, usize),
+) -> CleanReport {
     if plan.target == CleanTarget::RecycleBin {
         let (status, freed_bytes) = empty_recycle_bin();
         return CleanReport {
@@ -154,7 +180,9 @@ pub fn execute(plan: &CleanPlan, quarantine: &Quarantine, now: i64) -> CleanRepo
 
     let mut receipts = Vec::with_capacity(plan.files.len());
     let mut freed_bytes = 0;
-    for file in &plan.files {
+    let total = plan.files.len();
+    for (index, file) in plan.files.iter().enumerate() {
+        progress(index, total);
         let path = PathBuf::from(&file.path);
         match quarantine.stash(&path, now) {
             Ok(entry) => {

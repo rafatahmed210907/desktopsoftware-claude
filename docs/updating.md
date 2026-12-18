@@ -2,26 +2,44 @@
 
 ## How it works
 
-1. The app queries the GitHub Releases API for this repository (Updates page →
-   *Check for updates*).
+1. A few seconds after launch (Updates page: *Check when the app opens*) and
+   on demand, the app queries the GitHub Releases API for this repository.
 2. It compares the release tag (`vMAJOR.MINOR.PATCH`) with its own version.
-3. On a newer release it downloads the portable `.zip` asset together with the
-   release's `SHA256SUMS` and `SHA256SUMS.sig`.
-4. The Ed25519 signature over `SHA256SUMS` is verified with the public key
-   embedded at build time, then the archive's SHA-256 is checked against it.
-5. Only after both checks pass is the executable extracted and staged next to
-   the current one as `windows-all-in-one-utility.update.exe`.
-6. The UI shows **"Update downloaded - restart the app to finish"**. On the
-   next launch the old binary is swapped for the staged one and the app
-   restarts into the new version.
+   A newer one is offered in a prompt with the release notes (the
+   CHANGELOG.md section), **Download and install**, **Skip for now** (asked
+   again next launch) and **Skip this version** (until a newer one ships).
+3. The download is verified before anything runs: the Ed25519 signature over
+   `SHA256SUMS` is checked with the public key embedded at build time, then
+   the asset's SHA-256 is checked against it. Unsigned builds never install;
+   they link to the release page instead (fail closed).
+4. How it installs depends on how the copy was deployed:
+   - **Installed** (an `uninstall.exe` sits next to the exe): the release's
+     `*-setup.exe` runs silently with `/S /RELAUNCH`, upgrades in place,
+     keeps the shortcut and Start-with-Windows choices, updates the version
+     in Settings > Apps and reopens the app.
+   - **Portable** (`portable.flag` next to the exe) and standalone copies:
+     the new exe from the portable zip is staged next to the current one as
+     `windows-all-in-one-utility.update.exe` and swapped in on the next
+     start.
+5. After the update, a "What's new" dialog shows that version's changelog
+   once.
 
-Nothing is installed unless every check passes, and unsigned releases are
-rejected (fail closed).
+## Installer and portable builds
+
+- `windows-all-in-one-utility-X.Y.Z-setup.exe`: per-user install to
+  `%LOCALAPPDATA%\Programs\WindowsAllInOneUtility` (no admin). The finish page
+  offers *Launch now*, *Create a desktop shortcut* and *Start with Windows*.
+  The uninstaller asks before deleting settings, logs and quarantined files.
+- `windows-all-in-one-utility-X.Y.Z-portable.zip`: unzip anywhere. The
+  `portable.flag` file makes the app keep settings, quarantine, audit log and
+  logs in the `data` folder beside the exe.
+- Built by `scripts/package-release.ps1` with NSIS (`scripts/installer.nsi`).
+  `makensis` is taken from PATH or from `target/tools/nsis-*`.
 
 ## Channels
 
 - `stable` (default) ignores prereleases.
-- `beta` includes prereleases.
+- `beta` includes prereleases and newer stable releases.
 - `off` disables checking.
 
 ## Signing keys
@@ -41,12 +59,13 @@ rejected (fail closed).
 
 Run `scripts/bump-version.ps1 -Version 1.0.2` - it updates the Cargo
 workspace, `tauri.conf.json`, `package.json` and the lockfile root. Then add
-the CHANGELOG entry (and the in-app `frontend/src/data/changelog.ts`), rebuild
+the CHANGELOG.md entry (the in-app changelog is generated from it), rebuild
 the frontend and the release exe.
 
 ## Release process
 
-1. Bump the version and update the changelogs.
+1. Bump the version and add its CHANGELOG.md section (the app bundles that
+   file at build time; there is no separate in-app changelog to edit).
 2. `npm --prefix frontend run build`
 3. `cargo build --release --features custom-protocol`
 4. Tag `vX.Y.Z` and push; the Release workflow runs the full checks, packages

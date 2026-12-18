@@ -1,58 +1,40 @@
-import { X } from 'lucide-react';
-import { useNotifications, type NoticeTier } from '../../stores/notificationStore';
+import { AnimatePresence, motion } from 'motion/react';
+import { springSoft } from '../../lib/motion';
+import { useNotifications } from '../../stores/notificationStore';
+import { TONE_COLOR } from '../ui/tone';
+import { NoticeItem } from './NoticeItem';
 
-/** Tier colors: high = blue (administrator and above), medium = yellow, low = green. */
-const TIER_STYLE: Record<NoticeTier, { color: string; label: string }> = {
-  high: { color: '#60a5fa', label: 'High' },
-  medium: { color: 'var(--warn)', label: 'Medium' },
-  low: { color: 'var(--good)', label: 'Low' },
-};
-
+/**
+ * Bottom-right toast stack. Toasts slide in, reflow smoothly as others
+ * leave, and running jobs stay until they finish.
+ */
 export function Toaster() {
-  const notices = useNotifications((s) => s.notices);
-  const dismiss = useNotifications((s) => s.dismiss);
+  const toasts = useNotifications((s) => s.toasts);
+  const history = useNotifications((s) => s.history);
+  const dismiss = useNotifications((s) => s.dismissToast);
+  const visible = toasts
+    .map((id) => history.find((notice) => notice.id === id))
+    .filter((notice) => notice !== undefined);
 
   return (
-    <div
-      aria-live="polite"
-      aria-label="Notifications"
-      className="pointer-events-none fixed right-4 top-14 z-[70] flex w-80 flex-col gap-2"
-    >
-      {notices.map((notice) => {
-        const style = TIER_STYLE[notice.tier];
-        return (
-          <div
+    <div aria-live="polite" aria-label="Notifications" className="pointer-events-none fixed bottom-5 right-5 z-[65] flex w-[360px] flex-col gap-2.5">
+      <AnimatePresence initial={false}>
+        {visible.map((notice) => (
+          <motion.div
             key={notice.id}
-            className="panel glass animate-rise-in pointer-events-auto flex items-start gap-3 p-3 pr-2"
-            style={{ borderLeft: `2px solid ${style.color}` }}
+            layout
+            initial={{ opacity: 0, x: 40, scale: 0.96 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: 40, scale: 0.96, transition: { duration: 0.16 } }}
+            transition={springSoft}
+            className="glass-raised pointer-events-auto relative overflow-hidden"
+            role={notice.tone === 'bad' ? 'alert' : 'status'}
           >
-            <span
-              className="mt-1 h-2 w-2 shrink-0 rounded-full"
-              style={{ background: style.color, boxShadow: `0 0 8px 0 ${style.color}` }}
-              aria-hidden
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium leading-snug">{notice.title}</p>
-              {notice.message && (
-                <p className="mt-0.5 break-words text-[12px] leading-snug text-muted">
-                  {notice.message}
-                </p>
-              )}
-              <p className="mt-1 text-[10px] uppercase tracking-[0.14em]" style={{ color: style.color }}>
-                {style.label}
-              </p>
-            </div>
-            <button
-              type="button"
-              aria-label="Dismiss notification"
-              className="rounded p-1 text-faint transition-colors hover:bg-surface-2 hover:text-text"
-              onClick={() => dismiss(notice.id)}
-            >
-              <X size={12} />
-            </button>
-          </div>
-        );
-      })}
+            <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: TONE_COLOR[notice.tone] }} aria-hidden />
+            <NoticeItem notice={notice} onDismiss={() => dismiss(notice.id)} />
+          </motion.div>
+        ))}
+      </AnimatePresence>
     </div>
   );
 }

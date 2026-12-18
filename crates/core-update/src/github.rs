@@ -53,12 +53,25 @@ impl GithubSource {
             .map_err(|e| UpdateError::Source(e.to_string()))
     }
 
-    /// Downloads the release asset with its signed checksums and verifies
-    /// both layers. Fails closed when the release has no checksum/signature
-    /// assets or no signing key is configured.
+    /// Downloads the release's portable archive with its signed checksums
+    /// and verifies both layers. Fails closed when the release has no
+    /// checksum/signature assets or no signing key is configured.
     pub fn stage(
         &self,
         info: &UpdateInfo,
+        key_hex: Option<&str>,
+        dir: &Path,
+    ) -> Result<PathBuf, UpdateError> {
+        self.stage_asset(info, &info.asset_name, &info.asset_url, key_hex, dir)
+    }
+
+    /// Same as [`GithubSource::stage`] for any named asset of the release
+    /// (e.g. the setup wizard); it must be listed in the signed checksums.
+    pub fn stage_asset(
+        &self,
+        info: &UpdateInfo,
+        name: &str,
+        url: &str,
         key_hex: Option<&str>,
         dir: &Path,
     ) -> Result<PathBuf, UpdateError> {
@@ -74,8 +87,8 @@ impl GithubSource {
             .map_err(|e| UpdateError::Signature(e.to_string()))?;
         download_verified(
             &self.client,
-            &info.asset_url,
-            &info.asset_name,
+            url,
+            name,
             &checksums,
             signature.trim(),
             key_hex,

@@ -13,30 +13,48 @@ frontend.
 - Release: build the frontend first, then
   `cargo build --release --features custom-protocol` (the feature embeds the
   frontend; without it the window loads `localhost:5173`).
-- Version bump: `./scripts/bump-version.ps1 -Version X.Y.Z`
+- Version bump: `./scripts/bump-version.ps1 -Version X.Y.Z`, then add the
+  CHANGELOG.md section (the in-app changelog is generated from it).
+- Package: `./scripts/package-release.ps1 -Version X.Y.Z` builds the portable
+  zip and the per-user NSIS installer (`scripts/installer.nsi`).
 
 ## Layout
 
 - `crates/app` - Tauri shell, IPC commands, settings, audit, telemetry.
 - `crates/core-*` - domain crates: metrics providers, cleaner/quarantine,
   debloat catalog + engine, startup/power/visual-effects services, storage,
-  updater, and the disk scanner (`core-files`).
+  updater, the disk scanner and space analyzer (`core-files`), and
+  processes + Windows services (`core-process`).
 - `frontend/` - React 19 + Vite + Tailwind 4 UI. Views live under
   `frontend/src/components/<feature>/`.
 
 ## Design system
 
-The look is dark, green-tinted and glassy (mythos-inspired):
+"Spatial Glass": light frosted glass by default (dark glass as the second
+mode) over a native Mica/Acrylic window backdrop, laid out in bento grids.
 
 - Use the tokens in `frontend/src/styles/tokens.css` (`bg`, `surface`,
-  `border`, `text`, `muted`, `faint`, `accent`, `good`, `warn`, `bad`).
-  Never hardcode colors in components.
-- Cards use `panel glass`; headings use `display-title` or the `marker` +
-  uppercase small-caps style; notices use `callout` / `code-chip`.
+  `surface-2`, `border`, `text`, `muted`, `faint`, `accent`, `good`, `warn`,
+  `bad`, plus radii, blur, elevation and motion tokens). Never hardcode
+  colors in components. Appearance is keyed off `<html>` data attributes:
+  `data-mode` (light/dark), `data-theme` (accent), `data-glass` (intensity),
+  `data-motion`, `data-backdrop` (native/mesh); see `lib/appearance.ts`.
+- Build UI from the primitives in `frontend/src/components/ui/` (`GlassCard`,
+  `BentoGrid`, `Button`, `IconButton`, `SegmentedControl`, `Switch`,
+  `ContextMenu`, `Popover`, `Dialog`, `ConfirmDialog`, `Tooltip`,
+  `RingGauge`, `ProgressBar`, `Sparkline`, `VirtualList`, ...).
+- Surfaces: `panel glass` for cards, `glass-raised` for menus/dialogs,
+  `glass-pill` for tracks. `liquid` (SVG refraction) only on a few hero
+  surfaces: it costs GPU time.
+- Motion comes from `motion/react` using the presets in `lib/motion.ts`;
+  animate only transform/opacity/filter. Every animation must respect the
+  Motion setting (Full/Reduced/Off) and the OS reduce-motion preference.
 - The accent theme must control every accent-derived visual (glow, charts,
   buttons, selection).
-- Primary actions are mint with `--on-accent` text; destructive actions use
-  `--bad` and always confirm first.
+- Primary actions use `--accent` with `--on-accent` text; destructive actions
+  use `--bad` (`Button variant="danger"`) and always confirm first.
+- The window is frameless (`decorations: false`, `transparent: true`); the
+  custom `TitleBar` owns dragging and the caption buttons.
 
 ## Safety rules
 

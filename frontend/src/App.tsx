@@ -1,58 +1,27 @@
-import { useEffect, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { Suspense, useEffect, useState } from 'react';
 import { Sidebar } from './components/sidebar/Sidebar';
 import { TitleBar } from './components/app-shell/TitleBar';
 import { BootLoader } from './components/feedback/BootLoader';
-import { DashboardPage } from './components/dashboard/DashboardPage';
-import { CleanerPage } from './components/cleaner/CleanerPage';
-import { StartupPage } from './components/startup/StartupPage';
-import { AuditPage } from './components/audit/AuditPage';
-import { DebloatPage } from './components/debloat/DebloatPage';
-import { UpdaterPage } from './components/updater/UpdaterPage';
-import { DisksPage } from './components/disks/DisksPage';
-import { VisualEffectsPage } from './components/effects/VisualEffectsPage';
-import { PowerPage } from './components/power/PowerPage';
-import { ChangelogPage } from './components/changelog/ChangelogPage';
 import { CommandPalette } from './components/search/CommandPalette';
-import { PlaceholderPage, SettingsPage } from './components/settings/SettingsPage';
 import { Toaster } from './components/notifications/Toaster';
 import { ChangeReview } from './components/changes/ChangeReview';
+import { ComingSoon } from './components/app-shell/ComingSoon';
+import { PageFallback } from './components/app-shell/PageFallback';
+import { GROUP_LABEL, routeFor } from './components/app-shell/routes';
+import { LiquidFilter } from './components/ui/LiquidFilter';
+import { UpdatePrompt } from './components/updater/UpdatePrompt';
+import { WhatsNew } from './components/updater/WhatsNew';
+import { useJobEvents } from './lib/useJobEvents';
+import { useAppearance } from './lib/appearance';
 import { invoke } from './lib/bridge';
+import { page, reducedMotionFor } from './lib/motion';
 import { SNAPSHOT_EVENT, onBackendEvent } from './lib/events';
 import { useMetricsStore } from './stores/metricsStore';
 import { useSettingsStore } from './stores/settingsStore';
 import { useUiStore } from './stores/uiStore';
 import type { SystemSnapshot } from './types/metrics';
-import type { ReadyInfo } from './types/models';
-
-/** Display heading per view: a bold lead and a muted continuation. */
-const VIEW_HEADINGS: Record<string, { lead: string; sub: string }> = {
-  dashboard: { lead: 'Welcome back.', sub: "How's your PC running today?" },
-  disks: { lead: 'Disks.', sub: 'Storage health, space and the file explorer.' },
-  network: { lead: 'Network.', sub: 'Throughput history for this session.' },
-  cleaner: { lead: 'Cleaner.', sub: 'Reclaim space - every file is quarantined first.' },
-  startup: { lead: 'Startup.', sub: 'What launches with Windows, fully under control.' },
-  debloat: { lead: 'Debloat.', sub: 'Trim features and telemetry. Per user, reversible.' },
-  effects: { lead: 'Visual effects.', sub: 'The live Performance Options of Windows.' },
-  power: { lead: 'Power plans.', sub: 'Pick a plan and keep it active.' },
-  updater: { lead: 'Updates.', sub: 'Keep the utility current.' },
-  audit: { lead: 'Audit log.', sub: 'Every privileged action, recorded.' },
-  changelog: { lead: 'Changelog.', sub: 'What shipped, newest first.' },
-  settings: { lead: 'Settings.', sub: 'Preferences and appearance.' },
-};
-
-const KNOWN_VIEWS = [
-  'dashboard',
-  'disks',
-  'cleaner',
-  'startup',
-  'audit',
-  'debloat',
-  'effects',
-  'power',
-  'updater',
-  'changelog',
-  'settings',
-];
+import type { ReadyInfo, ViewId } from './types/models';
 
 export function App() {
   const [ready, setReady] = useState<ReadyInfo | null>(null);
@@ -62,6 +31,45 @@ export function App() {
   const settings = useSettingsStore((s) => s.settings);
   const loadSettings = useSettingsStore((s) => s.load);
   const pushSnapshot = useMetricsStore((s) => s.push);
+  const goBack = useUiStore((s) => s.goBack);
+  const goForward = useUiStore((s) => s.goForward);
+
+  useJobEvents();
+
+  // Dev-only hook for driving the UI from browser tooling.
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as Record<string, unknown>).__aioNavigate = (view: ViewId) => useUiStore.getState().navigate(view);
+  }, []);
+
+  // Back/forward like a browser: Alt+Left/Right and the mouse side buttons.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.altKey) return;
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        goBack();
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        goForward();
+      }
+    };
+    const onMouse = (event: MouseEvent) => {
+      if (event.button === 3) {
+        event.preventDefault();
+        goBack();
+      } else if (event.button === 4) {
+        event.preventDefault();
+        goForward();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('mouseup', onMouse);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('mouseup', onMouse);
+    };
+  }, [goBack, goForward]);
 
   useEffect(() => {
     const started = performance.now();
@@ -97,51 +105,43 @@ export function App() {
     };
   }, [pushSnapshot]);
 
-  useEffect(() => {
-    if (settings) {
-      document.documentElement.dataset.theme = settings.theme;
-      document.documentElement.dataset.reduceMotion = String(settings.reduceMotion);
-    }
-  }, [settings]);
+  const resolvedMode = useAppearance(settings);
 
   if (!ready || !settings || !minBootDone) {
     return <BootLoader />;
   }
 
-  const heading = VIEW_HEADINGS[view] ?? { lead: 'Workspace.', sub: '' };
+  const route = routeFor(view);
+  const Page = route.page;
 
   return (
-    <div className="relative flex h-full flex-col" style={{ background: 'var(--glow), var(--bg)' }}>
-      <div className="starfield" aria-hidden />
-      <TitleBar />
-      <div className="relative z-10 flex min-h-0 flex-1">
-        <Sidebar onOpenSearch={() => setSearchOpen(true)} />
-        <main className="min-w-0 flex-1 overflow-auto px-7 py-6">
-          <header key={`${view}-heading`} className="animate-fade-in mb-6 flex flex-col gap-2">
-            <p className="label-caps">{view === 'dashboard' ? 'Home' : 'Workspace'}</p>
-            <h1 className="display-title">
-              {heading.lead} {heading.sub && <span className="sub">{heading.sub}</span>}
-            </h1>
-          </header>
-          <div key={view} className="animate-fade-in flex flex-col gap-4">
-            {view === 'dashboard' && <DashboardPage />}
-            {view === 'disks' && <DisksPage />}
-            {view === 'cleaner' && <CleanerPage />}
-            {view === 'startup' && <StartupPage />}
-            {view === 'audit' && <AuditPage />}
-            {view === 'debloat' && <DebloatPage />}
-            {view === 'effects' && <VisualEffectsPage />}
-            {view === 'power' && <PowerPage />}
-            {view === 'updater' && <UpdaterPage />}
-            {view === 'changelog' && <ChangelogPage />}
-            {view === 'settings' && <SettingsPage />}
-            {!KNOWN_VIEWS.includes(view) && <PlaceholderPage view={view} />}
-          </div>
-        </main>
+    <MotionConfig reducedMotion={reducedMotionFor(settings.motionLevel)}>
+      <div className="relative flex h-full flex-col">
+        <div className="app-backdrop" aria-hidden />
+        <LiquidFilter />
+        <TitleBar onOpenSearch={() => setSearchOpen(true)} resolvedMode={resolvedMode} />
+        <div className="relative z-10 flex min-h-0 flex-1">
+          <Sidebar />
+          <main className="min-w-0 flex-1 overflow-auto pb-8 pl-4 pr-7 pt-3">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div key={view} variants={page} initial="initial" animate="enter" exit="exit" className="flex flex-col gap-4">
+                <header className="mb-1 flex flex-col gap-1.5">
+                  <p className="label-caps">{GROUP_LABEL[route.group]}</p>
+                  <h1 className="display-title">
+                    {route.lead} <span className="sub">{route.sub}</span>
+                  </h1>
+                </header>
+                <Suspense fallback={<PageFallback />}>{Page ? <Page /> : <ComingSoon route={route} />}</Suspense>
+              </motion.div>
+            </AnimatePresence>
+          </main>
+        </div>
+        <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+        <Toaster />
+        <ChangeReview />
+        <UpdatePrompt />
+        <WhatsNew version={ready.version} />
       </div>
-      <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <Toaster />
-      <ChangeReview />
-    </div>
+    </MotionConfig>
   );
 }

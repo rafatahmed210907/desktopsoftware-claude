@@ -1,144 +1,166 @@
-import { Download, RefreshCw } from 'lucide-react';
+import { ArrowRight, CheckCircle2, History, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
-import { notify } from '../../stores/notificationStore';
-import type { UpdateChannel, UpdateStatus } from '../../types/maintenance';
+import { formatReleaseDate } from '../../lib/changelog';
+import { useSettingsStore } from '../../stores/settingsStore';
+import { useUiStore } from '../../stores/uiStore';
+import { INSTALL_KIND_LABEL } from '../../types/update';
+import type { UpdateChannel, UpdaterInfo, UpdateStatus } from '../../types/update';
+import { BentoGrid } from '../ui/Bento';
+import { Button } from '../ui/Button';
+import { EmptyState, StatusDot } from '../ui/Display';
+import { GlassCard } from '../ui/GlassCard';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { Switch } from '../ui/Switch';
+import { UpdateNotes } from './UpdateFlow';
+import { useUpdateFlow } from './useUpdateFlow';
 
-/**
- * Update screen. Checks are read-only: no button here can install an asset.
- * Installation requires a signed download and a separate, explicit flow.
- */
+function AvailableUpdate({ status, updater }: { status: UpdateStatus; updater: UpdaterInfo | null }) {
+  const info = status.available;
+  const flow = useUpdateFlow(info, updater);
+  if (!info) return null;
+  return (
+    <GlassCard
+      span={12}
+      liquid
+      eyebrow="Update available"
+      title={`Version ${info.version} is available`}
+      subtitle={info.publishedAt ? `Released ${formatReleaseDate(info.publishedAt.slice(0, 10))}` : undefined}
+      actions={flow.primary}
+    >
+      <div className="flex flex-col gap-4">
+        {flow.status}
+        <UpdateNotes info={info} />
+      </div>
+    </GlassCard>
+  );
+}
+
+/** Version, update channel, manual check and the available update. */
 export function UpdaterPage() {
   const [status, setStatus] = useState<UpdateStatus | null>(null);
-  const [channel, setChannel] = useState<UpdateChannel>('stable');
-  const [signed, setSigned] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [updater, setUpdater] = useState<UpdaterInfo | null>(null);
+  const [checking, setChecking] = useState(false);
+  const settings = useSettingsStore((s) => s.settings);
+  const update = useSettingsStore((s) => s.update);
+  const navigate = useUiStore((s) => s.navigate);
 
-  useEffect(() => {
-    invoke<boolean>('updater_signing_configured').then(setSigned).catch(() => setSigned(false));
-    invoke<UpdateStatus>('updater_status').then(setStatus).catch(() => {});
+  const loadInfo = useCallback(() => {
+    invoke<UpdaterInfo>('updater_info')
+      .then((info) => setUpdater(info ?? null))
+      .catch(() => setUpdater(null));
   }, []);
 
-  const check = useCallback(async () => {
-    setBusy(true);
-    setError(null);
+  useEffect(() => {
+    loadInfo();
+    invoke<UpdateStatus>('updater_status').then(setStatus).catch(() => {});
+  }, [loadInfo]);
+
+  const check = async () => {
+    setChecking(true);
     try {
       setStatus(await invoke<UpdateStatus>('updater_check'));
     } catch (err) {
-      setError(String(err));
+      setStatus({ phase: 'idle', detail: `Couldn't check for updates: ${String(err)}`, available: null });
     } finally {
-      setBusy(false);
+      setChecking(false);
+      loadInfo();
     }
-  }, []);
-
-  const changeChannel = async (next: UpdateChannel) => {
-    setChannel(next);
-    setStatus(await invoke<UpdateStatus>('updater_set_channel', { channel: next }));
   };
 
-  const download = useCallback(async () => {
-    setBusy(true);
-    setError(null);
-    try {
-      const next = await invoke<UpdateStatus>('updater_download');
-      setStatus(next);
-      notify('medium', 'Update downloaded', 'Restart the app to finish the update.');
-    } catch (err) {
-      setError(String(err));
-      notify('high', 'Update download failed', String(err));
-    } finally {
-      setBusy(false);
-    }
-  }, []);
+  const setChannel = async (channel: UpdateChannel) => {
+    setStatus(await invoke<UpdateStatus>('updater_set_channel', { channel }));
+    void useSettingsStore.getState().load();
+    loadInfo();
+  };
+
+  const channel = settings?.updateChannel ?? updater?.channel ?? 'stable';
+  const upToDate = status?.available == null && /up to date/i.test(status?.detail ?? '');
 
   return (
-    <div className="flex max-w-3xl flex-col gap-4">
-      <section className="panel glass p-5" aria-label="Update settings">
-        <h1 className="text-lg font-semibold">Updates</h1>
-        <p className="mt-1 text-[14px] text-muted">
-          Checks are performed against signed GitHub Releases. Nothing is downloaded or installed
-          automatically.
-        </p>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {(['stable', 'beta', 'off'] as const).map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={channel === option}
-              onClick={() => changeChannel(option)}
-              className={`rounded-full border px-3 py-1 text-[13px] capitalize ${
-                channel === option ? 'border-transparent text-[color:var(--on-accent)]' : 'border-border text-muted hover:bg-surface-2'
-              }`}
-              style={channel === option ? { background: 'var(--accent)' } : undefined}
-            >
-              {option}
-            </button>
-          ))}
-          <button
-            type="button"
-            onClick={check}
-            disabled={busy || channel === 'off'}
-            className="ml-auto flex items-center gap-2 rounded-lg px-3 py-1.5 text-[14px] disabled:opacity-50"
-            style={{ background: 'var(--surface-2)' }}
-          >
-            <RefreshCw size={14} className={busy ? 'animate-spin' : ''} aria-hidden />
-            {busy ? 'Checking…' : 'Check for updates'}
-          </button>
-        </div>
-      </section>
-
-      {error && (
-        <div role="alert" className="panel border p-4 text-[14px]" style={{ borderColor: 'var(--bad)' }}>
-          {error}
-        </div>
-      )}
-
-      <section className="panel glass p-5" aria-label="Update status" aria-live="polite">
-        {status === null ? (
-          <p className="text-[14px] text-muted">No update check has run yet.</p>
-        ) : status.available ? (
-          <div className="flex flex-col gap-3">
-            <h2 className="font-semibold">Version {status.available.version} is available</h2>
-            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-[13px] text-muted">
-              {status.available.notes || 'No release notes provided.'}
-            </pre>
-            <p className="flex items-center gap-2 text-[13px]" style={{ color: signed ? 'var(--good)' : 'var(--warn)' }}>
-              <Download size={14} aria-hidden />
-              {signed
-                ? 'Downloads are verified against the signed checksums before anything is installed.'
-                : 'No signing key is configured in this build - installing updates is disabled.'}
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className="btn-primary glow-sm disabled:opacity-50"
-                disabled={busy || !signed || status.detail.startsWith('Update ')}
-                onClick={download}
-              >
-                <Download size={14} aria-hidden />
-                {busy ? 'Downloading…' : status.detail.startsWith('Update ') ? 'Downloaded' : 'Download update'}
-              </button>
-              {status.detail.startsWith('Update ') && (
-                <button type="button" className="btn-ghost" onClick={() => void invoke('app_restart')}>
-                  <RefreshCw size={13} aria-hidden /> Restart to finish
-                </button>
-              )}
-              <a
-                href={`https://github.com/rafatahmed210907/desktopsoftware-claude/releases/tag/v${status.available.version}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-[13px] text-muted underline-offset-2 hover:text-text hover:underline"
-              >
-                Release notes
-              </a>
-            </div>
-            <p className="text-[12px] text-muted">{status.detail}</p>
+    <BentoGrid>
+      <GlassCard span={7} rows={2} className="overflow-hidden">
+        <div className="flex items-center gap-4">
+          <img src="/app-icon.png" alt="" width={64} height={64} className="shrink-0" style={{ filter: 'drop-shadow(0 8px 20px rgb(var(--accent-rgb) / 0.35))' }} />
+          <div className="min-w-0">
+            <p className="label-caps">Installed version</p>
+            <p className="font-display text-[28px] font-bold leading-tight tracking-tight text-text">{updater?.currentVersion ?? '…'}</p>
+            <p className="text-[12.5px] text-muted">{updater ? INSTALL_KIND_LABEL[updater.installKind] : ''}</p>
           </div>
-        ) : (
-          <p className="text-[14px] text-muted">{status.detail || 'No update information.'}</p>
-        )}
-      </section>
-    </div>
+        </div>
+        <div className="mt-auto flex flex-wrap items-center gap-3 pt-4">
+          <Button variant="primary" icon={RefreshCw} loading={checking} onClick={() => void check()} disabled={channel === 'off'}>
+            Check for updates
+          </Button>
+          <Button variant="ghost" icon={History} trailingIcon={ArrowRight} onClick={() => navigate('changelog')}>
+            Changelog
+          </Button>
+          {status?.detail && !status.available && (
+            <span className="flex items-center gap-1.5 text-[12.5px] text-muted" aria-live="polite">
+              {upToDate && <CheckCircle2 size={14} className="text-good" aria-hidden />}
+              {status.detail}
+            </span>
+          )}
+        </div>
+      </GlassCard>
+
+      <GlassCard span={5} rows={2} eyebrow="Preferences" title="How updates arrive">
+        <div className="flex flex-col divide-y divide-[var(--border)]">
+          <div className="flex items-center justify-between gap-3 py-2.5">
+            <div>
+              <p className="text-[13px] font-medium text-text">Channel</p>
+              <p className="text-[11.5px] text-muted">Beta also gets early releases</p>
+            </div>
+            <SegmentedControl
+              label="Update channel"
+              size="sm"
+              value={channel}
+              onChange={(next) => void setChannel(next)}
+              options={[
+                { value: 'stable', label: 'Stable' },
+                { value: 'beta', label: 'Beta' },
+                { value: 'off', label: 'Off' },
+              ]}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-3 py-2.5">
+            <div>
+              <p className="text-[13px] font-medium text-text">Check when the app opens</p>
+              <p className="text-[11.5px] text-muted">Offers new versions with a Skip for now option</p>
+            </div>
+            <Switch
+              label="Check for updates when the app opens"
+              checked={settings?.autoCheckUpdates ?? true}
+              disabled={channel === 'off'}
+              onChange={() => void update({ autoCheckUpdates: !(settings?.autoCheckUpdates ?? true) })}
+            />
+          </div>
+          <div className="flex items-center justify-between gap-3 py-2.5">
+            <p className="text-[13px] font-medium text-text">Verified downloads</p>
+            <StatusDot tone={updater?.signingConfigured ? 'good' : 'warn'}>{updater?.signingConfigured ? 'Signed (Ed25519)' : 'Not configured'}</StatusDot>
+          </div>
+          {settings?.skippedVersion && (
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <p className="text-[12.5px] text-muted">Skipping version {settings.skippedVersion}</p>
+              <Button size="sm" variant="ghost" onClick={() => void update({ skippedVersion: '' })}>
+                Stop skipping
+              </Button>
+            </div>
+          )}
+        </div>
+      </GlassCard>
+
+      {status?.available ? (
+        <AvailableUpdate key={status.available.version} status={status} updater={updater} />
+      ) : (
+        <GlassCard span={12}>
+          <EmptyState
+            icon={CheckCircle2}
+            title={channel === 'off' ? 'Update checks are off' : 'No update waiting'}
+            description={channel === 'off' ? 'Turn the channel back on to hear about new versions.' : 'Press Check for updates, or let the app check when it opens.'}
+          />
+        </GlassCard>
+      )}
+    </BentoGrid>
   );
 }

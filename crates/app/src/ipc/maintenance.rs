@@ -12,15 +12,16 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 use core_cleaner::quarantine::Quarantine;
-use core_cleaner::{ProcessEnv, execute, now_ms, plan};
+use core_cleaner::{ProcessEnv, execute_with_progress, now_ms, plan};
 use core_model::{
     AuditOutcome, CleanPlan, CleanReport, CleanStatus, CleanTarget, Privilege, QuarantineEntry,
     StartupEntry,
 };
 use core_system::StartupManager;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::audit::AuditService;
+use crate::jobs::{self, JobUndo, Jobs};
 
 /// Confirmed plans, keyed by plan id, so execute sees exactly what was shown.
 pub struct CleanerState {
@@ -47,30 +48,34 @@ fn quarantine(app: &AppHandle) -> Quarantine {
 
 /// Dry run: what would be removed for a category.
 #[tauri::command]
-pub fn clean_plan(state: State<'_, CleanerState>, target: CleanTarget) -> CleanPlan {
-    let plan = plan(&ProcessEnv, target, now_ms());
+pub async fn clean_plan(app: AppHandle, target: CleanTarget) -> Result<CleanPlan, String> {
+    // Walking a large temp folder takes a while; keep it off the UI thread.
+    let plan = jobs::blocking(move || Ok(plan(&ProcessEnv, target, now_ms()))).await?;
+    let state = app.state::<CleanerState>();
     tracing::debug!(
         ?target,
         files = plan.files.len(),
         bytes = plan.total_bytes,
         "planned clean"
     );
-    state
-        .plans
-        .lock()
-        .unwrap()
-        .insert(plan.plan_id.clone(), plan.clone());
-    plan
+    let mut plans = state.plans.lock().unwrap();
+    // One live preview per category: a newer preview replaces the older one,
+    // so repeated dashboard refreshes don't pile up plans in memory.
+    plans.retain(|_, existing| existing.target != target);
+    plans.insert(plan.plan_id.clone(), plan.clone());
+    Ok(plan)
 }
 
 /// Executes a previously planned clean after the user confirmed it.
 #[tauri::command]
-pub fn clean_execute(
-    app: AppHandle,
-    state: State<'_, CleanerState>,
-    audit: State<'_, AuditService>,
-    plan_id: String,
-) -> Result<CleanReport, String> {
+pub async fn clean_execute(app: AppHandle, plan_id: String) -> Result<CleanReport, String> {
+    jobs::blocking(move || clean_execute_blocking(&app, plan_id)).await
+}
+
+/// Runs on a worker thread: quarantining thousands of files takes seconds.
+fn clean_execute_blocking(app: &AppHandle, plan_id: String) -> Result<CleanReport, String> {
+    let state = app.state::<CleanerState>();
+    let audit = app.state::<AuditService>();
     let plan = state
         .plans
         .lock()
@@ -98,7 +103,28 @@ pub fn clean_execute(
         ),
     );
 
-    let report = execute(&plan, &quarantine(&app), now_ms());
+    let job = app
+        .state::<Jobs>()
+        .begin(app, "clean", format!("Clean {}", plan.target.label()));
+    job.progress(
+        None,
+        format!(
+            "Moving {} files ({}) to quarantine",
+            plan.files.len(),
+            human_bytes(plan.total_bytes)
+        ),
+    );
+
+    let mut last = std::time::Instant::now();
+    let report = execute_with_progress(&plan, &quarantine(app), now_ms(), &mut |done, total| {
+        if last.elapsed() >= std::time::Duration::from_millis(120) {
+            last = std::time::Instant::now();
+            job.progress(
+                Some(done as f32 / total.max(1) as f32 * 100.0),
+                format!("{done} of {total} files"),
+            );
+        }
+    });
 
     audit.record(
         "cleaner.execute",
@@ -121,6 +147,30 @@ pub fn clean_execute(
             human_bytes(report.freed_bytes),
             report.receipts.len()
         ),
+    );
+
+    let failed = report
+        .receipts
+        .iter()
+        .filter(|r| matches!(r.status, CleanStatus::Failed { .. }))
+        .count();
+    let restore_ids: Vec<String> = report
+        .receipts
+        .iter()
+        .filter_map(|r| r.restore_id.clone())
+        .collect();
+    let mut summary = format!(
+        "Freed {} from {} items",
+        human_bytes(report.freed_bytes),
+        report.receipts.len() - failed
+    );
+    if failed > 0 {
+        summary.push_str(&format!(", {failed} skipped (in use or protected)"));
+    }
+    job.finish(
+        failed < report.receipts.len() || report.receipts.is_empty(),
+        summary,
+        (!restore_ids.is_empty()).then_some(JobUndo::QuarantineRestore { ids: restore_ids }),
     );
     Ok(report)
 }

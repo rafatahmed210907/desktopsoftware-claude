@@ -7,5 +7,7 @@ pub mod commands;
 pub mod debloat;
 pub mod files;
 pub mod maintenance;
+pub mod monitor;
 pub mod system;
 pub mod updater;
+pub mod window;

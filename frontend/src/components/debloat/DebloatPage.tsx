@@ -1,90 +1,115 @@
-import { RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, LifeBuoy, PackageX, RotateCcw, Search, Settings2, ShieldAlert, Sparkles, Timer, Wrench } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke } from '../../lib/bridge';
+import { cn } from '../../lib/cn';
+import { springSnappy } from '../../lib/motion';
+import { useInsights } from '../../stores/insightsStore';
+import { notify } from '../../stores/notificationStore';
 import { useUiStore } from '../../stores/uiStore';
-import type { DebloatItem, DebloatPlan, DebloatReport } from '../../types/maintenance';
-import { ConfirmDialog } from '../common/ConfirmDialog';
+import type { DebloatItem, DebloatPlan, DebloatPreset, DebloatReport } from '../../types/maintenance';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Badge, EmptyState, Skeleton } from '../ui/Display';
+import { GlassCard } from '../ui/GlassCard';
+import { SegmentedControl } from '../ui/SegmentedControl';
+import { Switch } from '../ui/Switch';
 
-const PREVIEW_LIMIT = 5;
+type Tab = 'all' | 'applied';
 
-function ItemRow({
+const PRESET_ICON: Record<string, typeof Sparkles> = { light: Sparkles, balanced: Settings2, aggressive: Wrench };
+
+function kindBadge(item: DebloatItem) {
+  if (item.kind === 'appx') return <Badge tone="bad">Removes app</Badge>;
+  if (item.kind === 'scheduledTask') return <Badge tone="neutral">Task</Badge>;
+  if (item.category === 'Services') return <Badge tone="neutral">Service</Badge>;
+  return null;
+}
+
+function Row({
   item,
   checked,
   applied,
   onToggle,
   onRevert,
+  reverting,
 }: {
   item: DebloatItem;
   checked: boolean;
   applied: boolean;
   onToggle: () => void;
-  onRevert?: () => void;
+  onRevert: () => void;
+  reverting: boolean;
 }) {
   return (
-    <div className="flex items-start gap-3 border-b border-border/40 py-2.5 last:border-b-0">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={onToggle}
-        aria-label={`Select ${item.name}`}
-        className="mt-0.5"
-      />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-[13.5px] font-medium">{item.name}</span>
-          <span
-            className="rounded px-1.5 text-[10px] font-semibold uppercase"
-            style={{
-              background: item.recommendation === 'safe' ? 'var(--good)' : 'var(--warn)',
-              color: '#04120a',
-            }}
-          >
-            {item.recommendation}
-          </span>
-          {item.privilege === 'elevated' && (
-            <span
-              className="rounded border px-1.5 text-[10px] uppercase"
-              style={{ borderColor: 'var(--warn)', color: 'var(--warn)' }}
-              title="Writing these keys needs an elevated process"
-            >
-              admin
-            </span>
-          )}
-          {item.windows11Only && (
-            <span className="rounded border border-border px-1.5 text-[10px] uppercase text-muted">
-              Win 11
-            </span>
-          )}
+    <li>
+      {/* The whole tile toggles the checkbox; Revert stops the click from doing so. */}
+      <label
+        className={cn(
+          'flex h-full cursor-pointer flex-col gap-2 rounded-[14px] border p-3.5 transition-[background,border-color,box-shadow]',
+          checked
+            ? 'border-[rgb(var(--accent-rgb)/0.55)] bg-[rgb(var(--accent-rgb)/0.08)] shadow-[0_0_0_1px_rgb(var(--accent-rgb)/0.25)]'
+            : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--border-strong)] hover:bg-[var(--hover)]',
+        )}
+      >
+        <span className="flex items-start gap-2.5">
+          <input type="checkbox" className="mt-0.5" checked={checked} onChange={onToggle} aria-label={`Select ${item.name}`} />
+          <span className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-text">{item.name}</span>
+          {item.privilege === 'elevated' && <ShieldAlert size={14} className="mt-0.5 shrink-0 text-warn" aria-label="Needs administrator" />}
+        </span>
+        {item.description !== item.name && <span className="line-clamp-3 text-[12px] leading-snug text-muted">{item.description}</span>}
+        <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-0.5">
+          {kindBadge(item)}
+          {item.recommendation === 'safe' && <Badge tone="good">Safe</Badge>}
+          {item.recommendation === 'danger' && <Badge tone="bad">Risky</Badge>}
           {applied && (
-            <span
-              className="rounded px-1.5 text-[10px] font-semibold uppercase"
-              style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
-            >
-              applied
+            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-good">
+              <CheckCircle2 size={12} aria-hidden /> Applied
             </span>
           )}
-        </div>
-        <p className="mt-0.5 line-clamp-2 text-[11.5px] text-muted">{item.description}</p>
-      </div>
-      {applied && onRevert && (
-        <button type="button" className="btn-ghost shrink-0" onClick={onRevert}>
-          <RotateCcw size={11} aria-hidden /> Undo
-        </button>
-      )}
-    </div>
+          {applied && item.kind !== 'appx' && (
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={RotateCcw}
+              loading={reverting}
+              className="ml-auto"
+              onClick={(event) => {
+                event.preventDefault();
+                onRevert();
+              }}
+            >
+              Revert
+            </Button>
+          )}
+        </span>
+      </label>
+    </li>
   );
 }
 
+/**
+ * Debloat: pick a preset or individual tweaks, review exactly what changes,
+ * optionally make a restore point, then apply. Everything except app
+ * removal is backed up and can be reverted per item.
+ */
 export function DebloatPage() {
   const [items, setItems] = useState<DebloatItem[] | null>(null);
+  const [presets, setPresets] = useState<DebloatPreset[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [applied, setApplied] = useState<Map<string, boolean>>(new Map());
+  const [applied, setApplied] = useState<Set<string>>(new Set());
+  const [preset, setPreset] = useState<string>('custom');
   const [plan, setPlan] = useState<DebloatPlan | null>(null);
-  const [report, setReport] = useState<DebloatReport | null>(null);
   const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<Tab>('all');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [viewAll, setViewAll] = useState<string | null>(null);
+  const [elevated, setElevated] = useState(false);
+  const [restorePoint, setRestorePoint] = useState(true);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [reverting, setReverting] = useState<string | null>(null);
+  const [openCategories, setOpenCategories] = useState<Set<string>>(new Set());
+  const refreshInsights = useInsights((s) => s.refresh);
 
   // A global-search result can pre-fill the filter.
   const pendingSearch = useUiStore((s) => s.pendingSearch);
@@ -96,34 +121,43 @@ export function DebloatPage() {
     }
   }, [pendingSearch, setPendingSearch]);
 
-  const load = useCallback(() => {
+  const loadApplied = useCallback(() => {
+    invoke<string[]>('debloat_applied')
+      .then((ids) => setApplied(new Set(Array.isArray(ids) ? ids : [])))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     invoke<DebloatItem[]>('debloat_list')
       .then(setItems)
       .catch((err) => setError(String(err)));
-  }, []);
-  useEffect(load, [load]);
+    invoke<DebloatPreset[]>('debloat_presets')
+      .then((list) => setPresets(Array.isArray(list) ? list : []))
+      .catch(() => {});
+    invoke<boolean>('app_is_elevated')
+      .then((value) => setElevated(value === true))
+      .catch(() => setElevated(false));
+    loadApplied();
+  }, [loadApplied]);
 
-  const filtered = useMemo(
-    () =>
-      items?.filter((item) =>
-        `${item.name} ${item.description} ${item.category}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      ) ?? [],
-    [items, query],
-  );
+  const filtered = useMemo(() => {
+    const needle = query.toLowerCase();
+    return (items ?? []).filter(
+      (item) =>
+        (tab === 'all' || applied.has(item.id)) &&
+        `${item.name} ${item.description} ${item.category}`.toLowerCase().includes(needle),
+    );
+  }, [items, query, tab, applied]);
 
   const categories = useMemo(() => {
     const grouped = new Map<string, DebloatItem[]>();
-    for (const item of filtered) {
-      const list = grouped.get(item.category) ?? [];
-      list.push(item);
-      grouped.set(item.category, list);
-    }
-    return [...grouped.entries()];
+    for (const item of filtered) grouped.set(item.category, [...(grouped.get(item.category) ?? []), item]);
+    // Bundled-app removal last: it's the one irreversible kind.
+    return [...grouped.entries()].sort(([a], [b]) => Number(a === 'Bundled apps') - Number(b === 'Bundled apps'));
   }, [filtered]);
 
   const toggle = (id: string) => {
+    setPreset('custom');
     setSelected((current) => {
       const next = new Set(current);
       if (next.has(id)) next.delete(id);
@@ -132,18 +166,27 @@ export function DebloatPage() {
     });
   };
 
-  const toggleCategory = (categoryItems: DebloatItem[]) => {
+  const toggleCategory = (list: DebloatItem[]) => {
+    setPreset('custom');
     setSelected((current) => {
       const next = new Set(current);
-      const all = categoryItems.every((item) => next.has(item.id));
-      categoryItems.forEach((item) => (all ? next.delete(item.id) : next.add(item.id)));
+      const all = list.every((item) => next.has(item.id));
+      list.forEach((item) => (all ? next.delete(item.id) : next.add(item.id)));
       return next;
     });
+  };
+
+  const choosePreset = (id: string) => {
+    setPreset(id);
+    if (id === 'custom') return;
+    const chosen = presets.find((item) => item.id === id);
+    if (chosen) setSelected(new Set(chosen.itemIds.filter((itemId) => !applied.has(itemId))));
   };
 
   const preview = async () => {
     setBusy(true);
     setError(null);
+    setRestoreError(null);
     try {
       setPlan(await invoke<DebloatPlan>('debloat_plan', { ids: [...selected] }));
     } catch (err) {
@@ -153,17 +196,28 @@ export function DebloatPage() {
     }
   };
 
-  const apply = async () => {
+  const apply = async (skipRestorePoint = false) => {
     if (!plan) return;
     setBusy(true);
     try {
+      if (restorePoint && elevated && !skipRestorePoint) {
+        try {
+          await invoke('create_restore_point', { description: `Before debloat: ${plan.items.length} tweaks` });
+        } catch (err) {
+          setRestoreError(String(err).replace(/^.*?: /, ''));
+          return;
+        }
+      }
       const result = await invoke<DebloatReport>('debloat_apply', { planId: plan.planId });
-      setReport(result);
-      const next = new Map(applied);
-      result.receipts.forEach((receipt) => next.set(receipt.itemId, receipt.applied));
-      setApplied(next);
+      setApplied((current) => {
+        const next = new Set(current);
+        result.receipts.forEach((receipt) => receipt.applied && next.add(receipt.itemId));
+        return next;
+      });
       setSelected(new Set());
+      setPreset('custom');
       setPlan(null);
+      void refreshInsights();
     } catch (err) {
       setError(String(err));
     } finally {
@@ -172,248 +226,224 @@ export function DebloatPage() {
   };
 
   const revert = async (item: DebloatItem) => {
+    setReverting(item.id);
     try {
       const ok = await invoke<boolean>('debloat_revert', { itemId: item.id });
-      setApplied((current) => {
-        const next = new Map(current);
-        next.set(item.id, !ok);
-        return next;
-      });
-      if (!ok) setError(`No saved original value for ${item.name}.`);
+      if (ok) {
+        setApplied((current) => {
+          const next = new Set(current);
+          next.delete(item.id);
+          return next;
+        });
+        notify('low', 'Reverted', `${item.name} is back to how it was.`);
+      } else {
+        notify('high', 'Nothing to revert', `No saved original value for ${item.name}.`);
+      }
     } catch (err) {
-      setError(String(err));
+      notify('high', 'Revert failed', String(err));
+    } finally {
+      setReverting(null);
     }
   };
 
-  const viewAllItems = viewAll ? (categories.find(([category]) => category === viewAll)?.[1] ?? []) : [];
-
-  const renderRow = (item: DebloatItem) => (
-    <ItemRow
-      key={item.id}
-      item={item}
-      checked={selected.has(item.id)}
-      applied={applied.get(item.id) === true}
-      onToggle={() => toggle(item.id)}
-      onRevert={() => void revert(item)}
-    />
-  );
+  const planApps = plan?.items.filter((item) => item.kind === 'appx') ?? [];
+  const planAdmin = plan?.items.filter((item) => item.privilege === 'elevated') ?? [];
+  const count = selected.size;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search tweaks…"
-          aria-label="Search tweaks"
-          className="min-w-56 rounded-lg border border-border bg-surface px-3 py-2 text-[14px] outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        />
-        <span className="flex items-center gap-1.5 text-[12px] text-muted">
-          <ShieldCheck size={13} aria-hidden /> Per-user only · original value backed up before
-          every change
-        </span>
-        <button
-          type="button"
-          className="btn-primary glow-sm ml-auto"
-          disabled={busy || selected.size === 0}
-          onClick={() => void preview()}
-        >
-          Review {selected.size} change{selected.size === 1 ? '' : 's'}
-        </button>
+    <div className="flex flex-col gap-4 pb-20">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+        {[...presets, { id: 'custom', label: 'Custom', description: 'Pick individual tweaks below. Nothing is selected for you.', itemIds: [] }].map((item) => {
+          const Icon = PRESET_ICON[item.id] ?? LifeBuoy;
+          const active = preset === item.id;
+          const pending = item.itemIds.filter((id) => !applied.has(id)).length;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => choosePreset(item.id)}
+              aria-pressed={active}
+              className={cn('panel glass relative flex flex-col items-start gap-2 p-4 text-left transition-shadow', active && 'ring-2 ring-[rgb(var(--accent-rgb)/0.55)]')}
+            >
+              {active && <motion.span layoutId="preset-active" transition={springSnappy} className="absolute inset-0 rounded-[var(--r-lg)]" style={{ background: 'rgb(var(--accent-rgb) / 0.08)' }} aria-hidden />}
+              <span className="relative grid h-8 w-8 place-items-center rounded-xl text-accent" style={{ background: 'rgb(var(--accent-rgb) / 0.12)' }}>
+                <Icon size={16} aria-hidden />
+              </span>
+              <span className="relative text-[14px] font-semibold text-text">{item.label}</span>
+              <span className="relative text-[12px] leading-snug text-muted">{item.description}</span>
+              {item.itemIds.length > 0 && (
+                <span className="relative mt-auto text-[11.5px] font-medium text-faint">
+                  {item.itemIds.length} tweaks · {pending === 0 ? 'all applied' : `${pending} to apply`}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
-      {error && (
-        <div role="alert" className="callout callout-bad text-[14px]">
-          {error}
+      <GlassCard className="gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <SegmentedControl
+            label="Show"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'all', label: `All ${items ? `(${items.length})` : ''}`.trim() },
+              { value: 'applied', label: `Applied (${applied.size})` },
+            ]}
+          />
+          <label className="relative min-w-[220px] flex-1">
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
+            <input className="field w-full pl-9" placeholder="Search tweaks, e.g. Copilot, telemetry, widgets" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search tweaks" />
+          </label>
         </div>
+        {!elevated && (
+          <p className="callout callout-warn text-[12px] text-text">Tweaks with a shield change machine-wide settings and need administrator rights; without them they fail safely and nothing changes.</p>
+        )}
+        {error && (
+          <p className="callout callout-bad text-[12.5px]" role="alert">
+            {error}
+          </p>
+        )}
+      </GlassCard>
+
+      {items === null ? (
+        <GlassCard>
+          <Skeleton className="h-48 w-full" />
+        </GlassCard>
+      ) : categories.length === 0 ? (
+        <GlassCard>
+          <EmptyState icon={Sparkles} title={tab === 'applied' ? 'No tweaks applied yet' : 'No tweaks match'} description={tab === 'applied' ? 'Pick a preset above to get started.' : 'Try another search.'} />
+        </GlassCard>
+      ) : (
+        categories.map(([category, list]) => {
+          const open = query !== '' || tab === 'applied' || openCategories.has(category) || list.length <= 8;
+          const shown = open ? list : list.slice(0, 8);
+          const all = list.every((item) => selected.has(item.id));
+          return (
+            <GlassCard
+              key={category}
+              className="@container"
+              title={category}
+              subtitle={`${list.length} tweak${list.length === 1 ? '' : 's'}${category === 'Bundled apps' ? ' · removal cannot be reverted automatically' : ''}`}
+              actions={
+                <Button size="sm" variant="ghost" onClick={() => toggleCategory(list)}>
+                  {all ? 'Clear all' : 'Select all'}
+                </Button>
+              }
+            >
+              <ul className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4">
+                {shown.map((item) => (
+                  <Row
+                    key={item.id}
+                    item={item}
+                    checked={selected.has(item.id)}
+                    applied={applied.has(item.id)}
+                    onToggle={() => toggle(item.id)}
+                    onRevert={() => void revert(item)}
+                    reverting={reverting === item.id}
+                  />
+                ))}
+              </ul>
+              {!open && (
+                <Button size="sm" variant="ghost" className="mt-1 self-start" onClick={() => setOpenCategories((current) => new Set(current).add(category))}>
+                  Show all {list.length}
+                </Button>
+              )}
+            </GlassCard>
+          );
+        })
       )}
 
-      {items === null && <p className="text-[14px] text-muted">Loading available tweaks…</p>}
-      {items?.length === 0 && <p className="text-[14px] text-muted">No tweaks match that search.</p>}
-
-      {/* Category "mother cards": three per row. */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
-        {categories.map(([category, categoryItems]) => (
-          <section key={category} className="panel glass flex flex-col p-4" aria-label={category}>
-            <header className="mb-2 flex items-center justify-between gap-2">
-              <h2 className="marker text-[12px] font-medium uppercase tracking-[0.12em] text-muted">
-                {category}
-                <span className="ml-1.5 text-faint">({categoryItems.length})</span>
-              </h2>
-              <button
-                type="button"
-                className="rounded-md border border-border px-2 py-0.5 text-[10.5px] text-muted transition-colors hover:bg-surface-2 hover:text-text"
-                onClick={() => toggleCategory(categoryItems)}
-              >
-                Select all
-              </button>
-            </header>
-            <div className="flex flex-col">
-              {categoryItems.slice(0, PREVIEW_LIMIT).map(renderRow)}
-            </div>
-            {categoryItems.length > PREVIEW_LIMIT && (
-              <button
-                type="button"
-                onClick={() => setViewAll(category)}
-                className="mt-2 self-start rounded-md border border-border px-2.5 py-1 text-[11px] text-muted transition-colors hover:border-[var(--border-strong)] hover:text-text"
-              >
-                View all {categoryItems.length} options
-              </button>
-            )}
-          </section>
-        ))}
-      </div>
-
-      {/* View-all modal: four cards per row over a blurred backdrop. */}
-      {viewAll && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-6 backdrop-blur-md"
-          role="presentation"
-          onClick={() => setViewAll(null)}
+      <AnimatePresence>
+        <motion.div
+          initial={{ y: 40, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          className="glass-raised sticky bottom-3 z-20 mx-auto flex w-full max-w-2xl items-center gap-3 px-4 py-3"
+          style={{ borderRadius: 'var(--r-pill)' }}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`${viewAll} options`}
-            className="panel glass animate-rise-in flex max-h-[85vh] w-full max-w-6xl flex-col overflow-hidden"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-              <div>
-                <p className="label-caps">Debloat</p>
-                <h2 className="text-base font-medium">{viewAll}</h2>
-              </div>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  className="rounded-md border border-border px-2 py-0.5 text-[11px] text-muted hover:bg-surface-2 hover:text-text"
-                  onClick={() => toggleCategory(viewAllItems)}
-                >
-                  Select all
-                </button>
-                <button
-                  type="button"
-                  aria-label="Close"
-                  className="rounded-md p-1 text-muted hover:bg-surface-2 hover:text-text"
-                  onClick={() => setViewAll(null)}
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            </header>
-            <div className="grid grid-cols-1 gap-3 overflow-y-auto p-4 md:grid-cols-2 xl:grid-cols-4">
-              {viewAllItems.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-col gap-2 rounded-xl border border-border bg-[rgb(255_255_255_/_0.015)] p-3 transition-colors hover:border-[var(--border-strong)]"
-                >
-                  <div className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={selected.has(item.id)}
-                      onChange={() => toggle(item.id)}
-                      aria-label={`Select ${item.name}`}
-                      className="mt-0.5"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-[13px] font-medium leading-snug">{item.name}</p>
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        <span
-                          className="rounded px-1.5 text-[8.5px] font-semibold uppercase"
-                          style={{
-                            background:
-                              item.recommendation === 'safe' ? 'var(--good)' : 'var(--warn)',
-                            color: '#04120a',
-                          }}
-                        >
-                          {item.recommendation}
-                        </span>
-                        {item.privilege === 'elevated' && (
-                          <span
-                            className="rounded border px-1.5 text-[8.5px] uppercase"
-                            style={{ borderColor: 'var(--warn)', color: 'var(--warn)' }}
-                          >
-                            admin
-                          </span>
-                        )}
-                        {applied.get(item.id) && (
-                          <span
-                            className="rounded px-1.5 text-[8.5px] font-semibold uppercase"
-                            style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
-                          >
-                            applied
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <p className="line-clamp-3 text-[11.5px] leading-relaxed text-muted">
-                    {item.description}
-                  </p>
-                  {applied.get(item.id) && (
-                    <button
-                      type="button"
-                      className="btn-ghost mt-auto self-start"
-                      onClick={() => void revert(item)}
-                    >
-                      <RotateCcw size={11} aria-hidden /> Undo
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+          <span className="flex-1 text-[12.5px] text-muted">
+            <span className="font-semibold text-text">{count}</span> selected{preset !== 'custom' && ` from the ${preset} preset`}
+          </span>
+          <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())} disabled={count === 0}>
+            Clear
+          </Button>
+          <Button variant="primary" onClick={() => void preview()} disabled={count === 0 || busy} loading={busy && !plan}>
+            Review {count} change{count === 1 ? '' : 's'}
+          </Button>
+        </motion.div>
+      </AnimatePresence>
 
-      {report && (
-        <section className="panel glass p-5" aria-label="Apply result">
-          <h2 className="text-[14px] font-semibold">
-            Applied {report.appliedCount} of {report.receipts.length} changes
-          </h2>
-          <ul className="mt-2 text-[13px] text-muted">
-            {report.receipts.map((receipt) => (
-              <li key={receipt.itemId}>
-                {receipt.itemId}: {receipt.detail}
+      <Dialog
+        open={plan !== null}
+        onClose={() => setPlan(null)}
+        busy={busy}
+        width="lg"
+        title={`Apply ${plan?.items.length ?? 0} tweak${plan?.items.length === 1 ? '' : 's'}?`}
+        description="Every registry value, service start type and task state is backed up first, so each tweak can be reverted from the Applied tab."
+        footer={
+          restoreError ? (
+            <>
+              <Button variant="ghost" onClick={() => setPlan(null)} disabled={busy}>
+                Cancel
+              </Button>
+              <Button variant="primary" loading={busy} onClick={() => void apply(true)}>
+                Apply without restore point
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="ghost" onClick={() => setPlan(null)} disabled={busy}>
+                Cancel
+              </Button>
+              <Button variant={planApps.length > 0 ? 'danger' : 'primary'} loading={busy} onClick={() => void apply()}>
+                Apply {plan?.items.length ?? 0}
+              </Button>
+            </>
+          )
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <label className="flex items-center justify-between gap-3 rounded-[12px] p-3" style={{ background: 'var(--surface-sunken)' }}>
+            <span className="flex items-center gap-2.5">
+              <Timer size={16} className="text-accent" aria-hidden />
+              <span>
+                <span className="block text-[13px] font-semibold text-text">Create a restore point first</span>
+                <span className="block text-[11.5px] text-muted">{elevated ? 'A full Windows safety net in addition to per-tweak backups.' : 'Needs administrator rights.'}</span>
+              </span>
+            </span>
+            <Switch label="Create a restore point first" checked={restorePoint && elevated} disabled={!elevated} onChange={() => setRestorePoint((value) => !value)} />
+          </label>
+          {restoreError && (
+            <p className="callout callout-warn text-[12.5px] text-text" role="alert">
+              {restoreError}
+            </p>
+          )}
+          {planApps.length > 0 && (
+            <p className="callout callout-bad flex gap-2 text-[12.5px] text-text">
+              <PackageX size={15} className="mt-0.5 shrink-0 text-bad" aria-hidden />
+              {planApps.length} app{planApps.length === 1 ? '' : 's'} will be uninstalled ({planApps.map((item) => item.name).join(', ')}). Reinstall them from the Microsoft Store if you change your mind.
+            </p>
+          )}
+          {planAdmin.length > 0 && !elevated && (
+            <p className="callout callout-warn flex gap-2 text-[12.5px] text-text">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-warn" aria-hidden />
+              {planAdmin.length} tweak{planAdmin.length === 1 ? '' : 's'} need administrator rights and will be skipped.
+            </p>
+          )}
+          <ul className="flex flex-col divide-y divide-[var(--border)] text-[12.5px]">
+            {plan?.items.map((item) => (
+              <li key={item.id} className="flex items-center justify-between gap-3 py-2">
+                <span className="min-w-0 truncate text-text">{item.name}</span>
+                <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted">
+                  {kindBadge(item)}
+                  {item.category}
+                </span>
               </li>
             ))}
           </ul>
-        </section>
-      )}
-
-      <ConfirmDialog
-        open={plan !== null}
-        title="Review and apply changes"
-        tone="default"
-        confirmLabel={`Apply ${plan?.items.length ?? 0} changes`}
-        busy={busy}
-        onCancel={() => setPlan(null)}
-        onConfirm={() => void apply()}
-        body={
-          plan && (
-            <div className="flex flex-col gap-2">
-              <p>These per-user settings will change. Each original value is saved first.</p>
-              <ul className="max-h-52 overflow-auto text-[13px]">
-                {plan.changes.map((change, index) => (
-                  <li
-                    key={`${change.itemId}-${change.key}-${change.valueName}-${index}`}
-                    className="border-b border-border/40 py-1"
-                  >
-                    <span className="font-medium">{plan.items[index]?.name}</span>
-                    <span className="block break-all font-mono text-muted">
-                      {change.value === 'deleteKey'
-                        ? `${change.key} → remove whole key`
-                        : `${change.key} → ${change.valueName || '(default)'} = ${change.value}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <p className="text-[13px] text-muted">Explorer may need a restart for some changes to show.</p>
-            </div>
-          )
-        }
-      />
+        </div>
+      </Dialog>
     </div>
   );
 }

@@ -1,252 +1,253 @@
-import {
-  Activity,
-  ChevronDown,
-  Eye,
-  Gauge,
-  HardDrive,
-  History,
-  ListChecks,
-  Network,
-  RefreshCw,
-  Search,
-  Settings,
-  Sparkles,
-  Trash2,
-  Zap,
-} from 'lucide-react';
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
-import type { ComponentType } from 'react';
 import { cn } from '../../lib/cn';
+import { formatBytes } from '../../lib/format';
+import { GRADE_LABEL, GRADE_TONE } from '../../lib/health';
+import { springSnappy, springSoft } from '../../lib/motion';
+import { useHealth } from '../../lib/useHealth';
+import { totalJunk, useInsights } from '../../stores/insightsStore';
+import { useUnreadCount } from '../../stores/notificationStore';
+import { useSettingsStore } from '../../stores/settingsStore';
 import { useUiStore } from '../../stores/uiStore';
 import type { ViewId } from '../../types/models';
-import { BrandMark } from '../app-shell/TitleBar';
+import { GROUP_LABEL, GROUP_ORDER, ROUTES, routeFor } from '../app-shell/routes';
+import type { RouteDef, RouteGroup } from '../app-shell/routes';
+import { Badge } from '../ui/Display';
+import { RingGauge } from '../ui/RingGauge';
+import { Tooltip } from '../ui/Tooltip';
 
-interface NavItem {
-  id: ViewId;
-  label: string;
-  icon: ComponentType<{ size?: number; className?: string }>;
+const WIDE = 248;
+const NARROW = 72;
+const PEEK_CLOSE_MS = 350;
+
+function useBadges(): Partial<Record<ViewId, string>> {
+  const unread = useUnreadCount();
+  const junk = totalJunk(useInsights((s) => s.junk));
+  const update = useInsights((s) => s.update);
+  const badges: Partial<Record<ViewId, string>> = {};
+  if (unread > 0) badges.notifications = unread > 99 ? '99+' : String(unread);
+  if (junk !== null && junk > 100 * 1024 * 1024) badges.cleaner = formatBytes(junk);
+  if (update?.available) badges.updater = 'New';
+  return badges;
 }
 
-interface NavGroup {
-  caption: string;
-  items: NavItem[];
-}
-
-const NAV_GROUPS: NavGroup[] = [
-  {
-    caption: 'Overview',
-    items: [
-      { id: 'dashboard', label: 'Dashboard', icon: Gauge },
-      { id: 'disks', label: 'Disks', icon: HardDrive },
-      { id: 'network', label: 'Network', icon: Network },
-    ],
-  },
-  {
-    caption: 'Optimize',
-    items: [
-      { id: 'cleaner', label: 'Cleaner', icon: Trash2 },
-      { id: 'startup', label: 'Startup', icon: Activity },
-      { id: 'debloat', label: 'Debloat', icon: Sparkles },
-    ],
-  },
-  {
-    caption: 'System',
-    items: [
-      { id: 'effects', label: 'Visual effects', icon: Eye },
-      { id: 'power', label: 'Power plans', icon: Zap },
-    ],
-  },
-  {
-    caption: 'Activity',
-    items: [
-      { id: 'updater', label: 'Updates', icon: RefreshCw },
-      { id: 'audit', label: 'Audit log', icon: ListChecks },
-      { id: 'changelog', label: 'Changelog', icon: History },
-    ],
-  },
-];
-
-/** Label that collapses to zero width with a fade, so width changes animate. */
-function Collapsible({
-  expanded,
-  children,
-  className,
-}: {
-  expanded: boolean;
-  children: React.ReactNode;
-  className?: string;
-}) {
+/** Text that fades out while the rail narrows, so labels never wrap mid-animation. */
+function Label({ show, children, className }: { show: boolean; children: React.ReactNode; className?: string }) {
   return (
-    <span
-      className={cn(
-        'truncate whitespace-nowrap transition-all duration-200 ease-out',
-        expanded ? 'max-w-[160px] opacity-100' : 'max-w-0 opacity-0',
-        className,
+    <AnimatePresence initial={false}>
+      {show && (
+        <motion.span
+          initial={{ opacity: 0, x: -4 }}
+          animate={{ opacity: 1, x: 0, transition: { delay: 0.06, duration: 0.16 } }}
+          exit={{ opacity: 0, transition: { duration: 0.06 } }}
+          className={cn('truncate whitespace-nowrap', className)}
+        >
+          {children}
+        </motion.span>
       )}
-    >
-      {children}
-    </span>
+    </AnimatePresence>
   );
 }
 
-export function Sidebar({ onOpenSearch }: { onOpenSearch: () => void }) {
+function NavItem({ route, expanded, active, badge, onSelect }: { route: RouteDef; expanded: boolean; active: boolean; badge: string | undefined; onSelect: () => void }) {
+  const Icon = route.icon;
+  const button = (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-current={active ? 'page' : undefined}
+      aria-label={expanded ? undefined : route.label}
+      className={cn(
+        'relative flex h-9 w-full items-center gap-3 rounded-[12px] text-left text-[13px] font-medium outline-none transition-colors',
+        expanded ? 'px-3' : 'justify-center px-0',
+        active ? 'text-text' : 'text-muted hover:bg-[var(--hover)] hover:text-text',
+      )}
+    >
+      {active && (
+        <motion.span
+          layoutId="nav-active-pill"
+          transition={springSnappy}
+          className="liquid absolute inset-0 rounded-[12px]"
+          style={{ background: 'var(--surface-2)', border: '1px solid var(--glass-border)' }}
+          aria-hidden
+        >
+          <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-accent glow-sm" />
+        </motion.span>
+      )}
+      <Icon size={17} strokeWidth={active ? 2.2 : 1.8} className={cn('relative shrink-0', active && 'text-accent')} aria-hidden />
+      <Label show={expanded} className="relative flex-1">
+        {route.label}
+      </Label>
+      {expanded && route.soon && (
+        <span className="relative rounded-full px-1.5 text-[9.5px] font-semibold uppercase tracking-wider text-faint" style={{ background: 'var(--surface-sunken)' }}>
+          Soon
+        </span>
+      )}
+      {badge && expanded && (
+        <Badge tone={route.id === 'notifications' ? 'accent' : 'neutral'} className="relative">
+          {badge}
+        </Badge>
+      )}
+      {badge && !expanded && <span className="absolute right-3 top-2 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />}
+    </button>
+  );
+  return expanded ? button : (
+    <Tooltip content={badge ? `${route.label} · ${badge}` : route.label} side="right">
+      {button}
+    </Tooltip>
+  );
+}
+
+function HealthCard({ expanded }: { expanded: boolean }) {
+  const health = useHealth();
+  const navigate = useUiStore((s) => s.navigate);
+  const loaded = useInsights((s) => s.loadedAtMs !== null);
+  return (
+    <button
+      type="button"
+      onClick={() => navigate('dashboard')}
+      aria-label={`PC health ${health.score} of 100, ${GRADE_LABEL[health.grade]}`}
+      className={cn('flex w-full items-center gap-3 rounded-[16px] p-2 text-left transition-colors hover:bg-[var(--hover)]', !expanded && 'justify-center')}
+      style={{ background: expanded ? 'var(--surface-sunken)' : undefined }}
+    >
+      <RingGauge value={loaded ? health.score : null} size={38} stroke={4.5} tone={GRADE_TONE[health.grade]} label="PC health">
+        <span className="tabular text-[11px] font-bold text-text">{loaded ? health.score : '–'}</span>
+      </RingGauge>
+      <Label show={expanded} className="flex min-w-0 flex-col">
+        <span className="text-[12px] font-semibold text-text">PC health</span>
+        <span className="text-[11px] text-muted">
+          {loaded ? `${GRADE_LABEL[health.grade]}${health.issues.length ? ` · ${health.issues.length} to fix` : ''}` : 'Checking…'}
+        </span>
+      </Label>
+    </button>
+  );
+}
+
+/**
+ * Floating glass navigation rail. Pinned wide or narrow (Settings >
+ * sidebar), and when narrow with auto-hide on it peeks open over the
+ * content on hover. The active pill glides between items.
+ */
+export function Sidebar() {
   const view = useUiStore((s) => s.view);
-  const setView = useUiStore((s) => s.setView);
-  const expanded = useUiStore((s) => s.sidebarExpanded);
-  const setExpanded = useUiStore((s) => s.setSidebarExpanded);
-  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set());
+  const navigate = useUiStore((s) => s.navigate);
+  const peek = useUiStore((s) => s.sidebarPeek);
+  const setPeek = useUiStore((s) => s.setSidebarPeek);
+  const settings = useSettingsStore((s) => s.settings);
+  const update = useSettingsStore((s) => s.update);
+  const badges = useBadges();
+  const [closedGroups, setClosedGroups] = useState<Set<RouteGroup>>(new Set());
+  const closeTimer = useRef<number | undefined>(undefined);
 
-  // Auto-close 0.7 s after the pointer leaves, so it does not snap shut
-  // while moving between the rail and a flyout.
-  const closeTimer = useRef<number | null>(null);
-  const cancelClose = () => {
-    if (closeTimer.current !== null) {
-      window.clearTimeout(closeTimer.current);
-      closeTimer.current = null;
-    }
-  };
-  const scheduleClose = () => {
-    cancelClose();
-    closeTimer.current = window.setTimeout(() => setExpanded(false), 700);
-  };
-  useEffect(() => cancelClose, []);
+  const collapsed = settings?.sidebarCollapsed ?? false;
+  const autoPeek = settings?.autoHideSidebar ?? true;
+  const expanded = !collapsed || peek;
 
-  const toggleGroup = (caption: string) => {
-    setCollapsedGroups((current) => {
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  const startPeek = () => {
+    window.clearTimeout(closeTimer.current);
+    if (collapsed && autoPeek) setPeek(true);
+  };
+  const endPeek = () => {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setPeek(false), PEEK_CLOSE_MS);
+  };
+
+  const toggleGroup = (group: RouteGroup) =>
+    setClosedGroups((current) => {
       const next = new Set(current);
-      if (next.has(caption)) next.delete(caption);
-      else next.add(caption);
+      if (next.has(group)) next.delete(group);
+      else next.add(group);
       return next;
     });
-  };
 
-  const renderItem = ({ id, label, icon: Icon }: NavItem) => {
-    const active = view === id;
-    return (
-      <button
-        key={id}
-        type="button"
-        onClick={() => setView(id)}
-        aria-current={active ? 'page' : undefined}
-        title={label}
-        className={cn(
-          'group relative flex items-center rounded-lg py-2 text-left text-[13px] transition-colors duration-150',
-          expanded ? 'gap-3 px-3' : 'justify-center px-0',
-          active
-            ? 'bg-[rgb(var(--accent-rgb)/0.08)] text-accent'
-            : 'text-muted hover:bg-surface-2 hover:text-text',
-        )}
-      >
-        <span
-          aria-hidden
-          className={cn(
-            'absolute left-0 top-1/2 h-3.5 w-[2px] -translate-y-1/2 rounded-full transition-opacity',
-            active ? 'glow-sm bg-accent opacity-100' : 'opacity-0',
-          )}
-        />
-        <Icon size={16} className="shrink-0" aria-hidden />
-        <Collapsible expanded={expanded}>{label}</Collapsible>
-      </button>
-    );
+  const select = (id: ViewId) => {
+    navigate(id);
+    setPeek(false);
   };
 
   return (
-    <nav
-      aria-label="Primary"
-      onMouseEnter={() => {
-        cancelClose();
-        setExpanded(true);
-      }}
-      onMouseLeave={scheduleClose}
-      onFocus={() => {
-        cancelClose();
-        setExpanded(true);
-      }}
-      className={cn(
-        'relative z-10 flex h-full flex-col border-r border-border bg-surface px-2.5 py-4 transition-[width] duration-200 ease-out',
-        expanded ? 'w-[228px]' : 'w-[64px]',
-      )}
-    >
-      <div
-        className={cn(
-          'mb-3 flex items-center transition-all duration-200',
-          expanded ? 'gap-3 px-2' : 'justify-center px-0',
-        )}
+    // The placeholder reserves the pinned width; the rail itself can be
+    // wider while peeking, floating over the page instead of reflowing it.
+    <motion.div className="relative shrink-0" animate={{ width: collapsed ? NARROW + 12 : WIDE + 12 }} transition={springSoft} initial={false}>
+      <motion.nav
+        aria-label="Primary"
+        initial={false}
+        animate={{ width: expanded ? WIDE : NARROW }}
+        transition={springSoft}
+        onMouseEnter={startPeek}
+        onMouseLeave={endPeek}
+        className={cn('panel glass absolute bottom-3 left-3 top-1 z-20 flex flex-col overflow-hidden p-2.5', peek && collapsed && 'glass-raised')}
+        style={{ borderRadius: 'var(--r-lg)' }}
       >
-        <BrandMark size={20} />
-        <Collapsible expanded={expanded} className="text-[13px] font-semibold tracking-tight">
-          All-in-One
-        </Collapsible>
-      </div>
-
-      {/* Global search lives in the sidebar, not the title bar. */}
-      <button
-        type="button"
-        onClick={onOpenSearch}
-        title="Search everything (Ctrl+K)"
-        aria-label="Search everything"
-        className={cn(
-          'mb-2 flex items-center rounded-lg border border-border bg-[rgb(255_255_255_/_0.02)] text-[12px] text-faint transition-colors hover:border-[var(--border-strong)] hover:text-muted',
-          expanded ? 'w-full gap-2 px-2.5 py-1.5' : 'h-8 w-8 justify-center self-center',
-        )}
-      >
-        <Search size={12} aria-hidden className="shrink-0" />
-        <Collapsible expanded={expanded}>Search…</Collapsible>
-        {expanded && (
-          <kbd className="ml-auto rounded border border-border px-1 text-[10px]">Ctrl K</kbd>
-        )}
-      </button>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden">
-        {NAV_GROUPS.map((group) => {
-          const collapsed = collapsedGroups.has(group.caption);
-          return (
-            <div key={group.caption} className="flex flex-col gap-0.5">
-              {expanded ? (
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.caption)}
-                  aria-expanded={!collapsed}
-                  className="mt-3 flex items-center justify-between rounded-md px-3 py-1 text-faint transition-colors hover:text-muted"
-                >
-                  <span className="label-caps">{group.caption}</span>
-                  <ChevronDown
-                    size={10}
-                    aria-hidden
-                    className={cn('transition-transform duration-150', collapsed && '-rotate-90')}
-                  />
-                </button>
-              ) : (
-                <div className="divider mx-2 my-2" />
-              )}
-              <div
-                className={cn(
-                  'flex flex-col gap-0.5 overflow-hidden transition-all duration-200',
-                  collapsed && expanded ? 'max-h-0 opacity-0' : 'max-h-96 opacity-100',
-                )}
-              >
-                {group.items.map(renderItem)}
+        <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-0.5">
+          {GROUP_ORDER.map((group) => {
+            const routes = ROUTES.filter((route) => route.group === group);
+            const open = !closedGroups.has(group) || !expanded;
+            return (
+              <div key={group} className="flex flex-col gap-0.5">
+                {group !== 'home' &&
+                  (expanded ? (
+                    <button
+                      type="button"
+                      onClick={() => toggleGroup(group)}
+                      aria-expanded={open}
+                      className="mt-3 flex h-6 items-center justify-between rounded-md px-3 text-faint transition-colors hover:text-muted"
+                    >
+                      <span className="label-caps">{GROUP_LABEL[group]}</span>
+                      <motion.span animate={{ rotate: open ? 0 : -90 }} transition={springSnappy}>
+                        <ChevronDown size={12} aria-hidden />
+                      </motion.span>
+                    </button>
+                  ) : (
+                    <div className="mx-auto my-2 h-px w-6" style={{ background: 'var(--border)' }} />
+                  ))}
+                <AnimatePresence initial={false}>
+                  {open && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={springSoft}
+                      className="flex flex-col gap-0.5 overflow-hidden"
+                    >
+                      {routes.map((route) => (
+                        <NavItem
+                          key={route.id}
+                          route={route}
+                          expanded={expanded}
+                          active={view === route.id}
+                          badge={badges[route.id]}
+                          onSelect={() => select(route.id)}
+                        />
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-3 flex flex-col gap-1 border-t border-border pt-3">
-        {renderItem({ id: 'settings', label: 'Settings', icon: Settings })}
-        <div
-          className={cn(
-            'flex items-center px-3 pt-2 text-[11px] text-faint transition-all duration-200',
-            expanded ? 'justify-between' : 'justify-center px-0',
-          )}
-        >
-          <Collapsible expanded={expanded}>v1.0.1</Collapsible>
-          <span className="flex items-center gap-1.5">
-            <span className="glow-dot h-1.5 w-1.5 rounded-full bg-good" aria-hidden />
-            <Collapsible expanded={expanded}>live</Collapsible>
-          </span>
+            );
+          })}
         </div>
-      </div>
-    </nav>
+
+        <div className="mt-2 flex flex-col gap-1.5 border-t border-border pt-2.5">
+          <HealthCard expanded={expanded} />
+          <NavItem route={routeFor('settings')} expanded={expanded} active={view === 'settings'} badge={undefined} onSelect={() => select('settings')} />
+          <button
+            type="button"
+            onClick={() => {
+              setPeek(false);
+              void update({ sidebarCollapsed: !collapsed });
+            }}
+            aria-label={collapsed ? 'Pin sidebar open' : 'Collapse sidebar'}
+            className={cn('flex h-8 items-center gap-3 rounded-[10px] text-[12px] text-faint transition-colors hover:bg-[var(--hover)] hover:text-text', expanded ? 'px-3' : 'justify-center')}
+          >
+            {collapsed ? <PanelLeftOpen size={16} aria-hidden /> : <PanelLeftClose size={16} aria-hidden />}
+            <Label show={expanded}>{collapsed ? 'Pin open' : 'Collapse'}</Label>
+          </button>
+        </div>
+      </motion.nav>
+    </motion.div>
   );
 }

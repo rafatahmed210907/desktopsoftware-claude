@@ -67,21 +67,32 @@ jobs:
           MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
         run: cargo run -p core-update --bin sign -- dist/SHA256SUMS
 
+      - name: Release notes from CHANGELOG.md
+        shell: pwsh
+        run: ./scripts/release-notes.ps1 -Version "${{ github.ref_name }}" -OutFile dist/RELEASE_NOTES.md
+
       - name: Smoke test portable executable
         shell: pwsh
         run: |
-          $exe = Get-ChildItem dist -Filter '*-portable.exe' | Select-Object -First 1
-          if (-not $exe) { throw 'No portable executable was packaged.' }
+          $zip = Get-ChildItem dist -Filter '*-portable.zip' | Select-Object -First 1
+          if (-not $zip) { throw 'No portable zip was packaged.' }
+          Expand-Archive $zip.FullName -DestinationPath smoke -Force
+          $exe = Get-ChildItem smoke -Recurse -Filter 'windows-all-in-one-utility.exe' | Select-Object -First 1
+          if (-not (Test-Path (Join-Path $exe.DirectoryName 'portable.flag'))) { throw 'portable.flag missing from the zip.' }
           $process = Start-Process $exe.FullName -PassThru
           Start-Sleep -Seconds 5
           if ($process.HasExited) { throw "Portable app exited early: $($process.ExitCode)" }
           Stop-Process -Id $process.Id -Force
+          $written = Get-ChildItem (Join-Path $exe.DirectoryName 'data') -Recurse -File | Where-Object { $_.Name -ne 'README.txt' }
+          if (-not $written) { throw 'Portable mode did not write into its data folder.' }
+          if (-not (Get-ChildItem dist -Filter '*-setup.exe')) { throw 'No installer was packaged.' }
 
       - name: Upload release assets
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: Windows All-in-One Utility ${{ github.ref_name }}
+          body_path: dist/RELEASE_NOTES.md
           generate_release_notes: true
           files: |
             dist/*.zip

@@ -1,7 +1,17 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Minimal capabilities for the main window. No shell or filesystem access is granted to the frontend; all privileged work goes through validated IPC commands.",
-  "windows": ["main"],
-  "permissions": ["core:default"]
+  "description": "Minimal capabilities for the main window. No shell or filesystem access is granted to the frontend; all privileged work goes through validated IPC commands. Window permissions only drive the custom title bar.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-internal-toggle-maximize",
+    "core:window:allow-is-maximized",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging"
+  ]
 }

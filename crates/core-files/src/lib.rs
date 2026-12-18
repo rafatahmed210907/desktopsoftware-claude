@@ -12,6 +12,11 @@
 //!
 //! Deletions always go through the Recycle Bin ([`delete_to_recycle_bin`]).
 
+pub mod analyze;
+pub mod duplicates;
+pub mod shell;
+pub mod walk;
+
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -122,7 +127,7 @@ pub enum FileError {
     Unsupported,
 }
 
-fn io_error(path: &Path, error: std::io::Error) -> FileError {
+pub(crate) fn io_error(path: &Path, error: std::io::Error) -> FileError {
     FileError::Io {
         path: path.display().to_string(),
         message: error.to_string(),
@@ -455,7 +460,7 @@ fn walk_subtree(
 }
 
 /// True for junctions, symlinks and other reparse points.
-fn is_reparse_point(meta: &std::fs::Metadata) -> bool {
+pub(crate) fn is_reparse_point(meta: &std::fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
@@ -469,7 +474,7 @@ fn is_reparse_point(meta: &std::fs::Metadata) -> bool {
     }
 }
 
-fn unix_ms(time: std::time::SystemTime) -> Option<i64> {
+pub(crate) fn unix_ms(time: std::time::SystemTime) -> Option<i64> {
     let since = time.duration_since(std::time::UNIX_EPOCH).ok()?;
     i64::try_from(since.as_millis()).ok()
 }
@@ -549,6 +554,16 @@ fn recycle(path: &Path) -> Result<(), FileError> {
     result.map_err(|error| FileError::ShellMessage {
         message: error.message(),
     })
+}
+
+#[cfg(test)]
+pub(crate) mod tests_support {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    /// Unique suffix for temp directories so parallel tests never collide.
+    pub fn unique() -> u64 {
+        COUNTER.fetch_add(1, Ordering::Relaxed)
+    }
 }
 
 #[cfg(test)]

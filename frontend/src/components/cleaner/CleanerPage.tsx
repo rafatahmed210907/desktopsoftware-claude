@@ -1,466 +1,260 @@
-import { FileWarning, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
+import { cn } from '../../lib/cn';
 import { formatBytes } from '../../lib/format';
+import { fadeRise, staggerChildren } from '../../lib/motion';
+import { useInsights } from '../../stores/insightsStore';
 import { notify } from '../../stores/notificationStore';
-import type { CleanPlan, CleanReport, CleanTarget, QuarantineEntry } from '../../types/maintenance';
-import { CLEAN_TARGETS } from '../../types/maintenance';
-import { ConfirmDialog } from '../common/ConfirmDialog';
+import { useUiStore } from '../../stores/uiStore';
+import { CLEAN_GROUPS, CLEAN_TARGETS } from '../../types/maintenance';
+import type { CleanPlan, CleanReport, CleanTarget } from '../../types/maintenance';
+import { AnimatedNumber } from '../ui/AnimatedNumber';
+import { Button } from '../ui/Button';
+import { Dialog } from '../ui/Dialog';
+import { Skeleton } from '../ui/Display';
+import { GlassCard } from '../ui/GlassCard';
 
-function targetLabel(target: CleanTarget): string {
-  return CLEAN_TARGETS.find((item) => item.id === target)?.label ?? target;
+/** Categories preselected after a scan: safe, regenerable, no admin needed. */
+const DEFAULT_SELECTED: CleanTarget[] = ['userTemp', 'thumbnailCache', 'chromeCache', 'edgeCache', 'braveCache', 'firefoxCache', 'operaCache', 'shaderCache', 'crashDumps'];
+
+function failedCount(report: CleanReport): number {
+  return report.receipts.filter((receipt) => receipt.status.status === 'failed').length;
 }
 
-function relativeTime(ms: number): string {
-  const seconds = Math.max(0, Math.round((Date.now() - ms) / 1000));
-  if (seconds < 60) return 'just now';
-  if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
-  if (seconds < 86400) return `${Math.round(seconds / 3600)} h ago`;
-  return new Date(ms).toLocaleDateString();
-}
-
-function statusLabel(status: CleanReport['receipts'][number]['status']): string {
-  if (typeof status === 'string') return status;
-  if ('failed' in status) return 'failed';
-  return Object.keys(status)[0] ?? 'unknown';
-}
-
-/** Summary of a set of clean reports for notifications. */
-function summarize(reports: CleanReport[]): { freed: number; failed: boolean } {
-  return {
-    freed: reports.reduce((sum, report) => sum + report.freedBytes, 0),
-    failed: reports.some((report) =>
-      report.receipts.some((receipt) => statusLabel(receipt.status) === 'failed'),
-    ),
-  };
-}
-
+/**
+ * Cleaner: scan every category in parallel, pick what to clean, review the
+ * total, then clean. Files go to quarantine (restorable for 30 days); the
+ * Recycle Bin is the one category that can't be undone, and says so.
+ */
 export function CleanerPage() {
-  const [selected, setSelected] = useState<Set<CleanTarget>>(new Set());
-  const [plan, setPlan] = useState<CleanPlan | null>(null);
-  const [batch, setBatch] = useState<CleanPlan[] | null>(null);
-  const [reports, setReports] = useState<CleanReport[]>([]);
-  const [quarantine, setQuarantine] = useState<QuarantineEntry[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [purgeOpen, setPurgeOpen] = useState(false);
-  /** Progress of a permanent delete: done of total. */
-  const [deleting, setDeleting] = useState<{ done: number; total: number } | null>(null);
+  const [plans, setPlans] = useState<Map<CleanTarget, CleanPlan>>(new Map());
+  const [scanning, setScanning] = useState<Set<CleanTarget>>(new Set());
+  const [selected, setSelected] = useState<Set<CleanTarget>>(new Set(DEFAULT_SELECTED));
+  const [elevated, setElevated] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
+  const [lastReports, setLastReports] = useState<CleanReport[] | null>(null);
+  const refreshJunk = useInsights((s) => s.refreshJunk);
+  const navigate = useUiStore((s) => s.navigate);
 
-  const refreshQuarantine = useCallback(() => {
-    invoke<QuarantineEntry[]>('quarantine_list')
-      .then(setQuarantine)
-      .catch(() => setQuarantine([]));
+  const scanOne = useCallback(async (target: CleanTarget) => {
+    setScanning((current) => new Set(current).add(target));
+    try {
+      const plan = await invoke<CleanPlan>('clean_plan', { target });
+      setPlans((current) => new Map(current).set(target, plan));
+    } catch {
+      setPlans((current) => {
+        const next = new Map(current);
+        next.delete(target);
+        return next;
+      });
+    } finally {
+      setScanning((current) => {
+        const next = new Set(current);
+        next.delete(target);
+        return next;
+      });
+    }
   }, []);
 
-  useEffect(refreshQuarantine, [refreshQuarantine]);
+  const scanAll = useCallback(() => {
+    setLastReports(null);
+    // Previews run on worker threads, so all categories measure at once.
+    CLEAN_TARGETS.forEach((target) => void scanOne(target.id));
+  }, [scanOne]);
 
-  const toggle = (id: CleanTarget) => {
+  useEffect(() => {
+    scanAll();
+    invoke<boolean>('app_is_elevated').then(setElevated).catch(() => setElevated(false));
+  }, [scanAll]);
+
+  const usable = (target: CleanTarget) => {
+    const info = CLEAN_TARGETS.find((item) => item.id === target);
+    const plan = plans.get(target);
+    return Boolean(info && plan && plan.totalBytes > 0 && (!info.admin || elevated));
+  };
+
+  const chosen = [...selected].filter(usable);
+  const chosenBytes = chosen.reduce((sum, target) => sum + (plans.get(target)?.totalBytes ?? 0), 0);
+  const foundBytes = [...plans.values()].reduce((sum, plan) => sum + plan.totalBytes, 0);
+  const busyScanning = scanning.size > 0;
+
+  const toggle = (target: CleanTarget) =>
     setSelected((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(target)) next.delete(target);
+      else next.add(target);
       return next;
     });
-  };
 
-  const publishReports = (results: CleanReport[]) => {
-    setReports(results);
-    const { freed, failed } = summarize(results);
-    if (failed) {
-      notify('high', 'Cleaning finished with errors', 'Some items could not be removed - check the report below.');
-    } else {
-      notify('low', 'Cleaning complete', `${formatBytes(freed)} reclaimed.`);
-    }
-  };
-
-  const preview = async (target: CleanTarget) => {
-    setBusy(true);
-    setError(null);
-    setReports([]);
-    try {
-      setPlan(await invoke<CleanPlan>('clean_plan', { target }));
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const confirm = async () => {
-    if (!plan) return;
-    setBusy(true);
-    try {
-      const result = await invoke<CleanReport>('clean_execute', { planId: plan.planId });
-      publishReports([result]);
-      setPlan(null);
-      refreshQuarantine();
-    } catch (err) {
-      setError(String(err));
-      notify('high', 'Cleaning failed', String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const previewBatch = async () => {
-    const targets = CLEAN_TARGETS.filter((item) => selected.has(item.id));
-    if (targets.length === 0) return;
-    setBusy(true);
-    setError(null);
-    setReports([]);
-    try {
-      const plans: CleanPlan[] = [];
-      for (const item of targets) {
-        plans.push(await invoke<CleanPlan>('clean_plan', { target: item.id }));
-      }
-      setBatch(plans);
-    } catch (err) {
-      setError(String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const confirmBatch = async () => {
-    if (!batch) return;
-    setBusy(true);
-    const results: CleanReport[] = [];
-    try {
-      for (const item of batch) {
-        results.push(await invoke<CleanReport>('clean_execute', { planId: item.planId }));
-      }
-      publishReports(results);
-      setBatch(null);
-      refreshQuarantine();
-    } catch (err) {
-      setError(String(err));
-      notify('high', 'Batch cleaning failed', String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const restore = async (id: string) => {
-    try {
-      await invoke('quarantine_restore', { id });
-      notify('low', 'File restored', 'It is back at its original location.');
-      refreshQuarantine();
-    } catch (err) {
-      setError(String(err));
-      notify('high', 'Restore failed', String(err));
-    }
-  };
-
-  const deleteEntry = async (entry: QuarantineEntry) => {
-    try {
-      await invoke('quarantine_delete', { id: entry.id });
-      notify('medium', 'Quarantined file deleted', formatBytes(entry.sizeBytes));
-      refreshQuarantine();
-    } catch (err) {
-      setError(String(err));
-      notify('high', 'Delete failed', String(err));
-    }
-  };
-
-  /** Deletes everything with visible progress (done / total, percent). */
-  const purgeQuarantine = async () => {
-    setPurgeOpen(false);
-    const entries = [...quarantine];
-    if (entries.length === 0) return;
-    setDeleting({ done: 0, total: entries.length });
-    let failures = 0;
-    for (const [index, entry] of entries.entries()) {
+  const clean = async () => {
+    setCleaning(true);
+    const reports: CleanReport[] = [];
+    // One job per category: each gets its own progress toast and Undo.
+    for (const target of chosen) {
+      const plan = plans.get(target);
+      if (!plan) continue;
       try {
-        await invoke('quarantine_delete', { id: entry.id });
-      } catch {
-        failures += 1;
+        reports.push(await invoke<CleanReport>('clean_execute', { planId: plan.planId }));
+      } catch (err) {
+        notify('high', `Could not clean ${CLEAN_TARGETS.find((item) => item.id === target)?.label}`, String(err));
       }
-      setDeleting({ done: index + 1, total: entries.length });
     }
-    setDeleting(null);
-    refreshQuarantine();
-    if (failures > 0) {
-      notify('medium', 'Quarantine emptied with errors', `${failures} item(s) could not be deleted.`);
-    } else {
-      notify('medium', 'Quarantine emptied', `${entries.length} item(s) deleted permanently.`);
-    }
+    setCleaning(false);
+    setReviewing(false);
+    setLastReports(reports);
+    scanAll();
+    void refreshJunk();
   };
 
-  const selectedTargets = CLEAN_TARGETS.filter((item) => selected.has(item.id));
-  const deletePercent = deleting ? Math.round((deleting.done / Math.max(deleting.total, 1)) * 100) : 0;
+  const freed = lastReports?.reduce((sum, report) => sum + report.freedBytes, 0) ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
-      {error && (
-        <div role="alert" className="callout callout-bad text-[14px]">
-          {error}
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {CLEAN_TARGETS.map((item) => (
-          <section key={item.id} className="panel glass flex flex-col gap-3 p-5" aria-label={item.label}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-[13px] font-medium">{item.label}</h2>
-                <p className="mt-1 text-[12px] text-muted">{item.description}</p>
-              </div>
-              <label className="flex shrink-0 items-center gap-2 text-[12px] text-muted">
-                <input
-                  type="checkbox"
-                  checked={selected.has(item.id)}
-                  onChange={() => toggle(item.id)}
-                  aria-label={`Select ${item.label} for batch cleaning`}
-                />
-                select
-              </label>
-            </div>
-            {item.admin && (
-              <p className="text-[12px]" style={{ color: 'var(--warn)' }}>
-                Needs administrator rights; items it cannot access are skipped.
-              </p>
-            )}
-            <button
-              type="button"
-              className="btn-ghost mt-auto self-start"
-              onClick={() => void preview(item.id)}
-              disabled={busy}
-            >
-              Preview
-            </button>
-          </section>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className="btn-primary glow-sm"
-          disabled={busy || selectedTargets.length === 0}
-          onClick={() => void previewBatch()}
-        >
-          <Trash2 size={15} aria-hidden /> Clean selected ({selectedTargets.length})
-        </button>
-        <span className="flex items-center gap-1.5 text-[12.5px] text-muted">
-          <ShieldCheck size={13} aria-hidden /> Files are quarantined for 30 days and can be
-          restored.
-        </span>
-      </div>
-
-      {reports.length > 0 && (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {reports.map((report) => {
-            const failed = report.receipts.filter(
-              (receipt) => statusLabel(receipt.status) === 'failed',
-            ).length;
-            return (
-              <section
-                key={report.planId}
-                className="panel glass flex flex-col gap-2 p-4"
-                aria-label="Clean result"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-[13.5px] font-medium">{targetLabel(report.target)}</h2>
-                  <span
-                    className="rounded border px-1.5 text-[10px] uppercase"
-                    style={{
-                      color: failed > 0 ? 'var(--bad)' : 'var(--good)',
-                      borderColor: failed > 0 ? 'var(--bad)' : 'var(--good)',
-                    }}
-                  >
-                    {failed > 0 ? `${failed} failed` : 'done'}
-                  </span>
-                </div>
-                <p className="text-[12px] text-muted">
-                  Freed {formatBytes(report.freedBytes)} · {report.receipts.length} items
-                </p>
-                <ul className="max-h-32 overflow-auto text-[11.5px]">
-                  {report.receipts.slice(0, 60).map((receipt, index) => (
-                    <li
-                      key={`${receipt.path}-${index}`}
-                      className="flex justify-between gap-3 border-b border-border/40 py-0.5"
-                    >
-                      <span className="truncate font-mono">{receipt.path}</span>
-                      <span
-                        className="shrink-0"
-                        style={{
-                          color:
-                            statusLabel(receipt.status) === 'failed' ? 'var(--bad)' : 'var(--good)',
-                        }}
-                      >
-                        {statusLabel(receipt.status)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            );
-          })}
-        </div>
-      )}
-
-      <section className="panel glass p-5" aria-label="Quarantine">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[13px] font-medium">Quarantine</h2>
-            <p className="mt-1 text-[12px] text-muted">
-              Recently cleaned files, restorable until they expire.
+      <GlassCard liquid className="overflow-hidden">
+        <div className="pointer-events-none absolute -right-10 -top-24 h-64 w-64 rounded-full opacity-50 blur-3xl" style={{ background: 'rgb(var(--accent-rgb) / 0.35)' }} aria-hidden />
+        <div className="relative flex flex-wrap items-center gap-6">
+          <div className="min-w-0 flex-1">
+            <p className="label-caps">{busyScanning ? 'Scanning…' : 'Found'}</p>
+            <p className="tabular mt-1 font-display text-[40px] font-bold leading-none tracking-tight text-text">
+              <AnimatedNumber value={foundBytes} format={(value) => formatBytes(value)} />
+            </p>
+            <p className="mt-2 text-[12.5px] text-muted">
+              {chosen.length} of {CLEAN_TARGETS.length} categories selected ·{' '}
+              <span className="font-semibold text-text">{formatBytes(chosenBytes)}</span> will be cleaned. Files are quarantined for 30 days first.
             </p>
           </div>
-          {quarantine.length > 0 && (
-            <button
-              type="button"
-              className="btn-ghost"
-              disabled={deleting !== null}
-              onClick={() => setPurgeOpen(true)}
-            >
-              <Trash2 size={12} aria-hidden /> Empty quarantine
-            </button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            <Button variant="ghost" icon={RefreshCw} loading={busyScanning} onClick={scanAll}>
+              Rescan
+            </Button>
+            <Button variant="primary" size="lg" icon={Sparkles} disabled={chosen.length === 0 || busyScanning} onClick={() => setReviewing(true)}>
+              Clean {formatBytes(chosenBytes)}
+            </Button>
+          </div>
         </div>
-
-        {/* Permanent-delete progress */}
-        {deleting && (
-          <div className="mt-3" role="status" aria-live="polite">
-            <div className="flex items-center justify-between text-[12px] text-muted">
-              <span className="flex items-center gap-2">
-                <Trash2 size={12} className="animate-pulse" aria-hidden />
-                Deleting… {deleting.done} of {deleting.total}
-              </span>
-              <span className="numeric">{deletePercent}%</span>
-            </div>
-            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-surface-2">
-              <div
-                className="h-full rounded-full bg-[var(--bad)] transition-[width] duration-200"
-                style={{ width: `${deletePercent}%` }}
-              />
-            </div>
-          </div>
+        {lastReports && (
+          <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="callout callout-good relative mt-4 flex items-center gap-2 text-[12.5px] text-text">
+            <Check size={14} className="text-good" aria-hidden />
+            Cleaned {formatBytes(freed)}. Changed your mind?
+            <button type="button" className="font-semibold text-accent underline-offset-2 hover:underline" onClick={() => navigate('quarantine')}>
+              Restore from quarantine
+            </button>
+          </motion.p>
         )}
+      </GlassCard>
 
-        {quarantine.length === 0 ? (
-          <p className="mt-3 text-[14px] text-muted">Nothing in quarantine.</p>
-        ) : (
-          <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {quarantine.slice(0, 60).map((entry) => (
-              <article
-                key={entry.id}
-                className="flex flex-col gap-2 rounded-xl border border-border bg-[rgb(255_255_255_/_0.015)] p-3"
-              >
-                <div className="flex items-start gap-2">
-                  <FileWarning size={13} className="mt-0.5 shrink-0 text-muted" aria-hidden />
-                  <p className="min-w-0 break-all font-mono text-[11.5px] leading-snug" title={entry.originalPath}>
-                    {entry.originalPath}
-                  </p>
-                </div>
-                <div className="flex items-center justify-between gap-2 border-t border-border/50 pt-2 text-[11px] text-muted">
-                  <span className="numeric">
-                    {formatBytes(entry.sizeBytes)} · {relativeTime(entry.quarantinedAtMs)}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      className="rounded-md p-1 text-muted transition-colors hover:bg-surface-2 hover:text-text"
-                      title="Restore"
-                      aria-label={`Restore ${entry.originalPath}`}
-                      onClick={() => void restore(entry.id)}
-                    >
-                      <RotateCcw size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-md p-1 text-muted transition-colors hover:bg-surface-2 hover:text-[color:var(--bad)]"
-                      title="Delete permanently"
-                      aria-label={`Delete ${entry.originalPath} permanently`}
-                      disabled={deleting !== null}
-                      onClick={() => void deleteEntry(entry)}
-                    >
-                      <Trash2 size={12} />
-                    </button>
-                  </span>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
+      {!elevated && (
+        <p className="callout callout-warn flex items-center gap-2 text-[12.5px] text-text">
+          <ShieldAlert size={14} className="text-warn" aria-hidden />
+          Categories marked with a shield need administrator rights. Use the Standard badge in the title bar to restart as administrator.
+        </p>
+      )}
 
-      <ConfirmDialog
-        open={plan !== null}
-        title={`Clean ${plan ? targetLabel(plan.target) : ''}?`}
-        tone={plan?.target === 'recycleBin' ? 'danger' : 'default'}
-        confirmLabel={
-          plan?.target === 'recycleBin' ? 'Empty Recycle Bin' : `Clean ${plan ? formatBytes(plan.totalBytes) : ''}`
-        }
-        busy={busy}
-        onCancel={() => setPlan(null)}
-        onConfirm={() => void confirm()}
-        body={
-          plan && (
-            <div className="flex flex-col gap-2">
-              <p>
-                {plan.files.length} files, {formatBytes(plan.totalBytes)}.
-                {plan.target !== 'recycleBin' && ' They are moved to quarantine, not deleted permanently.'}
-              </p>
-              {plan.skipped.length > 0 && (
-                <p className="text-[13px]">
-                  {plan.skipped.length} items skipped (too recent, locked, or not safe to touch).
-                </p>
-              )}
-              <ul className="max-h-40 overflow-auto font-mono text-[13px]">
-                {plan.files.slice(0, 50).map((file) => (
-                  <li key={file.path} className="truncate">
-                    {file.path}
-                  </li>
-                ))}
-                {plan.files.length > 50 && <li>… and {plan.files.length - 50} more</li>}
-              </ul>
+      {CLEAN_GROUPS.map((group) => {
+        const targets = CLEAN_TARGETS.filter((target) => target.group === group.id);
+        const groupBytes = targets.reduce((sum, target) => sum + (plans.get(target.id)?.totalBytes ?? 0), 0);
+        return (
+          <section key={group.id} aria-label={group.label} className="flex flex-col gap-2.5">
+            <div className="flex items-baseline justify-between px-1">
+              <div>
+                <h2 className="text-[14px] font-semibold text-text">{group.label}</h2>
+                <p className="text-[12px] text-muted">{group.description}</p>
+              </div>
+              <span className="tabular text-[12.5px] font-semibold text-muted">{formatBytes(groupBytes)}</span>
             </div>
-          )
-        }
-      />
+            <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {targets.map((target) => {
+                const plan = plans.get(target.id);
+                const locked = target.admin && !elevated;
+                const empty = plan !== undefined && plan.totalBytes === 0;
+                const checked = selected.has(target.id) && !locked && !empty;
+                const running = plan?.runningApps ?? [];
+                return (
+                  <motion.label
+                    key={target.id}
+                    variants={fadeRise}
+                    className={cn(
+                      'panel glass flex cursor-pointer items-start gap-3 p-4 transition-shadow',
+                      checked && 'ring-2 ring-[rgb(var(--accent-rgb)/0.45)]',
+                      (locked || empty) && 'cursor-default opacity-70',
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={checked}
+                      disabled={locked || empty}
+                      onChange={() => toggle(target.id)}
+                      aria-label={`Clean ${target.label}`}
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-[13px] font-semibold text-text">
+                        {target.label}
+                        {target.admin && (elevated ? <ShieldCheck size={13} className="text-good" aria-label="Runs as administrator" /> : <ShieldAlert size={13} className="text-warn" aria-label="Needs administrator" />)}
+                      </span>
+                      <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">{target.description}</span>
+                      {running.length > 0 && (
+                        <span className="mt-1.5 flex items-center gap-1 text-[11.5px] font-medium text-warn">
+                          <AlertTriangle size={12} aria-hidden /> Close {running.join(', ')} for a full clean
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0 text-right">
+                      {scanning.has(target.id) && !plan ? (
+                        <Skeleton className="h-4 w-14" />
+                      ) : (
+                        <span className={cn('tabular text-[13px] font-bold', empty ? 'text-faint' : 'text-text')}>{plan ? formatBytes(plan.totalBytes) : '–'}</span>
+                      )}
+                      {plan && plan.files.length > 0 && <span className="tabular block text-[10.5px] text-faint">{plan.files.length.toLocaleString()} files</span>}
+                    </span>
+                  </motion.label>
+                );
+              })}
+            </motion.div>
+          </section>
+        );
+      })}
 
-      <ConfirmDialog
-        open={batch !== null}
-        title={`Clean ${batch?.length ?? 0} categories?`}
-        tone={batch?.some((item) => item.target === 'recycleBin') ? 'danger' : 'default'}
-        confirmLabel="Clean all"
-        busy={busy}
-        onCancel={() => setBatch(null)}
-        onConfirm={() => void confirmBatch()}
-        body={
-          <div className="flex flex-col gap-2">
-            <p>Every selected category runs in order. Files go to quarantine where possible.</p>
-            <ul className="text-[13px]">
-              {batch?.map((item) => (
-                <li key={item.planId} className="flex justify-between border-b border-border/40 py-1">
-                  <span>{targetLabel(item.target)}</span>
-                  <span className="text-muted">
-                    {item.files.length} files · {formatBytes(item.totalBytes)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
+      <Dialog
+        open={reviewing}
+        onClose={() => setReviewing(false)}
+        busy={cleaning}
+        width="md"
+        title={`Clean ${formatBytes(chosenBytes)}?`}
+        description="Files move to quarantine first, so you can restore anything for 30 days. Files modified in the last hour and files in use are skipped."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setReviewing(false)} disabled={cleaning}>
+              Cancel
+            </Button>
+            <Button variant="primary" icon={Trash2} loading={cleaning} onClick={() => void clean()}>
+              Clean now
+            </Button>
+          </>
         }
-      />
-
-      <ConfirmDialog
-        open={purgeOpen}
-        title="Empty the quarantine?"
-        tone="danger"
-        confirmLabel="Delete permanently"
-        busy={busy}
-        onCancel={() => setPurgeOpen(false)}
-        onConfirm={() => void purgeQuarantine()}
-        body={
-          <p>
-            {quarantine.length} quarantined item{quarantine.length === 1 ? '' : 's'} will be deleted
-            permanently. They can no longer be restored.
-          </p>
-        }
-      />
+      >
+        <ul className="flex flex-col divide-y divide-[var(--border)] text-[12.5px]">
+          {chosen.map((target) => {
+            const info = CLEAN_TARGETS.find((item) => item.id === target);
+            const plan = plans.get(target);
+            return (
+              <li key={target} className="flex items-center justify-between gap-3 py-2">
+                <span className="text-text">
+                  {info?.label}
+                  {target === 'recycleBin' && <span className="ml-2 text-[11px] font-semibold text-bad">not restorable</span>}
+                </span>
+                <span className="tabular font-semibold text-text">{formatBytes(plan?.totalBytes ?? 0)}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </Dialog>
+      {lastReports && lastReports.some((report) => failedCount(report) > 0) && (
+        <p className="text-[11.5px] text-faint">Some files were in use or protected and were left in place; they'll be picked up next time.</p>
+      )}
     </div>
   );
 }

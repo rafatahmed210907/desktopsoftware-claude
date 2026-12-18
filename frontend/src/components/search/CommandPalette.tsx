@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '../../lib/bridge';
 import { fuzzyScore } from '../../lib/fuzzy';
 import { useUiStore } from '../../stores/uiStore';
+import { GROUP_LABEL, ROUTES } from '../app-shell/routes';
 import type { DiskInfo } from '../../types/metrics';
 import type { DebloatItem, StartupEntry } from '../../types/maintenance';
 import type { ViewId } from '../../types/models';
@@ -17,19 +18,13 @@ interface SearchResult {
   pendingSearch?: string;
 }
 
-const PAGES: SearchResult[] = [
-  { id: 'page-dashboard', title: 'Dashboard', trail: 'Home / Dashboard', keywords: 'home overview metrics welcome', view: 'dashboard' },
-  { id: 'page-disks', title: 'Disks & explorer', trail: 'Workspace / Disks', keywords: 'storage smart health files folders tree size', view: 'disks' },
-  { id: 'page-cleaner', title: 'Cleaner', trail: 'Optimize / Cleaner', keywords: 'clean temp prefetch recycle bin quarantine', view: 'cleaner' },
-  { id: 'page-startup', title: 'Startup apps', trail: 'Optimize / Startup', keywords: 'startup boot autorun task manager', view: 'startup' },
-  { id: 'page-debloat', title: 'Debloat', trail: 'Optimize / Debloat', keywords: 'telemetry tweaks privacy ads appx', view: 'debloat' },
-  { id: 'page-effects', title: 'Visual effects', trail: 'System / Performance options', keywords: 'animations appearance performance options transparency', view: 'effects' },
-  { id: 'page-power', title: 'Power plans', trail: 'System / Power', keywords: 'powercfg battery performance ultimate active', view: 'power' },
-  { id: 'page-updates', title: 'Updates', trail: 'Activity / Updates', keywords: 'updater version check release', view: 'updater' },
-  { id: 'page-audit', title: 'Audit log', trail: 'Activity / Audit', keywords: 'history log actions outcomes', view: 'audit' },
-  { id: 'page-changelog', title: 'Changelog', trail: 'Activity / Changelog', keywords: "what's new release notes version", view: 'changelog' },
-  { id: 'page-settings', title: 'Settings', trail: 'Workspace / Settings', keywords: 'preferences theme admin elevation data', view: 'settings' },
-];
+const PAGES: SearchResult[] = ROUTES.map((route) => ({
+  id: `page-${route.id}`,
+  title: route.label,
+  trail: `${GROUP_LABEL[route.group]} / ${route.label}`,
+  keywords: `${route.keywords} ${route.sub}`,
+  view: route.id,
+}));
 
 function bestScore(query: string, result: SearchResult): number {
   return Math.max(
