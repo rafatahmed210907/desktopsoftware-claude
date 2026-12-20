@@ -62,8 +62,10 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
 
-      - name: Build release binary
-        run: cargo build --release --features custom-protocol
+      - name: Build release binaries
+        run: |
+          cargo build --release --features custom-protocol
+          cargo build --release -p utility-updater
         env:
           UPDATE_PUBLIC_KEY_HEX: ${{ secrets.UPDATE_PUBLIC_KEY_HEX }}
 
@@ -102,6 +104,7 @@ jobs:
           Expand-Archive $zip.FullName -DestinationPath smoke -Force
           $exe = Get-ChildItem smoke -Recurse -Filter 'windows-all-in-one-utility.exe' | Select-Object -First 1
           if (-not (Test-Path (Join-Path $exe.DirectoryName 'portable.flag'))) { throw 'portable.flag missing from the zip.' }
+          if (-not (Test-Path (Join-Path $exe.DirectoryName 'utility-updater.exe'))) { throw 'utility-updater.exe missing from the zip.' }
           $process = Start-Process $exe.FullName -PassThru
           Start-Sleep -Seconds 5
           if ($process.HasExited) { throw "Portable app exited early: $($process.ExitCode)" }

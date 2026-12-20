@@ -33,6 +33,8 @@ export interface UpdaterInfo {
   signingConfigured: boolean;
   channel: UpdateChannel;
   staged: 'installer' | 'executable' | null;
+  /** Utility Updater ships next to the app and can install the update. */
+  updaterAvailable: boolean;
 }
 
 export const RELEASES_URL = 'https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest';

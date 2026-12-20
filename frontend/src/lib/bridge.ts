@@ -206,7 +206,9 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
         requiresAdmin: false,
       } as T;
     case 'updater_info':
-      return { currentVersion: '1.1.0', installKind: 'installed', signingConfigured: true, channel: 'stable', staged: null } as T;
+      return { currentVersion: '1.1.0', installKind: 'installed', signingConfigured: true, channel: 'stable', staged: null, updaterAvailable: true } as T;
+    case 'updater_launch':
+      return null as T;
     case 'updater_check':
       // ?mockBridge=1&mockUpdate=1 previews the update prompt.
       if (new URLSearchParams(window.location.search).has('mockUpdate')) {

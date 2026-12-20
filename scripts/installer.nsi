@@ -1,7 +1,7 @@
 ; Windows All-in-One Utility - per-user setup wizard.
 ;
 ; Built by scripts/package-release.ps1:
-;   makensis /DVERSION=1.2.3 /DSOURCE_EXE=...\app.exe /DROOT=<repo> /DOUT_FILE=...\setup.exe installer.nsi
+;   makensis /DVERSION=1.2.3 /DSOURCE_EXE=...\app.exe /DUPDATER_EXE=...\utility-updater.exe /DROOT=<repo> /DOUT_FILE=...\setup.exe installer.nsi
 ;
 ; - Installs per user (no admin) to %LOCALAPPDATA%\Programs\WindowsAllInOneUtility.
 ; - Finish page: Launch now, Create a desktop shortcut, Start with Windows.
@@ -17,6 +17,9 @@ SetCompressor /SOLID lzma
 !endif
 !ifndef SOURCE_EXE
   !error "Pass /DSOURCE_EXE=path\to\windows-all-in-one-utility.exe"
+!endif
+!ifndef UPDATER_EXE
+  !error "Pass /DUPDATER_EXE=path\to\utility-updater.exe"
 !endif
 !ifndef ROOT
   !error "Pass /DROOT=path\to\repository"
@@ -88,6 +91,24 @@ Var Relaunch
 
 ; -- Running instance --------------------------------------------------------
 
+; Utility Updater starts this setup and then exits. Wait for it, so its exe
+; can be replaced (a running exe can't be overwritten).
+!macro WAIT_FOR_UPDATER
+  StrCpy $1 0
+  ${Do}
+    nsExec::Exec 'cmd /c tasklist /FI "IMAGENAME eq utility-updater.exe" /NH | find /I "utility-updater.exe"'
+    Pop $0
+    ${If} $0 != 0
+      ${Break}
+    ${EndIf}
+    IntOp $1 $1 + 1
+    ${If} $1 > 30
+      ${Break}
+    ${EndIf}
+    Sleep 500
+  ${Loop}
+!macroend
+
 !macro CLOSE_RUNNING_APP
   ; find's exit code is 0 when the exe is listed (independent of the
   ; Windows display language, unlike tasklist's own messages).
@@ -122,11 +143,14 @@ FunctionEnd
 Section "Install"
   SetOutPath "$INSTDIR"
   File "/oname=${APP_EXE}" "${SOURCE_EXE}"
+  !insertmacro WAIT_FOR_UPDATER
+  File "/oname=utility-updater.exe" "${UPDATER_EXE}"
   File "/oname=app.ico" "${ROOT}\crates\app\icons\icon.ico"
   File "/oname=LICENSE.txt" "${ROOT}\LICENSE"
   WriteUninstaller "$INSTDIR\uninstall.exe"
 
   CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+  CreateShortcut "$SMPROGRAMS\Update ${APP_NAME}.lnk" "$INSTDIR\utility-updater.exe" "" "$INSTDIR\${APP_EXE}" 0
 
   ; Toast notifications show the app's name and icon for this ID.
   WriteRegStr HKCU "Software\Classes\AppUserModelId\${APP_ID}" "DisplayName" "${APP_NAME}"
@@ -199,12 +223,15 @@ Section "Uninstall"
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\windows-all-in-one-utility.update.exe"
   Delete "$INSTDIR\windows-all-in-one-utility.old.exe"
+  Delete "$INSTDIR\utility-updater.exe"
+  Delete "$INSTDIR\utility-updater.old.exe"
   Delete "$INSTDIR\app.ico"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\uninstall.exe"
   RMDir "$INSTDIR"
 
   Delete "$SMPROGRAMS\${APP_NAME}.lnk"
+  Delete "$SMPROGRAMS\Update ${APP_NAME}.lnk"
   Delete "$DESKTOP\${APP_NAME}.lnk"
   DeleteRegValue HKCU "${RUN_KEY}" "${RUN_VALUE}"
   DeleteRegKey HKCU "Software\Classes\AppUserModelId\${APP_ID}"

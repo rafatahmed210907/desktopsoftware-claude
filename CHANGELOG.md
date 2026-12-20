@@ -4,6 +4,23 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Utility Updater (`utility-updater.exe`), a small separate program that
+  ships with the app. "Update now" hands the update to it: it downloads the
+  new version with progress, verifies its signature and checksum, installs
+  it (setup for installed copies, file replacement that keeps the data
+  folder for portable ones) and reopens the app. It can also be run on its
+  own from the Start menu ("Update Windows All-in-One Utility").
+
+### Fixed
+
+- Every build can now verify updates: the update public key is built in
+  (CI can still override it), so a build without the CI secret no longer
+  falls back to "open the release page".
+
 ## [1.2.1] - 2026-12-20
 
 ### Changed

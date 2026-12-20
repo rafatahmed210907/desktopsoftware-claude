@@ -2,6 +2,7 @@
 # then writes SHA256SUMS over both (the release workflow signs it).
 #
 # Requires: frontend built, `cargo build --release --features custom-protocol`,
+# `cargo build --release -p utility-updater`,
 # and NSIS (makensis on PATH, or unpacked under .tools/nsis-*).
 param([Parameter(Mandatory = $true)][string]$Version)
 
@@ -9,6 +10,8 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $exe = Join-Path $root 'target/release/windows-all-in-one-utility.exe'
 if (-not (Test-Path $exe)) { throw "Build the release binary first: $exe" }
+$updater = Join-Path $root 'target/release/utility-updater.exe'
+if (-not (Test-Path $updater)) { throw "Build Utility Updater first (cargo build --release -p utility-updater): $updater" }
 
 $clean = $Version.TrimStart('v')
 $dist = Join-Path $root 'dist'
@@ -23,6 +26,7 @@ $stage = Join-Path $dist $portableName
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'data') | Out-Null
 Copy-Item $exe (Join-Path $stage 'windows-all-in-one-utility.exe')
+Copy-Item $updater (Join-Path $stage 'utility-updater.exe')
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 @"
 This file makes Windows All-in-One Utility run in portable mode.
@@ -35,8 +39,9 @@ Windows All-in-One Utility $clean (portable)
 
 Run windows-all-in-one-utility.exe. Nothing is installed; everything the app
 stores goes into the data folder. To move it, move the whole folder.
-Updates: the app checks GitHub Releases and replaces its own exe after you
-confirm (signed and checksum-verified).
+Updates: the app checks GitHub Releases. Update now (or running
+utility-updater.exe) downloads the new version, verifies its signature and
+checksum, replaces the app files and keeps the data folder.
 "@ | Set-Content (Join-Path $stage 'README.txt') -Encoding utf8
 "App data for portable mode lives here." | Set-Content (Join-Path $stage 'data/README.txt') -Encoding utf8
 Compress-Archive -Path $stage -DestinationPath (Join-Path $dist "$portableName.zip") -Force
@@ -53,7 +58,7 @@ if (-not $makensis) {
 }
 $setup = Join-Path $dist "windows-all-in-one-utility-$clean-setup.exe"
 if ($makensis) {
-  & $makensis /V2 "/DVERSION=$clean" "/DSOURCE_EXE=$exe" "/DROOT=$root" "/DOUT_FILE=$setup" (Join-Path $root 'scripts/installer.nsi')
+  & $makensis /V2 "/DVERSION=$clean" "/DSOURCE_EXE=$exe" "/DUPDATER_EXE=$updater" "/DROOT=$root" "/DOUT_FILE=$setup" (Join-Path $root 'scripts/installer.nsi')
   if ($LASTEXITCODE -ne 0) { throw "makensis failed with $LASTEXITCODE" }
 } else {
   Write-Warning 'makensis not found (PATH or .tools/nsis-*); skipping the installer.'

@@ -1,4 +1,4 @@
-import { Download, ExternalLink, RotateCw, ShieldAlert } from 'lucide-react';
+import { Download, ExternalLink, RotateCw, ShieldAlert, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { invoke } from '../../lib/bridge';
 import { formatBytes } from '../../lib/format';
@@ -35,6 +35,18 @@ export function useUpdateFlow(info: UpdateInfo | null, updater: UpdaterInfo | nu
     }
   };
 
+  // Utility Updater: downloads, verifies, installs and reopens the app.
+  const launchUpdater = async () => {
+    setError(null);
+    setStep('downloading');
+    try {
+      await invoke('updater_launch');
+    } catch (err) {
+      setError(String(err).replace(/^.*?: /, ''));
+      setStep('offer');
+    }
+  };
+
   const install = async () => {
     setError(null);
     try {
@@ -45,6 +57,7 @@ export function useUpdateFlow(info: UpdateInfo | null, updater: UpdaterInfo | nu
   };
 
   const signed = updater?.signingConfigured === true;
+  const viaUpdater = signed && updater?.updaterAvailable === true;
   const size = info ? downloadSize(info, updater) : 0;
 
   const status = (
@@ -55,7 +68,10 @@ export function useUpdateFlow(info: UpdateInfo | null, updater: UpdaterInfo | nu
           No signing key is configured in this build, so it can't verify downloads and won't install them. Get the new version from the release page instead.
         </p>
       )}
-      {step === 'downloading' && (
+      {viaUpdater && step === 'offer' && (
+        <p className="text-[12px] text-muted">Utility Updater downloads and verifies the new version, installs it and reopens the app. It takes about a minute.</p>
+      )}
+      {step === 'downloading' && !viaUpdater && (
         <div className="flex flex-col gap-1.5" aria-live="polite">
           <ProgressBar value={null} tone="accent" label="Downloading update" />
           <p className="text-[11.5px] text-muted">Downloading {formatBytes(size)} and checking its signature…</p>
@@ -78,6 +94,10 @@ export function useUpdateFlow(info: UpdateInfo | null, updater: UpdaterInfo | nu
   const primary = !signed ? (
     <Button variant="primary" icon={ExternalLink} onClick={() => void invoke('file_open', { path: RELEASES_URL }).catch(() => {})}>
       Open release page
+    </Button>
+  ) : viaUpdater ? (
+    <Button variant="primary" icon={Sparkles} loading={step === 'downloading'} onClick={() => void launchUpdater()}>
+      Update now{size ? ` (${formatBytes(size)})` : ''}
     </Button>
   ) : step === 'ready' ? (
     <Button variant="primary" icon={RotateCw} onClick={() => void install()}>

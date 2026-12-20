@@ -75,6 +75,20 @@ impl GithubSource {
         key_hex: Option<&str>,
         dir: &Path,
     ) -> Result<PathBuf, UpdateError> {
+        self.stage_asset_with_progress(info, name, url, key_hex, dir, &mut |_, _| {})
+    }
+
+    /// Same as [`GithubSource::stage_asset`], reporting `(downloaded, total)`
+    /// bytes while the asset downloads (`total` is 0 when unknown).
+    pub fn stage_asset_with_progress(
+        &self,
+        info: &UpdateInfo,
+        name: &str,
+        url: &str,
+        key_hex: Option<&str>,
+        dir: &Path,
+        progress: &mut dyn FnMut(u64, u64),
+    ) -> Result<PathBuf, UpdateError> {
         let checksums_url = info
             .checksums_url
             .as_deref()
@@ -85,7 +99,7 @@ impl GithubSource {
         let checksums = self.fetch(checksums_url)?;
         let signature = String::from_utf8(self.fetch(signature_url)?)
             .map_err(|e| UpdateError::Signature(e.to_string()))?;
-        download_verified(
+        download_verified_with_progress(
             &self.client,
             url,
             name,
@@ -93,6 +107,7 @@ impl GithubSource {
             signature.trim(),
             key_hex,
             dir,
+            progress,
         )
     }
 }
@@ -152,6 +167,30 @@ pub fn download_verified(
     key_hex: Option<&str>,
     dir: &Path,
 ) -> Result<PathBuf, UpdateError> {
+    download_verified_with_progress(
+        client,
+        url,
+        asset_name,
+        checksums,
+        signature_base64,
+        key_hex,
+        dir,
+        &mut |_, _| {},
+    )
+}
+
+/// [`download_verified`] with a `(downloaded, total)` progress callback.
+#[allow(clippy::too_many_arguments)]
+pub fn download_verified_with_progress(
+    client: &reqwest::blocking::Client,
+    url: &str,
+    asset_name: &str,
+    checksums: &[u8],
+    signature_base64: &str,
+    key_hex: Option<&str>,
+    dir: &Path,
+    progress: &mut dyn FnMut(u64, u64),
+) -> Result<PathBuf, UpdateError> {
     let key_hex = key_hex.ok_or_else(|| {
         UpdateError::Signature("no update signing key configured; updates disabled".into())
     })?;
@@ -164,12 +203,20 @@ pub fn download_verified(
     let size = response.content_length().unwrap_or(0);
     check_size(size)?;
 
-    let mut bytes = Vec::new();
-    // read() enforces the cap even when the server lies about Content-Length.
-    response
-        .take(MAX_ASSET_BYTES + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|e| UpdateError::Source(e.to_string()))?;
+    let mut bytes = Vec::with_capacity(size as usize);
+    // The cap is enforced on what is read, even if Content-Length lies.
+    let mut reader = response.take(MAX_ASSET_BYTES + 1);
+    let mut chunk = [0u8; 64 * 1024];
+    loop {
+        let read = reader
+            .read(&mut chunk)
+            .map_err(|e| UpdateError::Source(e.to_string()))?;
+        if read == 0 {
+            break;
+        }
+        bytes.extend_from_slice(&chunk[..read]);
+        progress(bytes.len() as u64, size);
+    }
     check_size(bytes.len() as u64)?;
 
     verify_release(&bytes, asset_name, checksums, signature_base64, &key)?;

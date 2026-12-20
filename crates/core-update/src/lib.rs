@@ -7,12 +7,26 @@
 //! verifying that `SHA256SUMS` is signed by the project key and that the asset
 //! hash matches — is pure and unit-tested, including tampered-input cases.
 
-use core_model::UpdateChannel;
+pub use core_model::UpdateChannel;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub mod github;
+
+/// The project's Ed25519 update **public** key (hex). Public keys can only
+/// check signatures, so it is safe to publish. CI builds may override it
+/// with the `UPDATE_PUBLIC_KEY_HEX` secret; local builds use this one, so
+/// every build can verify releases.
+pub const PROJECT_PUBLIC_KEY_HEX: &str =
+    "96f1e0fe2494c71461d611407d00f38f1a3b62292e67f5040b3cabe3b74255ae";
+
+/// The key builds use to verify updates.
+pub fn signing_key_hex() -> &'static str {
+    option_env!("UPDATE_PUBLIC_KEY_HEX")
+        .filter(|key| !key.trim().is_empty())
+        .unwrap_or(PROJECT_PUBLIC_KEY_HEX)
+}
 
 #[derive(Debug, Error)]
 pub enum UpdateError {

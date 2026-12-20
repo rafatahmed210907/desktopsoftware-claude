@@ -284,6 +284,7 @@ pub fn run() {
             ipc::updater::updater_signing_configured,
             ipc::updater::updater_download,
             ipc::updater::updater_install,
+            ipc::updater::updater_launch,
             ipc::updater::updater_info,
             ipc::updater::app_restart,
             ipc::files::scan_directory,

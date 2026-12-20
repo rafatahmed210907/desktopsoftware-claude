@@ -127,7 +127,10 @@ System tools should be careful. These rules apply to every feature:
 
 The app checks GitHub Releases when it starts (you can turn this off). When a
 new version is out it shows what changed with **Download and install**,
-**Skip for now** and **Skip this version**. See [docs/updating.md](docs/updating.md).
+**Skip for now** and **Skip this version**. **Update now** hands the work to
+**Utility Updater** (`utility-updater.exe`, shipped next to the app), which
+downloads the release, checks its signature, installs it and reopens the app.
+You can also run it from the Start menu. See [docs/utility-updater.md](docs/utility-updater.md).
 
 ## Build from source
 

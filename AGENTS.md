@@ -15,8 +15,9 @@ frontend.
   frontend; without it the window loads `localhost:5173`).
 - Version bump: `./scripts/bump-version.ps1 -Version X.Y.Z`, then add the
   CHANGELOG.md section (the in-app changelog is generated from it).
-- Package: `./scripts/package-release.ps1 -Version X.Y.Z` builds the portable
-  zip and the per-user NSIS installer (`scripts/installer.nsi`).
+- Package: build the app and `cargo build --release -p utility-updater`, then
+  `./scripts/package-release.ps1 -Version X.Y.Z` builds the portable zip and
+  the per-user NSIS installer (`scripts/installer.nsi`), both with the updater.
 
 ## Layout
 
@@ -28,6 +29,9 @@ frontend.
   (`core-drivers`: device inventory, Windows Update driver offers,
   pnputil backup/rollback, game components, hot fixes; see
   `docs/driver-booster.md`).
+- `crates/updater` - Utility Updater (`utility-updater.exe`): downloads,
+  verifies and installs releases, then relaunches the app; native GDI window.
+  See `docs/utility-updater.md`.
 - `frontend/` - React 19 + Vite + Tailwind 4 UI. Views live under
   `frontend/src/components/<feature>/`.
 

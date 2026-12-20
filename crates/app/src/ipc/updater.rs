@@ -23,7 +23,10 @@ use crate::settings::{SettingsPatch, SettingsStore};
 
 /// Embedded Ed25519 public key, supplied at build time by CI/release builds.
 /// When absent, `check` still works (checks are public) but downloads fail closed.
-pub const SIGNING_KEY_HEX: Option<&str> = option_env!("UPDATE_PUBLIC_KEY_HEX");
+/// The update verification key (always present: see core_update::signing_key_hex).
+pub fn signing_key() -> Option<&'static str> {
+    Some(core_update::signing_key_hex())
+}
 
 /// What a finished download left ready to install.
 #[derive(Debug, Clone)]
@@ -81,6 +84,39 @@ pub struct UpdaterInfo {
     pub channel: UpdateChannel,
     /// `installer` or `executable` once a download is ready to install.
     pub staged: Option<&'static str>,
+    /// `utility-updater.exe` ships next to the app and can do the update.
+    pub updater_available: bool,
+}
+
+/// The separate updater program next to the app, if present.
+fn updater_exe() -> Option<std::path::PathBuf> {
+    let path = std::env::current_exe()
+        .ok()?
+        .parent()?
+        .join("utility-updater.exe");
+    path.exists().then_some(path)
+}
+
+/// Hands the update to Utility Updater and quits so it can replace the app.
+/// It downloads and verifies the release, installs it and reopens the app.
+#[tauri::command]
+pub fn updater_launch(app: AppHandle) -> Result<(), String> {
+    let updater = updater_exe().ok_or_else(|| "Utility Updater is missing. Reinstall the app or download the new version from the release page.".to_owned())?;
+    let beta = matches!(channel(&app), UpdateChannel::Beta);
+    let mut command = std::process::Command::new(updater);
+    command.args([
+        "--wait-pid".to_owned(),
+        std::process::id().to_string(),
+        "--current".to_owned(),
+        env!("CARGO_PKG_VERSION").to_owned(),
+        "--channel".to_owned(),
+        if beta { "beta" } else { "stable" }.to_owned(),
+    ]);
+    command
+        .spawn()
+        .map_err(|error| format!("Couldn't start Utility Updater: {error}"))?;
+    app.exit(0);
+    Ok(())
 }
 
 #[tauri::command]
@@ -88,7 +124,7 @@ pub fn updater_info(app: AppHandle, state: State<'_, UpdaterState>) -> UpdaterIn
     UpdaterInfo {
         current_version: env!("CARGO_PKG_VERSION"),
         install_kind: crate::install_kind(),
-        signing_configured: SIGNING_KEY_HEX.is_some(),
+        signing_configured: signing_key().is_some(),
         channel: channel(&app),
         staged: state
             .staged
@@ -99,6 +135,7 @@ pub fn updater_info(app: AppHandle, state: State<'_, UpdaterState>) -> UpdaterIn
                 Staged::Installer(_) => "installer",
                 Staged::Executable => "executable",
             }),
+        updater_available: updater_exe().is_some(),
     }
 }
 
@@ -173,7 +210,7 @@ pub async fn updater_check(app: AppHandle) -> Result<UpdateStatus, String> {
 
 #[tauri::command]
 pub fn updater_signing_configured() -> bool {
-    SIGNING_KEY_HEX.is_some()
+    signing_key().is_some()
 }
 
 /// Downloads and verifies the available update, picking the setup wizard
@@ -211,7 +248,7 @@ pub async fn updater_download(app: AppHandle) -> Result<UpdateStatus, String> {
                             &info,
                             &installer.name,
                             &installer.url,
-                            SIGNING_KEY_HEX,
+                            signing_key(),
                             &staging,
                         )
                         .map_err(|error| error.to_string())?;
@@ -226,7 +263,7 @@ pub async fn updater_download(app: AppHandle) -> Result<UpdateStatus, String> {
                         ),
                     );
                     let archive = source
-                        .stage(&info, SIGNING_KEY_HEX, &staging)
+                        .stage(&info, signing_key(), &staging)
                         .map_err(|error| error.to_string())?;
                     let exe = std::env::current_exe().map_err(|error| error.to_string())?;
                     let staged = exe.with_file_name("windows-all-in-one-utility.update.exe");
