@@ -216,7 +216,10 @@ function ModeSwitch({ expanded }: { expanded: boolean }) {
             aria-label={expanded ? undefined : label}
             onClick={() => switchMode(value)}
             className={cn(
-              'relative flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[10px] text-[12px] font-semibold outline-none transition-colors',
+              'relative flex items-center justify-center gap-1.5 rounded-[10px] text-[12px] font-semibold outline-none transition-colors',
+              // Row (wide): share the width. Column (collapsed rail): a fixed
+              // full-width button; flex-1 there would zero its height.
+              expanded ? 'h-8 flex-1' : 'h-9 w-full shrink-0',
               active ? 'text-text' : 'text-faint hover:text-text',
             )}
           >
@@ -348,7 +351,11 @@ export function Sidebar() {
             initial={{ opacity: 0, x: mode === 'drivers' ? 14 : -14, filter: 'blur(4px)' }}
             animate={{ opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }}
             exit={{ opacity: 0, x: mode === 'drivers' ? -14 : 14, filter: 'blur(4px)', transition: { duration: 0.14 } }}
-            className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-0.5"
+            className={cn(
+              'flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden',
+              // The narrow rail has no room for a scrollbar; it still scrolls.
+              expanded ? 'pr-0.5' : '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+            )}
           >
           {(mode === 'drivers' ? DRIVER_GROUP_ORDER : GROUP_ORDER).map((group) => {
             const routes = ROUTES.filter((route) => route.group === group);

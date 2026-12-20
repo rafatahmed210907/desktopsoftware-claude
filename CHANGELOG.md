@@ -4,6 +4,13 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The Utility and Driver Booster buttons in the collapsed sidebar no longer
+  squash together, and the narrow rail no longer shows a scrollbar.
+
 ## [1.2.2] - 2026-12-20
 
 ### Added
