@@ -1,9 +1,9 @@
-import { AlertTriangle, CheckCircle2, LifeBuoy, PackageX, RotateCcw, Search, Settings2, ShieldAlert, Sparkles, Timer, Wrench } from 'lucide-react';
+import { AlertTriangle, LifeBuoy, PackageX, Search, Settings2, Sparkles, Timer, Wrench } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke } from '../../lib/bridge';
 import { cn } from '../../lib/cn';
-import { springSnappy } from '../../lib/motion';
+import { springSnappy, staggerChildren } from '../../lib/motion';
 import { useInsights } from '../../stores/insightsStore';
 import { notify } from '../../stores/notificationStore';
 import { useUiStore } from '../../stores/uiStore';
@@ -11,6 +11,8 @@ import type { DebloatItem, DebloatPlan, DebloatPreset, DebloatReport } from '../
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { Badge, EmptyState, Skeleton } from '../ui/Display';
+import { CategoryCard } from './CategoryCard';
+import { APP_ROWS, TWEAK_ROWS, bentoCells } from './layout';
 import { GlassCard } from '../ui/GlassCard';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Switch } from '../ui/Switch';
@@ -24,68 +26,6 @@ function kindBadge(item: DebloatItem) {
   if (item.kind === 'scheduledTask') return <Badge tone="neutral">Task</Badge>;
   if (item.category === 'Services') return <Badge tone="neutral">Service</Badge>;
   return null;
-}
-
-function Row({
-  item,
-  checked,
-  applied,
-  onToggle,
-  onRevert,
-  reverting,
-}: {
-  item: DebloatItem;
-  checked: boolean;
-  applied: boolean;
-  onToggle: () => void;
-  onRevert: () => void;
-  reverting: boolean;
-}) {
-  return (
-    <li>
-      {/* The whole tile toggles the checkbox; Revert stops the click from doing so. */}
-      <label
-        className={cn(
-          'flex h-full cursor-pointer flex-col gap-2 rounded-[14px] border p-3.5 transition-[background,border-color,box-shadow]',
-          checked
-            ? 'border-[rgb(var(--accent-rgb)/0.55)] bg-[rgb(var(--accent-rgb)/0.08)] shadow-[0_0_0_1px_rgb(var(--accent-rgb)/0.25)]'
-            : 'border-[var(--border)] bg-[var(--surface-sunken)] hover:border-[var(--border-strong)] hover:bg-[var(--hover)]',
-        )}
-      >
-        <span className="flex items-start gap-2.5">
-          <input type="checkbox" className="mt-0.5" checked={checked} onChange={onToggle} aria-label={`Select ${item.name}`} />
-          <span className="min-w-0 flex-1 break-words text-[13px] font-semibold leading-snug text-text">{item.name}</span>
-          {item.privilege === 'elevated' && <ShieldAlert size={14} className="mt-0.5 shrink-0 text-warn" aria-label="Needs administrator" />}
-        </span>
-        {item.description !== item.name && <span className="line-clamp-3 text-[12px] leading-snug text-muted">{item.description}</span>}
-        <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-0.5">
-          {kindBadge(item)}
-          {item.recommendation === 'safe' && <Badge tone="good">Safe</Badge>}
-          {item.recommendation === 'danger' && <Badge tone="bad">Risky</Badge>}
-          {applied && (
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-good">
-              <CheckCircle2 size={12} aria-hidden /> Applied
-            </span>
-          )}
-          {applied && item.kind !== 'appx' && (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={RotateCcw}
-              loading={reverting}
-              className="ml-auto"
-              onClick={(event) => {
-                event.preventDefault();
-                onRevert();
-              }}
-            >
-              Revert
-            </Button>
-          )}
-        </span>
-      </label>
-    </li>
-  );
 }
 
 /**
@@ -108,7 +48,6 @@ export function DebloatPage() {
   const [restorePoint, setRestorePoint] = useState(true);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [reverting, setReverting] = useState<string | null>(null);
-  const [openCategories, setOpenCategories] = useState<Set<string>>(new Set());
   const refreshInsights = useInsights((s) => s.refresh);
 
   // A global-search result can pre-fill the filter.
@@ -149,19 +88,35 @@ export function DebloatPage() {
     );
   }, [items, query, tab, applied]);
 
-  const categories = useMemo(() => {
+  // Tweaks and app removals get separate bento sections: removing an app is
+  // the one change Revert can't undo.
+  const { tweakCells, appCells } = useMemo(() => {
     const grouped = new Map<string, DebloatItem[]>();
-    for (const item of filtered) grouped.set(item.category, [...(grouped.get(item.category) ?? []), item]);
-    // Bundled-app removal last: it's the one irreversible kind.
-    return [...grouped.entries()].sort(([a], [b]) => Number(a === 'Bundled apps') - Number(b === 'Bundled apps'));
+    const appCategories = new Set<string>();
+    for (const item of filtered) {
+      grouped.set(item.category, [...(grouped.get(item.category) ?? []), item]);
+      if (item.kind === 'appx') appCategories.add(item.category);
+    }
+    return {
+      tweakCells: bentoCells(TWEAK_ROWS, grouped, (category) => !appCategories.has(category)),
+      appCells: bentoCells(APP_ROWS, grouped, (category) => appCategories.has(category)),
+    };
   }, [filtered]);
 
-  const toggle = (id: string) => {
+  const appTotal = items?.filter((item) => item.kind === 'appx').length ?? 0;
+  const tweakTotal = (items?.length ?? 0) - appTotal;
+
+  const toggle = (item: DebloatItem) => {
     setPreset('custom');
     setSelected((current) => {
       const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(item.id)) {
+        next.delete(item.id);
+        return next;
+      }
+      // Alternatives (Alt+Tab shows 3, 5 or 20 tabs): picking one drops the others.
+      if (item.choice) (items ?? []).forEach((other) => other.choice === item.choice && next.delete(other.id));
+      next.add(item.id);
       return next;
     });
   };
@@ -288,14 +243,19 @@ export function DebloatPage() {
             value={tab}
             onChange={setTab}
             options={[
-              { value: 'all', label: `All ${items ? `(${items.length})` : ''}`.trim() },
+              { value: 'all', label: 'All' },
               { value: 'applied', label: `Applied (${applied.size})` },
             ]}
           />
           <label className="relative min-w-[220px] flex-1">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" aria-hidden />
-            <input className="field w-full pl-9" placeholder="Search tweaks, e.g. Copilot, telemetry, widgets" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search tweaks" />
+            <input className="field w-full pl-9" placeholder="Search tweaks and apps, e.g. Copilot, telemetry, Xbox" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search tweaks and apps" />
           </label>
+          {items && (
+            <p className="tabular text-[12px] text-muted">
+              <span className="font-semibold text-text">{tweakTotal}</span> tweaks · <span className="font-semibold text-text">{appTotal}</span> removable apps
+            </p>
+          )}
         </div>
         {!elevated && (
           <p className="callout callout-warn text-[12px] text-text">Tweaks with a shield change machine-wide settings and need administrator rights; without them they fail safely and nothing changes.</p>
@@ -311,48 +271,43 @@ export function DebloatPage() {
         <GlassCard>
           <Skeleton className="h-48 w-full" />
         </GlassCard>
-      ) : categories.length === 0 ? (
+      ) : tweakCells.length + appCells.length === 0 ? (
         <GlassCard>
           <EmptyState icon={Sparkles} title={tab === 'applied' ? 'No tweaks applied yet' : 'No tweaks match'} description={tab === 'applied' ? 'Pick a preset above to get started.' : 'Try another search.'} />
         </GlassCard>
       ) : (
-        categories.map(([category, list]) => {
-          const open = query !== '' || tab === 'applied' || openCategories.has(category) || list.length <= 8;
-          const shown = open ? list : list.slice(0, 8);
-          const all = list.every((item) => selected.has(item.id));
-          return (
-            <GlassCard
-              key={category}
-              className="@container"
-              title={category}
-              subtitle={`${list.length} tweak${list.length === 1 ? '' : 's'}${category === 'Bundled apps' ? ' · removal cannot be reverted automatically' : ''}`}
-              actions={
-                <Button size="sm" variant="ghost" onClick={() => toggleCategory(list)}>
-                  {all ? 'Clear all' : 'Select all'}
-                </Button>
-              }
-            >
-              <ul className="grid grid-cols-1 gap-2.5 @xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4">
-                {shown.map((item) => (
-                  <Row
-                    key={item.id}
-                    item={item}
-                    checked={selected.has(item.id)}
-                    applied={applied.has(item.id)}
-                    onToggle={() => toggle(item.id)}
-                    onRevert={() => void revert(item)}
-                    reverting={reverting === item.id}
-                  />
+        <>
+          {tweakCells.length > 0 && (
+            <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+              {tweakCells.map((cell) => (
+                <CategoryCard key={cell.category} {...cell} noun="tweak" selected={selected}
+                  applied={applied}
+                  reverting={reverting}
+                  onToggle={toggle}
+                  onToggleAll={toggleCategory}
+                  onRevert={(item) => void revert(item)} />
+              ))}
+            </motion.div>
+          )}
+          {appCells.length > 0 && (
+            <section aria-label="Remove apps" className="flex flex-col gap-2.5">
+              <div className="mt-2 px-1">
+                <h2 className="font-display text-[17px] font-semibold tracking-tight text-text">Remove apps</h2>
+                <p className="text-[12px] text-muted">Removed apps don't come back with Revert. Reinstall them from the Microsoft Store if you change your mind.</p>
+              </div>
+              <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+                {appCells.map((cell) => (
+                  <CategoryCard key={cell.category} {...cell} noun="app" selected={selected}
+                    applied={applied}
+                    reverting={reverting}
+                    onToggle={toggle}
+                    onToggleAll={toggleCategory}
+                    onRevert={(item) => void revert(item)} />
                 ))}
-              </ul>
-              {!open && (
-                <Button size="sm" variant="ghost" className="mt-1 self-start" onClick={() => setOpenCategories((current) => new Set(current).add(category))}>
-                  Show all {list.length}
-                </Button>
-              )}
-            </GlassCard>
-          );
-        })
+              </motion.div>
+            </section>
+          )}
+        </>
       )}
 
       <AnimatePresence>

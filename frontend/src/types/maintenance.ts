@@ -146,6 +146,8 @@ export interface DebloatItem {
   kind: ChangeKind;
   target: string;
   windows11Only: boolean;
+  /** Items sharing a choice group are alternatives: pick at most one. */
+  choice?: string;
 }
 
 export interface RegistryChange {

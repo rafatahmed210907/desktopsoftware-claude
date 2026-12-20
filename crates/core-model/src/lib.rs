@@ -570,6 +570,10 @@ pub struct DebloatItem {
     pub target: String,
     /// Whether Windows 11 is required (false means 10 and 11).
     pub windows11_only: bool,
+    /// Items sharing a choice group are alternatives (Alt+Tab shows 3, 5 or
+    /// 20 tabs): pick at most one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub choice: Option<String>,
 }
 
 /// The exact registry change an item will make.

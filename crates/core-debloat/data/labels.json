@@ -1,0 +1,1199 @@
+{
+  "features": {
+    "w11-disabletelemetry": {
+      "name": "Turn off telemetry and ad tracking",
+      "description": "Stops diagnostic data, the advertising ID, tailored experiences and online speech recognition."
+    },
+    "w11-disablesuggestions": {
+      "name": "Turn off tips and suggested apps",
+      "description": "Removes suggested apps, tips and promotions from Start, Settings and File Explorer."
+    },
+    "w11-disablenotifications": {
+      "name": "Turn off notifications",
+      "description": "Stops apps and Windows from showing notification pop-ups."
+    },
+    "w11-disablelocationservices": {
+      "name": "Turn off location services",
+      "description": "Blocks Windows and apps from using this PC's location."
+    },
+    "w11-disablefindmydevice": {
+      "name": "Turn off Find my device",
+      "description": "Stops Windows from regularly sending this PC's location to Microsoft."
+    },
+    "w11-disablelockscreentips": {
+      "name": "Turn off lock screen tips",
+      "description": "Removes tips, fun facts and ads from the lock screen."
+    },
+    "w11-enabledesktopspotlight": {
+      "name": "Use Windows Spotlight on the desktop",
+      "description": "Changes the desktop background to a new Bing photo every day.",
+      "choice": "spotlight"
+    },
+    "w11-disabledesktopspotlight": {
+      "name": "Keep your own desktop background",
+      "description": "Turns off desktop Spotlight so daily Bing photos don't replace your wallpaper.",
+      "choice": "spotlight"
+    },
+    "w11-hidedesktopspotlighticon": {
+      "name": "Hide the Spotlight desktop icon",
+      "description": "Removes the \"Learn about this picture\" icon from the desktop."
+    },
+    "w11-disableedgeads": {
+      "name": "Turn off ads in Edge",
+      "description": "Stops Microsoft Edge showing sponsored content, shopping offers and suggestions."
+    },
+    "w11-disablecopilot": {
+      "name": "Turn off Copilot",
+      "description": "Removes Copilot from the taskbar and turns it off through policy."
+    },
+    "w11-disablerecall": {
+      "name": "Turn off Recall",
+      "description": "Stops Windows saving snapshots of your screen (Copilot+ PCs)."
+    },
+    "w11-disableaisvcautostart": {
+      "name": "Don't start the Windows AI service",
+      "description": "Sets the Windows AI Fabric service to manual so it doesn't run in the background."
+    },
+    "w11-disabledvr": {
+      "name": "Turn off background game recording",
+      "description": "Stops Game DVR from recording gameplay in the background. Can improve game performance."
+    },
+    "w11-disablegamebarintegration": {
+      "name": "Turn off Xbox Game Bar",
+      "description": "Stops Game Bar from opening and removes its pop-up when a controller connects."
+    },
+    "w11-disablestartrecommended": {
+      "name": "Hide Recommended in Start",
+      "description": "Removes the recommended files and apps section from the Start menu."
+    },
+    "w11-disablestartallapps": {
+      "name": "Hide All apps in Start",
+      "description": "Removes the All apps list from the Start menu."
+    },
+    "w11-disablestartphonelink": {
+      "name": "Hide the phone panel in Start",
+      "description": "Removes the Phone Link mobile device panel next to the Start menu."
+    },
+    "w11-disablebing": {
+      "name": "Turn off Bing in Windows Search",
+      "description": "Windows Search shows results from this PC only, with no web results."
+    },
+    "w11-disablestartwebview2": {
+      "name": "Turn off web content in Start",
+      "description": "Turns off the Start menu feature that loads web content."
+    },
+    "w11-disablesettings365ads": {
+      "name": "Turn off Microsoft 365 ads in Settings",
+      "description": "Removes Microsoft 365 and account promotions from the Settings app."
+    },
+    "w11-disablesettingshome": {
+      "name": "Hide the Settings home page",
+      "description": "Settings opens on System instead of the Home page with account and promo cards."
+    },
+    "w11-disableedgeai": {
+      "name": "Turn off AI in Edge",
+      "description": "Turns off Copilot and other AI features in Microsoft Edge."
+    },
+    "w11-disablechromeai": {
+      "name": "Turn off AI in Chrome",
+      "description": "Turns off Gemini and other generative AI features in Google Chrome."
+    },
+    "w11-disablepaintai": {
+      "name": "Turn off AI in Paint",
+      "description": "Turns off Image Creator, Cocreator and generative fill in Paint."
+    },
+    "w11-disablenotepadai": {
+      "name": "Turn off AI in Notepad",
+      "description": "Turns off Rewrite and other AI features in Notepad."
+    },
+    "w11-enabledarkmode": {
+      "name": "Use dark mode",
+      "description": "Switches Windows and apps to the dark theme."
+    },
+    "w11-revertcontextmenu": {
+      "name": "Restore the classic right-click menu",
+      "description": "Brings back the full menu without \"Show more options\"."
+    },
+    "w11-disablemouseacceleration": {
+      "name": "Turn off mouse acceleration",
+      "description": "Turns off \"Enhance pointer precision\" so the pointer moves exactly as far as your hand."
+    },
+    "w11-disablestickykeys": {
+      "name": "Turn off the Sticky Keys shortcut",
+      "description": "Pressing Shift five times no longer turns on Sticky Keys."
+    },
+    "w11-disablewindowsnapping": {
+      "name": "Turn off window snapping",
+      "description": "Dragging a window to the screen edge no longer resizes it."
+    },
+    "w11-disablesnapassist": {
+      "name": "Turn off Snap Assist",
+      "description": "Windows stops suggesting other windows to fill the space after you snap one."
+    },
+    "w11-disablesnaplayouts": {
+      "name": "Turn off Snap layouts",
+      "description": "Hides the layout menu on the maximize button and at the top of the screen."
+    },
+    "w11-hidetabsinalttab": {
+      "name": "Alt+Tab: show windows only",
+      "description": "Alt+Tab no longer lists Edge tabs.",
+      "choice": "alttab"
+    },
+    "w11-show3tabsinalttab": {
+      "name": "Alt+Tab: show 3 recent Edge tabs",
+      "description": "Alt+Tab lists your 3 most recent Edge tabs next to windows.",
+      "choice": "alttab"
+    },
+    "w11-show5tabsinalttab": {
+      "name": "Alt+Tab: show 5 recent Edge tabs",
+      "description": "Alt+Tab lists your 5 most recent Edge tabs next to windows.",
+      "choice": "alttab"
+    },
+    "w11-show20tabsinalttab": {
+      "name": "Alt+Tab: show 20 recent Edge tabs",
+      "description": "Alt+Tab lists your 20 most recent Edge tabs next to windows.",
+      "choice": "alttab"
+    },
+    "w11-taskbaralignleft": {
+      "name": "Align the taskbar to the left",
+      "description": "Moves Start and taskbar icons to the left, like Windows 10."
+    },
+    "w11-hidesearchtb": {
+      "name": "Taskbar search: hidden",
+      "description": "Removes search from the taskbar. Press Windows+S to search.",
+      "choice": "tbsearch"
+    },
+    "w11-showsearchicontb": {
+      "name": "Taskbar search: icon only",
+      "description": "Shows search as a small icon on the taskbar.",
+      "choice": "tbsearch"
+    },
+    "w11-showsearchlabeltb": {
+      "name": "Taskbar search: icon and label",
+      "description": "Shows search as an icon with a \"Search\" label.",
+      "choice": "tbsearch"
+    },
+    "w11-showsearchboxtb": {
+      "name": "Taskbar search: search box",
+      "description": "Shows the full search box on the taskbar.",
+      "choice": "tbsearch"
+    },
+    "w11-hidetaskview": {
+      "name": "Hide the Task View button",
+      "description": "Removes the Task View button from the taskbar."
+    },
+    "w11-hidechat": {
+      "name": "Hide the Chat button",
+      "description": "Removes the Chat (Microsoft Teams) button from the taskbar."
+    },
+    "w11-disablestoragesense": {
+      "name": "Turn off Storage Sense",
+      "description": "Windows stops deleting temporary files and old downloads automatically."
+    },
+    "w11-disablestartupdelay": {
+      "name": "Remove the startup app delay",
+      "description": "Startup apps launch right after you sign in instead of after a pause."
+    },
+    "w11-disablefaststartup": {
+      "name": "Turn off Fast startup",
+      "description": "Shut down fully every time. Fixes some dual-boot and driver problems; startup is a little slower."
+    },
+    "w11-disablelockscreen": {
+      "name": "Skip the lock screen",
+      "description": "Goes straight to the sign-in screen without the lock screen picture."
+    },
+    "w11-disablebitlockerautoencryption": {
+      "name": "Stop automatic BitLocker encryption",
+      "description": "Windows won't encrypt the drive by itself. Drives that are already encrypted stay encrypted."
+    },
+    "w11-disablemodernstandbynetworking": {
+      "name": "Turn off network during sleep",
+      "description": "The PC stops staying online and downloading while asleep. Saves battery."
+    },
+    "w11-enableendtask": {
+      "name": "Add End task to the taskbar menu",
+      "description": "Right-click an app on the taskbar to close it when it freezes."
+    },
+    "w11-enablelastactiveclick": {
+      "name": "Open the last window on click",
+      "description": "Clicking a taskbar app with several windows switches to the one you used last."
+    },
+    "w11-combinetaskbaralways": {
+      "name": "Main taskbar: always combine buttons",
+      "description": "Windows of the same app share one taskbar button, without labels.",
+      "choice": "tbcombine"
+    },
+    "w11-combinetaskbarwhenfull": {
+      "name": "Main taskbar: combine when full",
+      "description": "Each window gets its own labeled button until the taskbar is full.",
+      "choice": "tbcombine"
+    },
+    "w11-combinetaskbarnever": {
+      "name": "Main taskbar: never combine buttons",
+      "description": "Each window always gets its own labeled button.",
+      "choice": "tbcombine"
+    },
+    "w11-combinemmtaskbaralways": {
+      "name": "Other displays: always combine buttons",
+      "description": "On other monitors, windows of the same app share one taskbar button.",
+      "choice": "tbcombinemm"
+    },
+    "w11-combinemmtaskbarwhenfull": {
+      "name": "Other displays: combine when full",
+      "description": "On other monitors, windows get their own buttons until the taskbar is full.",
+      "choice": "tbcombinemm"
+    },
+    "w11-combinemmtaskbarnever": {
+      "name": "Other displays: never combine buttons",
+      "description": "On other monitors, each window always gets its own labeled button.",
+      "choice": "tbcombinemm"
+    },
+    "w11-mmtaskbarmodeall": {
+      "name": "Other displays: show apps on every taskbar",
+      "description": "Every monitor's taskbar shows all open apps.",
+      "choice": "mmtaskbar"
+    },
+    "w11-mmtaskbarmodemainactive": {
+      "name": "Other displays: main taskbar and where open",
+      "description": "Apps show on the main taskbar and on the taskbar of the monitor they're on.",
+      "choice": "mmtaskbar"
+    },
+    "w11-mmtaskbarmodeactive": {
+      "name": "Other displays: only where the window is open",
+      "description": "Each monitor's taskbar shows only the apps open on that monitor.",
+      "choice": "mmtaskbar"
+    },
+    "w11-explorertohome": {
+      "name": "File Explorer opens to Home",
+      "description": "New File Explorer windows start on Home.",
+      "choice": "explorerstart"
+    },
+    "w11-explorertothispc": {
+      "name": "File Explorer opens to This PC",
+      "description": "New File Explorer windows start on This PC with your drives.",
+      "choice": "explorerstart"
+    },
+    "w11-explorertodownloads": {
+      "name": "File Explorer opens to Downloads",
+      "description": "New File Explorer windows start in your Downloads folder.",
+      "choice": "explorerstart"
+    },
+    "w11-explorertoonedrive": {
+      "name": "File Explorer opens to OneDrive",
+      "description": "New File Explorer windows start in your OneDrive folder.",
+      "choice": "explorerstart"
+    },
+    "w11-showknownfileext": {
+      "name": "Show file extensions",
+      "description": "Shows .exe, .pdf and other extensions so you can tell file types apart."
+    },
+    "w11-showhiddenfolders": {
+      "name": "Show hidden files and folders",
+      "description": "File Explorer shows files and folders that are normally hidden."
+    },
+    "w11-hideduplidrive": {
+      "name": "Hide duplicate removable drives",
+      "description": "USB drives stop appearing twice in the File Explorer sidebar."
+    },
+    "w11-hidehome": {
+      "name": "Hide Home in File Explorer",
+      "description": "Removes Home from the File Explorer sidebar."
+    },
+    "w11-hidegallery": {
+      "name": "Hide Gallery in File Explorer",
+      "description": "Removes Gallery from the File Explorer sidebar."
+    },
+    "w11-disabletransparency": {
+      "name": "Turn off transparency effects",
+      "description": "Makes the taskbar, Start and windows solid. Can help on slower PCs."
+    },
+    "w11-disableanimations": {
+      "name": "Turn off animations",
+      "description": "Removes window and menu animations so Windows feels snappier."
+    },
+    "w11-disableupdateasap": {
+      "name": "Don't get updates early",
+      "description": "Turns off getting the latest non-security updates as soon as they're available."
+    },
+    "w11-preventupdateautoreboot": {
+      "name": "No automatic restart after updates",
+      "description": "Windows waits for you to restart instead of rebooting while you're signed in."
+    },
+    "w11-disabledriverupdates": {
+      "name": "Don't install drivers from Windows Update",
+      "description": "Windows Update stops installing or replacing drivers. Driver Booster may find fewer updates."
+    },
+    "w11-disabledeliveryoptimization": {
+      "name": "Stop sharing updates with other PCs",
+      "description": "Delivery Optimization stops uploading updates to other PCs."
+    },
+    "w11-disabledeviceautoappdownload": {
+      "name": "Don't install device apps automatically",
+      "description": "Windows stops downloading manufacturer apps when you connect a device."
+    },
+    "w11-hideonedrive": {
+      "name": "Hide OneDrive in File Explorer",
+      "description": "Removes OneDrive from the File Explorer sidebar."
+    },
+    "w11-hide3dobjects": {
+      "name": "Hide 3D Objects in This PC",
+      "description": "Removes the 3D Objects folder from This PC (Windows 10)."
+    },
+    "w11-hidemusic": {
+      "name": "Hide Music in This PC",
+      "description": "Removes the Music folder from This PC."
+    },
+    "w11-addfolderstothispc": {
+      "name": "Show common folders in This PC",
+      "description": "Adds Desktop, Documents, Downloads, Music, Pictures and Videos to This PC."
+    },
+    "w11-hideincludeinlibrary": {
+      "name": "Remove \"Include in library\" from menus",
+      "description": "Removes \"Include in library\" from the folder right-click menu."
+    },
+    "w11-hidegiveaccessto": {
+      "name": "Remove \"Give access to\" from menus",
+      "description": "Removes \"Give access to\" from the right-click menu."
+    },
+    "w11-hideshare": {
+      "name": "Remove \"Share\" from menus",
+      "description": "Removes \"Share\" from the file right-click menu."
+    },
+    "w11-disablebravebloat": {
+      "name": "Turn off Brave extras",
+      "description": "Turns off Brave Rewards, Wallet, VPN and Leo AI in the Brave browser."
+    },
+    "w11-showdrivelettersfirst": {
+      "name": "Drive letters before names",
+      "description": "File Explorer shows \"(C:) Windows\" instead of \"Windows (C:)\".",
+      "choice": "driveletters"
+    },
+    "w11-showdriveletterslast": {
+      "name": "Drive letters after names",
+      "description": "File Explorer shows drive letters after the name (the Windows default).",
+      "choice": "driveletters"
+    },
+    "w11-shownetworkdrivelettersfirst": {
+      "name": "Network drive letters first",
+      "description": "Only network drives show their letter before the name.",
+      "choice": "driveletters"
+    },
+    "w11-hidedriveletters": {
+      "name": "Hide drive letters",
+      "description": "File Explorer shows drive names without letters.",
+      "choice": "driveletters"
+    },
+    "w11-startallappscategory": {
+      "name": "Start All apps: categories",
+      "description": "Shows the All apps list in Start grouped by category.",
+      "choice": "startallapps"
+    },
+    "w11-startallappsgrid": {
+      "name": "Start All apps: grid",
+      "description": "Shows the All apps list in Start as a grid of icons.",
+      "choice": "startallapps"
+    },
+    "w11-startallappslist": {
+      "name": "Start All apps: list",
+      "description": "Shows the All apps list in Start as an alphabetical list.",
+      "choice": "startallapps"
+    }
+  },
+  "apps": {
+    "Clipchamp.Clipchamp": {
+      "name": "Clipchamp",
+      "description": "Video editor",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.3DBuilder": {
+      "name": "3D Builder",
+      "description": "Create and print 3D models",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.549981C3F5F10": {
+      "name": "Cortana",
+      "description": "Microsoft's retired voice assistant",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.BingFinance": {
+      "name": "MSN Money",
+      "description": "Stock quotes and finance news",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.BingFoodAndDrink": {
+      "name": "MSN Food & Drink",
+      "description": "Recipes and cooking",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.BingHealthAndFitness": {
+      "name": "MSN Health & Fitness",
+      "description": "Health tips and trackers",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.BingNews": {
+      "name": "Microsoft News",
+      "description": "Headlines from MSN",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.BingSports": {
+      "name": "MSN Sports",
+      "description": "Scores and sports news",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.BingTranslator": {
+      "name": "Microsoft Translator",
+      "description": "Translate text and speech",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.BingTravel": {
+      "name": "MSN Travel",
+      "description": "Travel guides",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.BingWeather": {
+      "name": "MSN Weather",
+      "description": "Forecasts and weather maps",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Windows.AIHub": {
+      "name": "AI Hub",
+      "description": "Showcase of AI apps for Copilot+ PCs",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.PCManager,Microsoft.MicrosoftPCManager": {
+      "name": "Microsoft PC Manager",
+      "description": "Cleanup and boost tool",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Getstarted": {
+      "name": "Tips",
+      "description": "Windows tips and the Get started guide",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Messaging": {
+      "name": "Messaging",
+      "description": "Old text message sync",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Microsoft3DViewer": {
+      "name": "3D Viewer",
+      "description": "View 3D models",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.MicrosoftJournal": {
+      "name": "Microsoft Journal",
+      "description": "Handwritten notes with a pen",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.MicrosoftOfficeHub": {
+      "name": "Microsoft 365 (Office)",
+      "description": "Office hub and sign-up prompts",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.MicrosoftPowerBIForWindows": {
+      "name": "Power BI",
+      "description": "Business dashboards",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.MicrosoftSolitaireCollection": {
+      "name": "Solitaire Collection",
+      "description": "Card games with ads",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.MicrosoftStickyNotes": {
+      "name": "Sticky Notes",
+      "description": "Notes on the desktop",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.MixedReality.Portal": {
+      "name": "Mixed Reality Portal",
+      "description": "VR headset setup",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.NetworkSpeedTest": {
+      "name": "Network Speed Test",
+      "description": "Measures internet speed",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Office.OneNote": {
+      "name": "OneNote for Windows 10",
+      "description": "The older OneNote app",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Office.Sway": {
+      "name": "Sway",
+      "description": "Interactive presentations",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.OneConnect": {
+      "name": "Mobile Plans",
+      "description": "Buy mobile data plans",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Print3D": {
+      "name": "Print 3D",
+      "description": "Send models to a 3D printer",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.PowerAutomateDesktop": {
+      "name": "Power Automate",
+      "description": "Automate desktop tasks",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.SkypeApp": {
+      "name": "Skype",
+      "description": "Calls and chat (retired)",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Todos": {
+      "name": "Microsoft To Do",
+      "description": "Task lists",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.Windows.DevHome": {
+      "name": "Dev Home",
+      "description": "Developer dashboard (retired)",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.WindowsAlarms": {
+      "name": "Clock",
+      "description": "Alarms, timers and focus sessions",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.WindowsFeedbackHub": {
+      "name": "Feedback Hub",
+      "description": "Send feedback to Microsoft",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.WindowsMaps": {
+      "name": "Maps",
+      "description": "Offline maps (retired)",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.WindowsSoundRecorder": {
+      "name": "Sound Recorder",
+      "description": "Record audio",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.XboxApp": {
+      "name": "Xbox Console Companion",
+      "description": "The old Xbox app",
+      "group": "Microsoft extras"
+    },
+    "Microsoft.ZuneVideo": {
+      "name": "Movies & TV",
+      "description": "Video player and store",
+      "group": "Microsoft extras"
+    },
+    "MicrosoftCorporationII.MicrosoftFamily": {
+      "name": "Microsoft Family Safety",
+      "description": "Parental controls",
+      "group": "Microsoft extras"
+    },
+    "MicrosoftCorporationII.QuickAssist": {
+      "name": "Quick Assist",
+      "description": "Get or give remote help",
+      "group": "Microsoft extras"
+    },
+    "MicrosoftTeams": {
+      "name": "Microsoft Teams (classic)",
+      "description": "Old personal Teams app",
+      "group": "Microsoft extras"
+    },
+    "MSTeams": {
+      "name": "Microsoft Teams",
+      "description": "Chat and meetings",
+      "group": "Microsoft extras"
+    },
+    "ACGMediaPlayer": {
+      "name": "ACG Player",
+      "description": "Media player",
+      "group": "Third-party apps"
+    },
+    "ActiproSoftwareLLC": {
+      "name": "Actipro",
+      "description": "Code editor trial",
+      "group": "Third-party apps"
+    },
+    "AdobeSystemsIncorporated.AdobePhotoshopExpress": {
+      "name": "Photoshop Express",
+      "description": "Photo editor",
+      "group": "Third-party apps"
+    },
+    "Amazon.com.Amazon": {
+      "name": "Amazon",
+      "description": "Shopping",
+      "group": "Third-party apps"
+    },
+    "AmazonVideo.PrimeVideo": {
+      "name": "Prime Video",
+      "description": "Streaming video",
+      "group": "Third-party apps"
+    },
+    "Asphalt8Airborne": {
+      "name": "Asphalt 8",
+      "description": "Racing game",
+      "group": "Third-party apps"
+    },
+    "AutodeskSketchBook": {
+      "name": "SketchBook",
+      "description": "Drawing app",
+      "group": "Third-party apps"
+    },
+    "CaesarsSlotsFreeCasino": {
+      "name": "Caesars Slots",
+      "description": "Casino game",
+      "group": "Third-party apps"
+    },
+    "COOKINGFEVER": {
+      "name": "Cooking Fever",
+      "description": "Cooking game",
+      "group": "Third-party apps"
+    },
+    "CyberLinkMediaSuiteEssentials": {
+      "name": "CyberLink Media Suite",
+      "description": "Media software trial",
+      "group": "Third-party apps"
+    },
+    "DisneyMagicKingdoms": {
+      "name": "Disney Magic Kingdoms",
+      "description": "Park-building game",
+      "group": "Third-party apps"
+    },
+    "Disney.37853FC22B2CE": {
+      "name": "Disney+",
+      "description": "Streaming video",
+      "group": "Third-party apps"
+    },
+    "DrawboardPDF": {
+      "name": "Drawboard PDF",
+      "description": "PDF markup",
+      "group": "Third-party apps"
+    },
+    "Duolingo-LearnLanguagesforFree": {
+      "name": "Duolingo",
+      "description": "Language lessons",
+      "group": "Third-party apps"
+    },
+    "FACEBOOK.FACEBOOK": {
+      "name": "Facebook",
+      "description": "Social network",
+      "group": "Third-party apps"
+    },
+    "FarmVille2CountryEscape": {
+      "name": "FarmVille 2",
+      "description": "Farming game",
+      "group": "Third-party apps"
+    },
+    "Flipboard": {
+      "name": "Flipboard",
+      "description": "News magazine",
+      "group": "Third-party apps"
+    },
+    "HiddenCity": {
+      "name": "Hidden City",
+      "description": "Hidden-object game",
+      "group": "Third-party apps"
+    },
+    "HULULLC.HULUPLUS": {
+      "name": "Hulu",
+      "description": "Streaming video",
+      "group": "Third-party apps"
+    },
+    "iHeartRadio": {
+      "name": "iHeartRadio",
+      "description": "Radio and podcasts",
+      "group": "Third-party apps"
+    },
+    "Facebook.Instagram": {
+      "name": "Instagram",
+      "description": "Photo social network",
+      "group": "Third-party apps"
+    },
+    "king.com.BubbleWitch3Saga": {
+      "name": "Bubble Witch 3 Saga",
+      "description": "Puzzle game",
+      "group": "Third-party apps"
+    },
+    "king.com.CandyCrushSaga": {
+      "name": "Candy Crush Saga",
+      "description": "Puzzle game",
+      "group": "Third-party apps"
+    },
+    "king.com.CandyCrushSodaSaga": {
+      "name": "Candy Crush Soda Saga",
+      "description": "Puzzle game",
+      "group": "Third-party apps"
+    },
+    "LinkedInforWindows": {
+      "name": "LinkedIn",
+      "description": "Professional network",
+      "group": "Third-party apps"
+    },
+    "MarchofEmpires": {
+      "name": "March of Empires",
+      "description": "Strategy game",
+      "group": "Third-party apps"
+    },
+    "4DF9E0F8.Netflix": {
+      "name": "Netflix",
+      "description": "Streaming video",
+      "group": "Third-party apps"
+    },
+    "NYTCrossword": {
+      "name": "NYT Crossword",
+      "description": "Crossword puzzles",
+      "group": "Third-party apps"
+    },
+    "OneCalendar": {
+      "name": "One Calendar",
+      "description": "Calendar app",
+      "group": "Third-party apps"
+    },
+    "PandoraMediaInc": {
+      "name": "Pandora",
+      "description": "Music streaming",
+      "group": "Third-party apps"
+    },
+    "PhototasticCollage": {
+      "name": "Phototastic Collage",
+      "description": "Photo collages",
+      "group": "Third-party apps"
+    },
+    "PicsArt-PhotoStudio": {
+      "name": "Picsart",
+      "description": "Photo editor",
+      "group": "Third-party apps"
+    },
+    "PolarrPhotoEditorAcademicEdition": {
+      "name": "Polarr",
+      "description": "Photo editor",
+      "group": "Third-party apps"
+    },
+    "flaregamesGmbH.RoyalRevolt": {
+      "name": "Royal Revolt 2",
+      "description": "Strategy game",
+      "group": "Third-party apps"
+    },
+    "Sidia.LiveWallpaper": {
+      "name": "Live Wallpaper",
+      "description": "Animated wallpapers",
+      "group": "Third-party apps"
+    },
+    "SlingTV": {
+      "name": "Sling TV",
+      "description": "Live TV streaming",
+      "group": "Third-party apps"
+    },
+    "SpotifyAB.SpotifyMusic": {
+      "name": "Spotify",
+      "description": "Music streaming",
+      "group": "Third-party apps"
+    },
+    "BytedancePte.Ltd.TikTok": {
+      "name": "TikTok",
+      "description": "Short videos",
+      "group": "Third-party apps"
+    },
+    "TuneInRadio": {
+      "name": "TuneIn Radio",
+      "description": "Radio streaming",
+      "group": "Third-party apps"
+    },
+    "WinZipUniversal": {
+      "name": "WinZip",
+      "description": "Archive tool trial",
+      "group": "Third-party apps"
+    },
+    "Microsoft.BingSearch": {
+      "name": "Bing Search",
+      "description": "Web search in Windows",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.GamingApp": {
+      "name": "Xbox",
+      "description": "Xbox app and PC Game Pass",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.GetHelp": {
+      "name": "Get Help",
+      "description": "Microsoft support",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.M365Companions": {
+      "name": "Microsoft 365 Companions",
+      "description": "People, Files and Calendar on the taskbar",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.MSPaint": {
+      "name": "Paint 3D",
+      "description": "3D drawing",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.OutlookForWindows": {
+      "name": "Outlook (new)",
+      "description": "Mail and calendar",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.Paint": {
+      "name": "Paint",
+      "description": "Image editor",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.People": {
+      "name": "People",
+      "description": "Contacts",
+      "group": "Built-in Windows apps"
+    },
+    "MicrosoftCorporationII.Windows365": {
+      "name": "Windows App",
+      "description": "Windows 365 Cloud PC client",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.RemoteDesktop": {
+      "name": "Remote Desktop",
+      "description": "Connect to other PCs",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.ScreenSketch": {
+      "name": "Snipping Tool",
+      "description": "Screenshots and screen recording",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.StartExperiencesApp": {
+      "name": "Start Experiences",
+      "description": "Extra content in the Start menu",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.SurfaceHub": {
+      "name": "Surface Hub",
+      "description": "Surface Hub tools",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.Whiteboard": {
+      "name": "Whiteboard",
+      "description": "Digital whiteboard",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.Windows.Photos": {
+      "name": "Photos",
+      "description": "Photo viewer and editor",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.WindowsCalculator": {
+      "name": "Calculator",
+      "description": "Standard, scientific and unit calculator",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.WindowsCamera": {
+      "name": "Camera",
+      "description": "Webcam photos and video",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.windowscommunicationsapps": {
+      "name": "Mail and Calendar",
+      "description": "Classic Mail and Calendar (retired)",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.WindowsNotepad": {
+      "name": "Notepad",
+      "description": "Text editor",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.WindowsStore": {
+      "name": "Microsoft Store",
+      "description": "Needed to reinstall Store apps",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.WindowsTerminal": {
+      "name": "Terminal",
+      "description": "Command line",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.Xbox.TCUI": {
+      "name": "Xbox TCUI",
+      "description": "Xbox sign-in screens used by games",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.XboxGameOverlay": {
+      "name": "Xbox Game Overlay",
+      "description": "Overlay for Xbox features in games",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.XboxGamingOverlay": {
+      "name": "Xbox Game Bar",
+      "description": "Game overlay, capture and chat",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.XboxIdentityProvider": {
+      "name": "Xbox Identity Provider",
+      "description": "Xbox sign-in for PC games",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.XboxSpeechToTextOverlay": {
+      "name": "Xbox Speech to Text",
+      "description": "Game chat transcription",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.YourPhone": {
+      "name": "Phone Link",
+      "description": "Use your phone from the PC",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.ZuneMusic": {
+      "name": "Media Player",
+      "description": "Music and video player",
+      "group": "Built-in Windows apps"
+    },
+    "MicrosoftWindows.CrossDevice": {
+      "name": "Cross Device Experience Host",
+      "description": "Phone features inside Windows",
+      "group": "Built-in Windows apps"
+    },
+    "MicrosoftWindows.Client.WebExperience": {
+      "name": "Widgets",
+      "description": "News and weather board",
+      "group": "Built-in Windows apps"
+    },
+    "Microsoft.WidgetsPlatformRuntime": {
+      "name": "Widgets Platform Runtime",
+      "description": "Needed by Widgets",
+      "group": "Built-in Windows apps"
+    },
+    "AD2F1837.OMENCommandCenter": {
+      "name": "OMEN Gaming Hub",
+      "description": "HP gaming control center",
+      "group": "PC maker apps"
+    },
+    "AcerIncorporated.AcerCareCenterS": {
+      "name": "Acer Care Center",
+      "description": "Acer support and updates",
+      "group": "PC maker apps"
+    },
+    "B9ECED6F.ASUSPCAssistant": {
+      "name": "MyASUS",
+      "description": "ASUS support and settings",
+      "group": "PC maker apps"
+    },
+    "B9ECED6F.Glidex": {
+      "name": "GlideX",
+      "description": "ASUS screen sharing",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCoLtd.SamsungQuickShare": {
+      "name": "Samsung Quick Share",
+      "description": "Send files to Samsung devices",
+      "group": "PC maker apps"
+    },
+    "9426MICRO-STARINTERNATION.MSICenter": {
+      "name": "MSI Center",
+      "description": "MSI settings and monitoring",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCO.LTD.PCGallery": {
+      "name": "Samsung Gallery",
+      "description": "Samsung photo gallery",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCoLtd.SamsungFlux": {
+      "name": "Samsung Flow",
+      "description": "Link a Samsung phone",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCoLtd.SamsungNotes": {
+      "name": "Samsung Notes",
+      "description": "Samsung note-taking",
+      "group": "PC maker apps"
+    },
+    "B9ECED6F.ScreenPadMaster": {
+      "name": "ScreenPad Master",
+      "description": "ASUS touchpad screen",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCO.LTD.SamsungStudio": {
+      "name": "Samsung Studio",
+      "description": "Samsung video editor",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCO.LTD.SamsungScreenRecording": {
+      "name": "Samsung Screen Recorder",
+      "description": "Samsung screen recording",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCO.LTD.Bixby": {
+      "name": "Bixby",
+      "description": "Samsung voice assistant",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCO.LTD.SamsungWelcome": {
+      "name": "Samsung Welcome",
+      "description": "Samsung setup guide",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCO.LTD.SmartThingsWindows": {
+      "name": "SmartThings",
+      "description": "Samsung smart home",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCoLtd.MultiControl": {
+      "name": "Samsung Multi Control",
+      "description": "Share a keyboard and mouse",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCoLtd.SecondScreen": {
+      "name": "Samsung Second Screen",
+      "description": "Use a tablet as a display",
+      "group": "PC maker apps"
+    },
+    "SAMSUNGELECTRONICSCO.LTD.PENUP": {
+      "name": "PENUP",
+      "description": "Samsung drawing community",
+      "group": "PC maker apps"
+    },
+    "9426MICRO-STARINTERNATION.BusinessCenter": {
+      "name": "MSI Center Pro",
+      "description": "MSI business tools",
+      "group": "PC maker apps"
+    },
+    "AcerIncorporated.AcerRegistration": {
+      "name": "Acer Registration",
+      "description": "Product registration",
+      "group": "PC maker apps"
+    },
+    "E0469640.SmartAppearance": {
+      "name": "Lenovo Smart Appearance",
+      "description": "Webcam effects",
+      "group": "PC maker apps"
+    },
+    "LGElectronics.LGMonitorApp": {
+      "name": "LG Monitor app",
+      "description": "LG monitor settings",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPAIExperienceCenter": {
+      "name": "HP AI Companion",
+      "description": "HP AI assistant",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPConnectedMusic": {
+      "name": "HP Connected Music",
+      "description": "HP music app",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPConnectedPhotopoweredbySnapfish": {
+      "name": "HP Connected Photo",
+      "description": "Snapfish photo prints",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPDesktopSupportUtilities": {
+      "name": "HP Desktop Support Utilities",
+      "description": "HP support tools",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPEasyClean": {
+      "name": "HP Easy Clean",
+      "description": "Locks input while you clean",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPFileViewer": {
+      "name": "HP File Viewer",
+      "description": "HP file viewer",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPJumpStarts": {
+      "name": "HP JumpStart",
+      "description": "HP setup guide",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPPCHardwareDiagnosticsWindows": {
+      "name": "HP PC Hardware Diagnostics",
+      "description": "HP hardware tests",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPPowerManager": {
+      "name": "HP Power Manager",
+      "description": "HP power settings",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPPrinterControl": {
+      "name": "HP Printer Control",
+      "description": "HP printer tools",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPPrivacySettings": {
+      "name": "HP Privacy Settings",
+      "description": "HP data sharing settings",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPQuickDrop": {
+      "name": "HP QuickDrop",
+      "description": "Send files from your phone",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPQuickTouch": {
+      "name": "HP QuickTouch",
+      "description": "HP shortcut menu",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPRegistration": {
+      "name": "HP Registration",
+      "description": "Product registration",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPSupportAssistant": {
+      "name": "HP Support Assistant",
+      "description": "HP support and updates",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPSureShieldAI": {
+      "name": "HP Sure Shield AI",
+      "description": "HP security software",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPSystemInformation": {
+      "name": "HP System Information",
+      "description": "HP system details",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPWelcome": {
+      "name": "HP Welcome",
+      "description": "HP setup guide",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.HPWorkWell": {
+      "name": "HP WorkWell",
+      "description": "Break reminders",
+      "group": "PC maker apps"
+    },
+    "AD2F1837.myHP": {
+      "name": "myHP",
+      "description": "HP device hub",
+      "group": "PC maker apps"
+    },
+    "E046963F.LenovoCompanion": {
+      "name": "Lenovo Companion",
+      "description": "Older Lenovo support app",
+      "group": "PC maker apps"
+    },
+    "LenovoCompanyLimited.LenovoVantageService": {
+      "name": "Lenovo Vantage Service",
+      "description": "Background service for Lenovo Vantage",
+      "group": "PC maker apps"
+    },
+    "DellInc.DellSupportAssistforPCs": {
+      "name": "Dell SupportAssist",
+      "description": "Dell support and updates",
+      "group": "PC maker apps"
+    },
+    "DellInc.DellDigitalDelivery": {
+      "name": "Dell Digital Delivery",
+      "description": "Installs software bought with the PC",
+      "group": "PC maker apps"
+    },
+    "DellInc.DellMobileConnect": {
+      "name": "Dell Mobile Connect",
+      "description": "Link your phone (retired)",
+      "group": "PC maker apps"
+    }
+  }
+}

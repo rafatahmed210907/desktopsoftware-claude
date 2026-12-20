@@ -6,7 +6,24 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Debloat is now a bento grid: each category is a card with its whole list
+  (Privacy, System, Appearance and AI on the first row, and so on), and app
+  removal has its own section split into Microsoft extras, built-in Windows
+  apps, third-party apps and PC maker apps.
+- Cleaner is a bento grid too: System junk, Browsers, Graphics & crashes and
+  Windows Update & logs side by side, each with its own total.
+
 ### Fixed
+
+- Debloat showed raw identifiers for 92 tweaks and every app
+  ("DisableTelemetry", "Microsoft.549981C3F5F10"). Every item now has a
+  readable name and a description (that one is Cortana).
+- Options that exclude each other, such as how many Edge tabs Alt+Tab shows,
+  now let you pick only one.
+- The Debloat count no longer mixes tweaks and apps into one number of 275;
+  it shows 116 tweaks and 159 removable apps.
 
 - The Utility and Driver Booster buttons in the collapsed sidebar no longer
   squash together, and the narrow rail no longer shows a scrollbar.

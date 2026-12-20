@@ -78,6 +78,9 @@ struct CatalogApp {
 const CATALOG_JSON: &str = include_str!("../data/win11debloat.json");
 /// This app's own additions: more registry tweaks, services and tasks.
 const EXTRAS_JSON: &str = include_str!("../data/extras.json");
+/// Readable names and descriptions for the ported catalog, which only has
+/// Win11Debloat's identifiers ("DisableTelemetry", package family names).
+const LABELS_JSON: &str = include_str!("../data/labels.json");
 /// Curated one-click selections (reversible items only).
 const PRESETS_JSON: &str = include_str!("../data/presets.json");
 
@@ -105,6 +108,35 @@ pub struct DebloatPreset {
     pub label: String,
     pub description: String,
     pub item_ids: Vec<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct LabelsFile {
+    features: std::collections::HashMap<String, FeatureLabel>,
+    apps: std::collections::HashMap<String, AppLabel>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct FeatureLabel {
+    name: String,
+    description: String,
+    #[serde(default)]
+    choice: Option<String>,
+}
+
+#[derive(Debug, serde::Deserialize)]
+struct AppLabel {
+    name: String,
+    description: String,
+    /// Shown as the category: Microsoft extras, Built-in Windows apps, ...
+    group: String,
+}
+
+fn labels() -> &'static LabelsFile {
+    static LABELS: OnceLock<LabelsFile> = OnceLock::new();
+    LABELS.get_or_init(|| {
+        serde_json::from_str(LABELS_JSON).expect("the embedded labels are valid JSON")
+    })
 }
 
 fn extras_file() -> &'static ExtrasFile {
@@ -139,6 +171,7 @@ fn item_for_task(task: &CatalogTask) -> DebloatItem {
         kind: ChangeKind::ScheduledTask,
         target: task.tasks.first().cloned().unwrap_or_default(),
         windows11_only: false,
+        choice: None,
     }
 }
 
@@ -161,11 +194,14 @@ fn needs_admin(key: &str) -> bool {
 }
 
 fn item_for_feature(feature: &CatalogFeature) -> DebloatItem {
+    let label = labels().features.get(&feature.id);
     DebloatItem {
         id: feature.id.clone(),
         category: feature.category.clone(),
-        name: feature.name.clone(),
-        description: feature.description.clone(),
+        name: label.map_or(&feature.name, |label| &label.name).clone(),
+        description: label
+            .map_or(&feature.description, |label| &label.description)
+            .clone(),
         recommendation: feature.recommendation,
         privilege: if feature.apply.iter().any(|change| needs_admin(&change.key)) {
             Privilege::Elevated
@@ -179,20 +215,25 @@ fn item_for_feature(feature: &CatalogFeature) -> DebloatItem {
             .map(|change| change.key.clone())
             .unwrap_or_default(),
         windows11_only: false,
+        choice: label.and_then(|label| label.choice.clone()),
     }
 }
 
 fn item_for_app(app: &CatalogApp) -> DebloatItem {
+    let label = labels().apps.get(&app.package);
     DebloatItem {
         id: app.id.clone(),
-        category: app.category.clone(),
-        name: app.name.clone(),
-        description: app.description.clone(),
+        category: label.map_or(&app.category, |label| &label.group).clone(),
+        name: label.map_or(&app.name, |label| &label.name).clone(),
+        description: label
+            .map_or(&app.description, |label| &label.description)
+            .clone(),
         recommendation: app.recommendation,
         privilege: Privilege::Standard,
         kind: ChangeKind::Appx,
         target: app.package.clone(),
         windows11_only: false,
+        choice: None,
     }
 }
 
@@ -844,6 +885,55 @@ mod tests {
     }
 
     #[test]
+    fn every_item_has_a_readable_name() {
+        // Raw identifiers have no spaces ("DisableTelemetry"). Apps are
+        // checked against the labels instead, since a few keep their package
+        // name as their real name (Flipboard).
+        for item in catalog() {
+            assert_ne!(
+                item.description, item.name,
+                "{} has no description",
+                item.id
+            );
+            if item.kind == ChangeKind::Appx {
+                assert!(
+                    labels().apps.contains_key(&item.target),
+                    "{} is not labeled",
+                    item.id
+                );
+            } else {
+                assert!(item.name.contains(' '), "{} is not labeled", item.id);
+            }
+        }
+        // Every label belongs to an item, so renames upstream are noticed.
+        let file = catalog_file();
+        for id in labels().features.keys() {
+            assert!(
+                file.features.iter().any(|feature| &feature.id == id),
+                "stale label {id}"
+            );
+        }
+        for package in labels().apps.keys() {
+            assert!(
+                file.apps.iter().any(|app| &app.package == package),
+                "stale label {package}"
+            );
+        }
+    }
+
+    #[test]
+    fn choice_groups_have_alternatives() {
+        let mut groups = std::collections::HashMap::<String, usize>::new();
+        for item in catalog() {
+            if let Some(choice) = item.choice {
+                *groups.entry(choice).or_default() += 1;
+            }
+        }
+        assert!(groups.contains_key("alttab"));
+        assert!(groups.values().all(|count| *count >= 2), "{groups:?}");
+    }
+
+    #[test]
     fn empty_selection_yields_empty_plan() {
         let plan = build_plan(&[], 1).unwrap();
         assert!(plan.items.is_empty() && plan.changes.is_empty());
@@ -890,6 +980,7 @@ mod tests {
             kind: ChangeKind::Registry,
             target: key.to_owned(),
             windows11_only: false,
+            choice: None,
         };
         let plan = DebloatPlan {
             plan_id: "test-plan".to_owned(),

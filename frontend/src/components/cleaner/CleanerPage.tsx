@@ -1,15 +1,16 @@
-import { AlertTriangle, Check, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, ArchiveRestore, Boxes, Check, Globe, HardDrive, MonitorCog, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
 import { cn } from '../../lib/cn';
 import { formatBytes } from '../../lib/format';
-import { fadeRise, staggerChildren } from '../../lib/motion';
+import { staggerChildren } from '../../lib/motion';
 import { useInsights } from '../../stores/insightsStore';
 import { notify } from '../../stores/notificationStore';
 import { useUiStore } from '../../stores/uiStore';
 import { CLEAN_GROUPS, CLEAN_TARGETS } from '../../types/maintenance';
-import type { CleanPlan, CleanReport, CleanTarget } from '../../types/maintenance';
+import type { CleanGroup, CleanPlan, CleanReport, CleanTarget } from '../../types/maintenance';
 import { AnimatedNumber } from '../ui/AnimatedNumber';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
@@ -18,6 +19,17 @@ import { GlassCard } from '../ui/GlassCard';
 
 /** Categories preselected after a scan: safe, regenerable, no admin needed. */
 const DEFAULT_SELECTED: CleanTarget[] = ['userTemp', 'thumbnailCache', 'chromeCache', 'edgeCache', 'braveCache', 'firefoxCache', 'operaCache', 'shaderCache', 'crashDumps'];
+
+const GROUP_ICON: Record<CleanGroup, LucideIcon> = { system: HardDrive, browsers: Globe, graphics: MonitorCog, windows: RefreshCw, apps: Boxes };
+
+/** Bento placement: the four main groups share a row; Apps sits beside Quarantine. */
+const GROUP_SPAN: Record<CleanGroup, string> = {
+  system: 'xl:col-span-3',
+  browsers: 'xl:col-span-3',
+  graphics: 'xl:col-span-3',
+  windows: 'xl:col-span-3',
+  apps: 'xl:col-span-6',
+};
 
 function failedCount(report: CleanReport): number {
   return report.receipts.filter((receipt) => receipt.status.status === 'failed').length;
@@ -153,70 +165,103 @@ export function CleanerPage() {
         </p>
       )}
 
-      {CLEAN_GROUPS.map((group) => {
-        const targets = CLEAN_TARGETS.filter((target) => target.group === group.id);
-        const groupBytes = targets.reduce((sum, target) => sum + (plans.get(target.id)?.totalBytes ?? 0), 0);
-        return (
-          <section key={group.id} aria-label={group.label} className="flex flex-col gap-2.5">
-            <div className="flex items-baseline justify-between px-1">
-              <div>
-                <h2 className="text-[14px] font-semibold text-text">{group.label}</h2>
-                <p className="text-[12px] text-muted">{group.description}</p>
+      <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+        {CLEAN_GROUPS.map((group) => {
+          const Icon = GROUP_ICON[group.id];
+          const targets = CLEAN_TARGETS.filter((target) => target.group === group.id);
+          const groupBytes = targets.reduce((sum, target) => sum + (plans.get(target.id)?.totalBytes ?? 0), 0);
+          const picked = targets.filter((target) => chosen.includes(target.id)).length;
+          return (
+            <GlassCard key={group.id} padded={false} aria-label={group.label} className={cn('relative overflow-hidden', GROUP_SPAN[group.id])}>
+              <Icon size={132} strokeWidth={1.1} className="pointer-events-none absolute -bottom-8 -right-8 text-text opacity-[0.05]" aria-hidden />
+              <header className="relative flex items-start gap-3 px-4 pt-4">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-accent" style={{ background: 'rgb(var(--accent-rgb) / 0.12)' }}>
+                  <Icon size={17} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-display text-[15px] font-semibold leading-tight tracking-tight text-text">{group.label}</h2>
+                  <p className="mt-0.5 text-[11.5px] leading-snug text-muted">{group.description}</p>
+                </div>
+              </header>
+              <div className="relative flex items-baseline justify-between gap-2 px-4 pt-3">
+                <p className="tabular font-display text-[26px] font-bold leading-none tracking-tight text-text">
+                  <AnimatedNumber value={groupBytes} format={(value) => formatBytes(value)} />
+                </p>
+                <span className="tabular text-[11.5px] text-faint">
+                  {picked} of {targets.length} selected
+                </span>
               </div>
-              <span className="tabular text-[12.5px] font-semibold text-muted">{formatBytes(groupBytes)}</span>
-            </div>
-            <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-              {targets.map((target) => {
-                const plan = plans.get(target.id);
-                const locked = target.admin && !elevated;
-                const empty = plan !== undefined && plan.totalBytes === 0;
-                const checked = selected.has(target.id) && !locked && !empty;
-                const running = plan?.runningApps ?? [];
-                return (
-                  <motion.label
-                    key={target.id}
-                    variants={fadeRise}
-                    className={cn(
-                      'panel glass flex cursor-pointer items-start gap-3 p-4 transition-shadow',
-                      checked && 'ring-2 ring-[rgb(var(--accent-rgb)/0.45)]',
-                      (locked || empty) && 'cursor-default opacity-70',
-                    )}
-                  >
-                    <input
-                      type="checkbox"
-                      className="mt-0.5"
-                      checked={checked}
-                      disabled={locked || empty}
-                      onChange={() => toggle(target.id)}
-                      aria-label={`Clean ${target.label}`}
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5 text-[13px] font-semibold text-text">
-                        {target.label}
-                        {target.admin && (elevated ? <ShieldCheck size={13} className="text-good" aria-label="Runs as administrator" /> : <ShieldAlert size={13} className="text-warn" aria-label="Needs administrator" />)}
-                      </span>
-                      <span className="mt-0.5 block text-[11.5px] leading-snug text-muted">{target.description}</span>
-                      {running.length > 0 && (
-                        <span className="mt-1.5 flex items-center gap-1 text-[11.5px] font-medium text-warn">
-                          <AlertTriangle size={12} aria-hidden /> Close {running.join(', ')} for a full clean
+              <ul className="relative mt-3 flex flex-col gap-0.5 px-2 pb-2">
+                {targets.map((target) => {
+                  const plan = plans.get(target.id);
+                  const locked = target.admin && !elevated;
+                  const empty = plan !== undefined && plan.totalBytes === 0;
+                  const checked = selected.has(target.id) && !locked && !empty;
+                  const running = plan?.runningApps ?? [];
+                  return (
+                    <li key={target.id}>
+                      <label
+                        title={target.description}
+                        className={cn(
+                          'flex items-start gap-2.5 rounded-[10px] px-2 py-2 transition-colors',
+                          locked || empty ? 'cursor-default opacity-60' : 'cursor-pointer',
+                          checked ? 'bg-[rgb(var(--accent-rgb)/0.1)]' : !(locked || empty) && 'hover:bg-[var(--hover)]',
+                        )}
+                      >
+                        <input
+                          type="checkbox"
+                          className="mt-[3px] shrink-0"
+                          checked={checked}
+                          disabled={locked || empty}
+                          onChange={() => toggle(target.id)}
+                          aria-label={`Clean ${target.label}`}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-1.5 text-[12.5px] font-semibold leading-snug text-text">
+                            {target.label}
+                            {target.admin && (elevated ? <ShieldCheck size={12} className="shrink-0 text-good" aria-label="Runs as administrator" /> : <ShieldAlert size={12} className="shrink-0 text-warn" aria-label="Needs administrator" />)}
+                          </span>
+                          <span className="line-clamp-2 text-[11.5px] leading-snug text-muted">{target.description}</span>
+                          {running.length > 0 && (
+                            <span className="mt-1 flex items-center gap-1 text-[11.5px] font-medium text-warn">
+                              <AlertTriangle size={12} className="shrink-0" aria-hidden /> Close {running.join(', ')} for a full clean
+                            </span>
+                          )}
                         </span>
-                      )}
-                    </span>
-                    <span className="shrink-0 text-right">
-                      {scanning.has(target.id) && !plan ? (
-                        <Skeleton className="h-4 w-14" />
-                      ) : (
-                        <span className={cn('tabular text-[13px] font-bold', empty ? 'text-faint' : 'text-text')}>{plan ? formatBytes(plan.totalBytes) : '–'}</span>
-                      )}
-                      {plan && plan.files.length > 0 && <span className="tabular block text-[10.5px] text-faint">{plan.files.length.toLocaleString()} files</span>}
-                    </span>
-                  </motion.label>
-                );
-              })}
-            </motion.div>
-          </section>
-        );
-      })}
+                        <span className="shrink-0 text-right">
+                          {scanning.has(target.id) && !plan ? (
+                            <Skeleton className="h-4 w-12" />
+                          ) : (
+                            <span className={cn('tabular text-[12.5px] font-bold', empty ? 'text-faint' : 'text-text')}>{plan ? formatBytes(plan.totalBytes) : '–'}</span>
+                          )}
+                          {plan && plan.files.length > 0 && <span className="tabular block text-[10.5px] text-faint">{plan.files.length.toLocaleString()} files</span>}
+                        </span>
+                      </label>
+                    </li>
+                  );
+                })}
+              </ul>
+            </GlassCard>
+          );
+        })}
+        <GlassCard padded={false} aria-label="Quarantine" className="relative overflow-hidden xl:col-span-6">
+          <ArchiveRestore size={132} strokeWidth={1.1} className="pointer-events-none absolute -bottom-8 -right-8 text-text opacity-[0.05]" aria-hidden />
+          <div className="relative flex h-full flex-col gap-3 p-4">
+            <header className="flex items-start gap-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-accent" style={{ background: 'rgb(var(--accent-rgb) / 0.12)' }}>
+                <ArchiveRestore size={17} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-[15px] font-semibold leading-tight tracking-tight text-text">Quarantine</h2>
+                <p className="mt-0.5 text-[11.5px] leading-snug text-muted">Cleaned files wait here for 30 days before they're deleted. Restore anything you miss, one file or a whole clean.</p>
+              </div>
+            </header>
+            <Button variant="secondary" icon={ArchiveRestore} className="mt-auto self-start" onClick={() => navigate('quarantine')}>
+              Open quarantine
+            </Button>
+          </div>
+        </GlassCard>
+      </motion.div>
 
       <Dialog
         open={reviewing}
