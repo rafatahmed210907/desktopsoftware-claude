@@ -56,7 +56,9 @@ export function DeviceBento({ items, renderRow }: { items: GroupedItem[]; render
                 </p>
               </div>
             </header>
-            <ul className={cn('relative grid max-h-[480px] gap-2 overflow-y-auto px-3 pb-3', tile.columns && 'lg:grid-cols-2')}>
+            {/* auto-rows-max: rows keep their height and the list scrolls; the rows clip
+                their own content, which would otherwise let the grid squash them. */}
+            <ul className={cn('relative grid max-h-[480px] auto-rows-max content-start gap-2 overflow-y-auto px-3 pb-3', tile.columns && 'lg:grid-cols-2')}>
               {entries.map(renderRow)}
             </ul>
           </GlassCard>

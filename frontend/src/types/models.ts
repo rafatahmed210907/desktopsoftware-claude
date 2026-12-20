@@ -2,7 +2,7 @@ export type ThemeName = 'midnight' | 'blue' | 'violet' | 'cyan' | 'ember' | 'lim
 export type ColorMode = 'light' | 'dark' | 'system';
 export type GlassIntensity = 'off' | 'subtle' | 'normal' | 'vivid';
 export type MotionLevel = 'full' | 'reduced' | 'off';
-export type BackdropKind = 'mica' | 'acrylic' | 'none';
+export type BackdropKind = 'mica' | 'acrylic' | 'glass' | 'none';
 
 export interface AppSettings {
   theme: ThemeName;

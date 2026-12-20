@@ -23,6 +23,9 @@
   :root[data-backdrop='native'] .app-backdrop {
     background: var(--backdrop-tint);
   }
+  :root[data-backdrop='glass'] .app-backdrop {
+    background: var(--orbs);
+  }
 
   /*
    * -- Glass surfaces -----------------------------------------------------------

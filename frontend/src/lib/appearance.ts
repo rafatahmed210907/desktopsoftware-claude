@@ -1,5 +1,6 @@
 import { MotionGlobalConfig } from 'motion/react';
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useChanges } from '../stores/changesStore';
 import type { AppSettings } from '../types/models';
 import { bridgeAvailable, invoke } from './bridge';
 
@@ -24,6 +25,33 @@ export function useSystemDark(): boolean {
 export function resolveMode(mode: AppSettings['mode'], systemDark: boolean): 'light' | 'dark' {
   if (mode === 'system') return systemDark ? 'dark' : 'light';
   return mode;
+}
+
+/** Change-review labels of the appearance settings, mapped to their keys. */
+export const APPEARANCE_LABELS = {
+  'Color mode': 'mode',
+  'Accent theme': 'theme',
+  'Glass intensity': 'glassIntensity',
+  Motion: 'motionLevel',
+  'Window backdrop': 'backdrop',
+} as const satisfies Record<string, keyof AppSettings>;
+
+/**
+ * Saved settings with any unsaved appearance changes laid on top, so a
+ * choice in Settings shows at once. Discarding the change (or leaving
+ * Settings without saving) drops it and the saved look comes back.
+ */
+export function usePreviewSettings(settings: AppSettings | null): AppSettings | null {
+  const changes = useChanges((s) => s.changes);
+  return useMemo(() => {
+    if (!settings) return settings;
+    const preview: Record<string, unknown> = { ...settings };
+    for (const change of changes) {
+      const key = change.section === 'Settings' ? APPEARANCE_LABELS[change.label as keyof typeof APPEARANCE_LABELS] : undefined;
+      if (key && change.after !== undefined) preview[key] = change.after;
+    }
+    return preview as unknown as AppSettings;
+  }, [settings, changes]);
 }
 
 /**
@@ -52,17 +80,24 @@ export function useAppearance(settings: AppSettings | null): 'light' | 'dark' {
   useEffect(() => {
     if (!backdrop || !mode) return;
     const root = document.documentElement;
+    // Glass is painted by the page; everything else without a native
+    // material falls back to the gradient mesh.
+    const painted = backdrop === 'glass' ? 'glass' : 'mesh';
     if (!bridgeAvailable) {
-      root.dataset.backdrop = 'mesh';
+      root.dataset.backdrop = painted;
       return;
     }
     let cancelled = false;
-    invoke<'mica' | 'acrylic' | 'none'>('window_apply_backdrop', { resolvedMode: resolved })
+    // backdrop/mode may be unsaved previews; the shell applies them as given.
+    invoke<'mica' | 'acrylic' | 'glass' | 'none'>('window_apply_backdrop', { resolvedMode: resolved, backdrop, mode })
       .then((applied) => {
-        if (!cancelled) root.dataset.backdrop = applied === 'none' ? 'mesh' : 'native';
+        if (cancelled) return;
+        root.dataset.backdrop = applied === 'glass' ? 'glass' : applied === 'none' ? 'mesh' : 'native';
+        // Which material, so the page tint can suit it (see tokens.css).
+        root.dataset.material = applied;
       })
       .catch(() => {
-        if (!cancelled) root.dataset.backdrop = 'mesh';
+        if (!cancelled) root.dataset.backdrop = painted;
       });
     return () => {
       cancelled = true;

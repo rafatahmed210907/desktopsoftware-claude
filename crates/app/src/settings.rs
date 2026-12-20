@@ -167,7 +167,7 @@ const THEMES: &[&str] = &[
 const MODES: &[&str] = &["light", "dark", "system"];
 const GLASS: &[&str] = &["off", "subtle", "normal", "vivid"];
 const MOTION: &[&str] = &["full", "reduced", "off"];
-const BACKDROPS: &[&str] = &["mica", "acrylic", "none"];
+const BACKDROPS: &[&str] = &["mica", "acrylic", "glass", "none"];
 const CHANNELS: &[&str] = &["stable", "beta", "off"];
 
 impl SettingsPatch {

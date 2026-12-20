@@ -34,12 +34,14 @@ pub fn windows_build() -> Option<u32> {
 /// Which native backdrop can actually be shown for a requested one.
 ///
 /// Mica falls back to acrylic before Windows 11; acrylic falls back to none
-/// before 1809. Unknown builds are treated as unsupported.
+/// before 1809. Unknown builds are treated as unsupported. Glass is painted
+/// by the app itself, so it is always available.
 pub fn supported_backdrop(requested: &str, build: Option<u32>) -> &'static str {
     let build = build.unwrap_or(0);
     match requested {
         "mica" if build >= WINDOWS_11_BUILD => "mica",
         "mica" | "acrylic" if build >= ACRYLIC_MIN_BUILD => "acrylic",
+        "glass" => "glass",
         _ => "none",
     }
 }
@@ -60,6 +62,8 @@ mod tests {
     fn acrylic_and_none_are_respected() {
         assert_eq!(supported_backdrop("acrylic", Some(26_100)), "acrylic");
         assert_eq!(supported_backdrop("none", Some(26_100)), "none");
+        assert_eq!(supported_backdrop("glass", Some(26_100)), "glass");
+        assert_eq!(supported_backdrop("glass", None), "glass");
         assert_eq!(supported_backdrop("bogus", Some(26_100)), "none");
     }
 }

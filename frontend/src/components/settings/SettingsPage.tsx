@@ -1,10 +1,12 @@
-import { ShieldCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Eye, RotateCcw, Save, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
 import type { BackdropKind, ColorMode, GlassIntensity, MotionLevel, ThemeName } from '../../types/models';
 import { useSettingsStore } from '../../stores/settingsStore';
 import { useChanges } from '../../stores/changesStore';
 import { invoke } from '../../lib/bridge';
 import { cn } from '../../lib/cn';
+import { APPEARANCE_LABELS } from '../../lib/appearance';
+import { Button } from '../ui/Button';
 import { Switch } from '../common/Switch';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
@@ -17,6 +19,46 @@ const THEMES: { id: ThemeName; label: string }[] = [
   { id: 'lime', label: 'Lime' },
   { id: 'amber', label: 'Amber' },
 ];
+
+const APPEARANCE_IDS = Object.keys(APPEARANCE_LABELS).map((label) => `Settings:${label}`);
+
+/**
+ * Unsaved appearance changes preview live; this bar keeps or drops them.
+ * Leaving Settings without saving puts the saved look back.
+ */
+function AppearancePreviewBar() {
+  // Select the stable array, filter outside: a filtered selector result is a
+  // new array every time, which re-renders forever.
+  const changes = useChanges((s) => s.changes);
+  const pending = useMemo(() => changes.filter((change) => APPEARANCE_IDS.includes(change.id)), [changes]);
+  const save = useChanges((s) => s.save);
+  const discard = useChanges((s) => s.discard);
+
+  // Unsaved previews never outlive the page.
+  useEffect(
+    () => () => {
+      const { changes, discard: drop } = useChanges.getState();
+      changes.filter((change) => APPEARANCE_IDS.includes(change.id)).forEach((change) => drop(change.id));
+    },
+    [],
+  );
+
+  if (pending.length === 0) return null;
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-[12px] px-3 py-2.5" style={{ background: 'rgb(var(--accent-rgb) / 0.1)' }} role="status">
+      <Eye size={15} className="shrink-0 text-accent" aria-hidden />
+      <p className="min-w-0 flex-1 text-[12.5px] text-text">
+        Previewing {pending.map((change) => change.label.toLowerCase()).join(', ')}. Save to keep, or it goes back when you leave Settings.
+      </p>
+      <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => pending.forEach((change) => discard(change.id))}>
+        Revert
+      </Button>
+      <Button size="sm" variant="primary" icon={Save} onClick={() => void Promise.all(pending.map((change) => save(change.id)))}>
+        Save
+      </Button>
+    </div>
+  );
+}
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -100,7 +142,11 @@ export function SettingsPage() {
     });
   };
   const option = (label: string, current: string, next: string, apply: () => Promise<void>) => {
-    if (current === next) return;
+    // Picking the saved value again drops the pending change (and its preview).
+    if (current === next) {
+      if (stagedValue('Settings', label) !== undefined) useChanges.getState().discard(`Settings:${label}`);
+      return;
+    }
     stage({
       section: 'Settings',
       label,
@@ -132,7 +178,8 @@ export function SettingsPage() {
 
   return (
     <div className="flex max-w-3xl flex-col gap-4">
-      <Section title="Appearance" hint="Staged - accept them in the Change review panel.">
+      <Section title="Appearance" hint="Changes preview right away. Save keeps them; leaving Settings without saving puts the old look back.">
+        <AppearancePreviewBar />
         <Row title="Color mode" description="Light frosted glass, dark glass, or follow Windows">
           <SegmentedControl
             label="Color mode"
@@ -145,12 +192,13 @@ export function SettingsPage() {
             onChange={(next) => option('Color mode', settings.mode, next, () => update({ mode: next }))}
           />
         </Row>
-        <Row title="Window backdrop" description="Blur the desktop behind the window (Mica needs Windows 11)">
+        <Row title="Window backdrop" description="Glass: frosted cards over soft color. Mica and Acrylic use Windows' own material (Mica needs Windows 11)">
           <SegmentedControl
             label="Window backdrop"
             options={[
               { value: 'mica', label: 'Mica' },
               { value: 'acrylic', label: 'Acrylic' },
+              { value: 'glass', label: 'Glass' },
               { value: 'none', label: 'Gradient' },
             ]}
             value={backdrop}

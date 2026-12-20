@@ -46,7 +46,8 @@ export function RingGauge({
       aria-valuemax={100}
       aria-valuenow={value === null ? undefined : Math.round(clamped)}
     >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: `rotate(${rotation}deg)` }} aria-hidden>
+      {/* overflow visible: the arc's glow reaches past the box and would be cut off at the ends. */}
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: `rotate(${rotation}deg)`, overflow: 'visible' }} aria-hidden>
         <circle
           cx={size / 2}
           cy={size / 2}

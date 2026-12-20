@@ -59,7 +59,7 @@ export function CategoryCard({ category, items, span, noun, selected, applied, r
           />
         )}
       </header>
-      <ul className="relative flex max-h-[340px] flex-col gap-0.5 overflow-y-auto px-2 pb-2">
+      <ul className="relative flex max-h-[340px] flex-col divide-y divide-[var(--border)] overflow-y-auto px-2 pb-2 [&>li]:shrink-0">
         {items.map((item) => (
           <ItemRow
             key={item.id}

@@ -4,6 +4,28 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Glass window backdrop: frosted, see-through cards over soft color, in light
+  and dark mode. It is painted by the app, so it works on every Windows build.
+
+### Changed
+
+- Appearance settings preview right away. Save keeps them; Revert, or leaving
+  Settings without saving, puts the old look back.
+- Debloat categories have divider lines between options.
+
+### Fixed
+
+- Device tiles with many devices (Chipset & system) squashed their rows into
+  thin strips instead of scrolling; they now scroll inside the tile.
+- Ring gauges cut off their glow at the ends of the arc.
+- Dark mode with Acrylic looked muddy grey: Windows drew light acrylic under
+  the dark theme. The window now tells Windows which theme it is in.
+- Choosing the saved value again left a pending change behind.
+
 ## [1.2.4] - 2026-12-20
 
 ### Fixed

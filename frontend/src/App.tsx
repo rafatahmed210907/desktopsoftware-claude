@@ -14,7 +14,7 @@ import { LiquidFilter } from './components/ui/LiquidFilter';
 import { UpdatePrompt } from './components/updater/UpdatePrompt';
 import { WhatsNew } from './components/updater/WhatsNew';
 import { useJobEvents } from './lib/useJobEvents';
-import { useAppearance } from './lib/appearance';
+import { useAppearance, usePreviewSettings } from './lib/appearance';
 import { invoke, sampleDriverData, usingMockBridge } from './lib/bridge';
 import { page, reducedMotionFor } from './lib/motion';
 import { SNAPSHOT_EVENT, onBackendEvent } from './lib/events';
@@ -148,7 +148,9 @@ export function App() {
     };
   }, [pushSnapshot]);
 
-  const resolvedMode = useAppearance(settings);
+  // Unsaved appearance changes preview live (see usePreviewSettings).
+  const previewSettings = usePreviewSettings(settings);
+  const resolvedMode = useAppearance(previewSettings);
 
   if (!ready || !settings || !minBootDone) {
     return <BootLoader error={bootError} onRetry={() => setBootAttempt((attempt) => attempt + 1)} />;
@@ -158,7 +160,7 @@ export function App() {
   const Page = route.page;
 
   return (
-    <MotionConfig reducedMotion={reducedMotionFor(settings.motionLevel)}>
+    <MotionConfig reducedMotion={reducedMotionFor(previewSettings?.motionLevel ?? settings.motionLevel)}>
       <div className="relative flex h-full flex-col">
         <div className="app-backdrop" aria-hidden />
         <LiquidFilter />

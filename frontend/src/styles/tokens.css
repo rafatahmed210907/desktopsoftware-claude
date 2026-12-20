@@ -249,3 +249,53 @@
     radial-gradient(55% 55% at 70% 95%, rgb(40 120 200 / 0.14), transparent 70%),
     var(--bg);
 }
+
+/*
+ * Acrylic and Mica are drawn by Windows in the window's theme (the shell sets
+ * it to the app's mode); dark mode only needs a thin, cool wash on top.
+ */
+:root[data-mode='dark'][data-backdrop='native'][data-material='acrylic'],
+:root[data-mode='dark'][data-backdrop='native'][data-material='mica'] {
+  --backdrop-tint: rgb(6 8 13 / 0.3);
+  --glass-border: rgb(255 255 255 / 0.12);
+}
+
+/*
+ * -- Glass backdrop -------------------------------------------------------------
+ * Painted by the app: large, soft color orbs on a deep base, with the cards'
+ * backdrop blur frosting them, so every card reads as glass over color.
+ * Cards are a little more see-through here and get brighter edges.
+ */
+:root[data-backdrop='glass'] {
+  --orbs:
+    radial-gradient(38% 46% at 16% 22%, rgb(var(--accent-rgb) / 0.55), transparent 70%),
+    radial-gradient(34% 40% at 84% 14%, rgb(124 92 255 / 0.5), transparent 70%),
+    radial-gradient(42% 48% at 74% 86%, rgb(56 132 255 / 0.48), transparent 70%),
+    radial-gradient(30% 36% at 30% 92%, rgb(255 110 180 / 0.4), transparent 70%),
+    radial-gradient(26% 30% at 52% 48%, rgb(150 120 255 / 0.28), transparent 70%),
+    linear-gradient(150deg, #e9e6ff 0%, #f1eefc 45%, #e4ecff 100%);
+  --glass-a1: 0.42;
+  --glass-a2: 0.62;
+  --glass-border: rgb(255 255 255 / 0.8);
+  --surface-sunken: rgb(255 255 255 / 0.32);
+}
+:root[data-mode='dark'][data-backdrop='glass'] {
+  --orbs:
+    radial-gradient(38% 46% at 16% 22%, rgb(var(--accent-rgb) / 0.42), transparent 70%),
+    radial-gradient(34% 40% at 84% 14%, rgb(124 92 255 / 0.5), transparent 70%),
+    radial-gradient(42% 48% at 74% 86%, rgb(40 110 255 / 0.45), transparent 70%),
+    radial-gradient(30% 36% at 30% 92%, rgb(236 72 153 / 0.32), transparent 70%),
+    radial-gradient(26% 30% at 52% 48%, rgb(120 90 255 / 0.22), transparent 70%),
+    linear-gradient(150deg, #0d0b1f 0%, #120f2a 45%, #0a1226 100%);
+  --glass-rgb: 24 22 44;
+  --glass-a1: 0.46;
+  --glass-a2: 0.66;
+  --glass-border: rgb(255 255 255 / 0.16);
+  --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 45%);
+  --surface-sunken: rgb(255 255 255 / 0.05);
+}
+/* Glass intensity Off still means solid cards. */
+:root[data-backdrop='glass'][data-glass='off'] {
+  --glass-a1: 1;
+  --glass-a2: 1;
+}
