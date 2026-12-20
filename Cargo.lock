@@ -568,7 +568,7 @@ dependencies = [
 
 [[package]]
 name = "core-cleaner"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "core-model",
  "serde",
@@ -591,7 +591,7 @@ dependencies = [
 
 [[package]]
 name = "core-drivers"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -602,7 +602,7 @@ dependencies = [
 
 [[package]]
 name = "core-files"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "blake3",
  "rayon",
@@ -653,7 +653,7 @@ dependencies = [
 
 [[package]]
 name = "core-metrics"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "core-model",
  "nvml-wrapper",
@@ -664,7 +664,7 @@ dependencies = [
 
 [[package]]
 name = "core-model"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -672,7 +672,7 @@ dependencies = [
 
 [[package]]
 name = "core-process"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "serde",
  "sysinfo",
@@ -681,7 +681,7 @@ dependencies = [
 
 [[package]]
 name = "core-storage"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "core-model",
  "hmac",
@@ -694,7 +694,7 @@ dependencies = [
 
 [[package]]
 name = "core-system"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "core-model",
  "serde",
@@ -5058,7 +5058,7 @@ dependencies = [
 
 [[package]]
 name = "windows-all-in-one-utility"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "core-cleaner",
  "core-debloat",
