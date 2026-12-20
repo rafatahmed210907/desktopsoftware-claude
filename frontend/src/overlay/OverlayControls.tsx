@@ -4,7 +4,9 @@ import type { ReactNode } from 'react';
 import { cn } from '../lib/cn';
 import type { SystemSnapshot } from '../types/metrics';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
+import { prettyHotkey } from './keys';
 import { METRIC_GROUPS, OVERLAY_METRICS } from './metrics';
+import { ShortcutRecorder } from './ShortcutRecorder';
 import type { OverlayFontColor, OverlayLayout, OverlaySettings } from './types';
 
 export type ControlSection = 'metrics' | 'layout' | 'position' | 'style' | 'shortcut';
@@ -74,7 +76,7 @@ export function OverlayControls({
   sections = ['metrics', 'layout', 'position', 'style', 'shortcut'],
 }: {
   settings: OverlaySettings;
-  update: (patch: Partial<OverlaySettings>) => void;
+  update: (patch: Partial<OverlaySettings>) => Promise<string | null> | void;
   snapshot: SystemSnapshot | null;
   hotkeys: string[];
   sections?: ControlSection[];
@@ -211,7 +213,9 @@ export function OverlayControls({
       )}
 
       {show('shortcut') && (
-        <Block title="Shortcut" hint="Opens and closes these controls from anywhere, even in a game.">
+        <Block title="Shortcut" hint="Opens and closes these controls from anywhere.">
+          <ShortcutRecorder hotkey={settings.hotkey} onSave={async (hotkey) => (await update({ hotkey })) ?? null} />
+          <p className="text-[11px] font-medium text-faint">Or pick one</p>
           <div className="flex flex-wrap gap-1.5">
             {hotkeys.map((hotkey) => (
               <button
@@ -224,7 +228,7 @@ export function OverlayControls({
                   settings.hotkey === hotkey ? 'border-transparent bg-accent text-[var(--on-accent)]' : 'border-[var(--border)] text-muted hover:text-text',
                 )}
               >
-                {hotkey}
+                {prettyHotkey(hotkey)}
               </button>
             ))}
           </div>

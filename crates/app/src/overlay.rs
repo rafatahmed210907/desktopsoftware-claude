@@ -19,11 +19,13 @@ use serde::{Deserialize, Serialize};
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder,
 };
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Shortcut, ShortcutState};
 
 pub const HUD_LABEL: &str = "overlay";
 pub const PANEL_LABEL: &str = "overlay-panel";
 pub const SETTINGS_EVENT: &str = "overlay://settings";
+/// Asks the control panel to play its closing animation, then close itself.
+pub const PANEL_CLOSE_EVENT: &str = "overlay://panel-close";
 
 /// Metrics the HUD can show, in their default order.
 pub const METRICS: &[&str] = &[
@@ -53,6 +55,49 @@ const FONT_SIZES: &[&str] = &["small", "standard", "large"];
 const FONT_COLORS: &[&str] = &["white", "accent", "green", "cyan", "yellow"];
 /// Offered shortcuts. Alt+Z (NVIDIA) and Win+G (Game Bar) are left alone.
 pub const HOTKEYS: &[&str] = &["Alt+W", "Alt+Shift+W", "Ctrl+Shift+O", "Alt+F10"];
+/// Combinations Windows itself relies on; taking them would break the desktop.
+const RESERVED: &[&str] = &[
+    "Alt+F4",
+    "Alt+Tab",
+    "Alt+Escape",
+    "Control+Escape",
+    "Control+Alt+Delete",
+    "Alt+Space",
+];
+
+/// Checks a shortcut the user recorded: it must parse, use a modifier (F-keys
+/// may stand alone) and not be one Windows needs.
+pub fn check_hotkey(hotkey: &str) -> Result<Shortcut, String> {
+    let shortcut: Shortcut = hotkey
+        .parse()
+        .map_err(|_| format!("\"{hotkey}\" isn't a key combination Windows understands"))?;
+    let function_key = matches!(
+        shortcut.key,
+        Code::F1
+            | Code::F2
+            | Code::F3
+            | Code::F4
+            | Code::F5
+            | Code::F6
+            | Code::F7
+            | Code::F8
+            | Code::F9
+            | Code::F10
+            | Code::F11
+            | Code::F12
+    );
+    if shortcut.mods.is_empty() && !function_key {
+        return Err("Add Ctrl, Alt or Shift, so typing that key still works everywhere".to_owned());
+    }
+    let reserved = RESERVED
+        .iter()
+        .filter_map(|text| text.parse::<Shortcut>().ok())
+        .any(|taken| taken.mods == shortcut.mods && taken.key == shortcut.key);
+    if reserved {
+        return Err(format!("{hotkey} belongs to Windows"));
+    }
+    Ok(shortcut)
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -111,7 +156,7 @@ impl OverlaySettings {
         check("layout", &self.layout, LAYOUTS)?;
         check("font size", &self.font_size, FONT_SIZES)?;
         check("font color", &self.font_color, FONT_COLORS)?;
-        check("shortcut", &self.hotkey, HOTKEYS)?;
+        check_hotkey(&self.hotkey)?;
         if let Some(bad) = self
             .metrics
             .iter()
@@ -171,13 +216,13 @@ pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
 }
 
 /// Registers the saved shortcut (and drops any earlier one).
-pub fn register_hotkey(app: &AppHandle, hotkey: &str) {
+pub fn register_hotkey(app: &AppHandle, hotkey: &str) -> Result<(), String> {
     let shortcuts = app.global_shortcut();
     let _ = shortcuts.unregister_all();
-    if let Err(error) = shortcuts.register(hotkey) {
-        // Another app may own the combination; the panel still opens from the app.
+    shortcuts.register(hotkey).map_err(|error| {
         tracing::warn!(%error, hotkey, "could not register the overlay shortcut");
-    }
+        format!("{hotkey} is already used by another app")
+    })
 }
 
 /// Primary monitor bounds in physical pixels.
@@ -227,8 +272,17 @@ pub fn sync_hud(app: &AppHandle, enabled: bool) {
 
 /// Opens the control panel on the left 30% of the screen, or closes it.
 pub fn toggle_panel(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window(PANEL_LABEL) {
-        let _ = window.close();
+    // Closing: the panel animates out, then calls overlay_panel_close. If it
+    // doesn't answer within a moment, close it anyway.
+    if app.get_webview_window(PANEL_LABEL).is_some() {
+        let _ = app.emit_to(PANEL_LABEL, PANEL_CLOSE_EVENT, ());
+        let handle = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(900));
+            if let Some(window) = handle.get_webview_window(PANEL_LABEL) {
+                let _ = window.close();
+            }
+        });
         return;
     }
     let Some((position, size)) = monitor_bounds(app) else {
@@ -279,11 +333,16 @@ pub fn overlay_set(
     store: tauri::State<'_, OverlayStore>,
     settings: OverlaySettings,
 ) -> Result<OverlaySettings, String> {
+    settings.validate()?;
     let before = store.get();
-    store.set(settings.clone())?;
-    if before.hotkey != settings.hotkey {
-        register_hotkey(&app, &settings.hotkey);
+    // A new shortcut is registered first; if another app owns it, nothing is saved.
+    if before.hotkey != settings.hotkey
+        && let Err(error) = register_hotkey(&app, &settings.hotkey)
+    {
+        let _ = register_hotkey(&app, &before.hotkey);
+        return Err(error);
     }
+    store.set(settings.clone())?;
     sync_hud(&app, settings.enabled);
     let _ = app.emit(SETTINGS_EVENT, &settings);
     Ok(settings)
@@ -293,6 +352,25 @@ pub fn overlay_set(
 #[tauri::command]
 pub fn overlay_panel_toggle(app: AppHandle) {
     toggle_panel(&app);
+}
+
+/// Closes the panel right away (it calls this after its closing animation).
+#[tauri::command]
+pub fn overlay_panel_close(app: AppHandle) {
+    if let Some(window) = app.get_webview_window(PANEL_LABEL) {
+        let _ = window.close();
+    }
+}
+
+/// While the user records a new shortcut, the current one is paused so
+/// pressing it is recorded instead of toggling the panel.
+#[tauri::command]
+pub fn overlay_capture(app: AppHandle, store: tauri::State<'_, OverlayStore>, active: bool) {
+    if active {
+        let _ = app.global_shortcut().unregister_all();
+    } else {
+        let _ = register_hotkey(&app, &store.get().hotkey);
+    }
 }
 
 #[cfg(test)]
@@ -312,7 +390,15 @@ mod tests {
                 ..Default::default()
             },
             OverlaySettings {
-                hotkey: "Alt+Z".to_owned(),
+                hotkey: "Alt+F4".to_owned(),
+                ..Default::default()
+            },
+            OverlaySettings {
+                hotkey: "W".to_owned(),
+                ..Default::default()
+            },
+            OverlaySettings {
+                hotkey: "Banana+Q".to_owned(),
                 ..Default::default()
             },
             OverlaySettings {
@@ -321,5 +407,9 @@ mod tests {
             },
         ];
         assert!(bad.iter().all(|settings| settings.validate().is_err()));
+        // Recorded combinations, including a lone F-key, are fine.
+        for hotkey in ["Ctrl+Shift+K", "Alt+Shift+Digit1", "F9", "Control+Alt+KeyP"] {
+            assert!(check_hotkey(hotkey).is_ok(), "{hotkey}");
+        }
     }
 }

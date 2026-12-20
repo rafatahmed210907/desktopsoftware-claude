@@ -12,7 +12,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
   utilization, temperature, clock and power, GPU fan and video memory, RAM,
   disk and network, drawn over games and apps. Stacked, linear or double
   layout, any position on screen, background opacity, font size and color.
-  Press Alt+W anywhere to open its controls on the left of the screen.
+  Press Alt+W anywhere to open its controls, which slide in flush against
+  the left edge of the screen and slide back out when closed. Record any
+  shortcut you like (Windows' own, like Alt+F4, are refused).
 - Debloat shows each item's real state: green when a tweak is in effect
   (even if it was set outside the app), purple when an app was removed, red
   with the reason when the last attempt failed, and greyed out for apps that

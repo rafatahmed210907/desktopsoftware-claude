@@ -26,15 +26,18 @@ export function useOverlaySettings() {
     };
   }, []);
 
-  const update = useCallback(async (patch: Partial<OverlaySettings>) => {
+  /** Saves a change; resolves to the shell's reason when it refuses one. */
+  const update = useCallback(async (patch: Partial<OverlaySettings>): Promise<string | null> => {
     const current = latest.current;
-    if (!current) return;
+    if (!current) return null;
     const next = { ...current, ...patch };
     setSettings(next); // instant feedback; the saved copy follows
     try {
       setSettings(await invoke<OverlaySettings>('overlay_set', { settings: next }));
-    } catch {
+      return null;
+    } catch (error) {
       setSettings(current);
+      return String(error).replace(/^.*?Error:\s*/, '');
     }
   }, []);
 

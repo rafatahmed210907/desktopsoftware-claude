@@ -1,6 +1,9 @@
 import { Activity, X } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { invoke } from '../lib/bridge';
+import { onBackendEvent } from '../lib/events';
+import { prettyHotkey } from './keys';
 import { cn } from '../lib/cn';
 import type { AppSettings } from '../types/models';
 import { Switch } from '../components/ui/Switch';
@@ -16,17 +19,43 @@ const TABS: { id: string; label: string; sections: ControlSection[] }[] = [
   { id: 'style', label: 'Style', sections: ['style', 'shortcut'] },
 ];
 
-const close = () => void invoke('overlay_panel_toggle').catch(() => {});
+const PANEL_CLOSE_EVENT = 'overlay://panel-close';
+const closeWindow = () => void invoke('overlay_panel_close').catch(() => {});
 
 /**
- * The control panel window (Alt+W): the left 30% of the screen, over games
- * too. Always dark glass, in the user's accent. Esc or the shortcut closes it.
+ * The control panel window (Alt+W): flush against the left edge, 30% of the
+ * screen wide, over games too. Always dark glass, in the user's accent.
+ * It slides and fades in from the left, and back out to the left when the
+ * shortcut, Esc or the close button dismisses it (the window closes when
+ * that animation ends). Motion "Off" and Windows' reduce-motion skip it.
  */
 export function OverlayPanel() {
   const { settings, update } = useOverlaySettings();
   const snapshot = useLiveSnapshot();
   const [hotkeys, setHotkeys] = useState<string[]>([]);
   const [tab, setTab] = useState('all');
+  const [closing, setClosing] = useState(false);
+  const [motionLevel, setMotionLevel] = useState<AppSettings['motionLevel']>('full');
+  const osReduce = useReducedMotion();
+  const still = motionLevel === 'off' || osReduce === true;
+  const close = () => setClosing(true);
+
+  useEffect(() => {
+    if (closing && still) closeWindow();
+  }, [closing, still]);
+
+  useEffect(() => {
+    let unlisten: (() => void) | undefined;
+    let disposed = false;
+    void onBackendEvent<null>(PANEL_CLOSE_EVENT, () => setClosing(true)).then((fn) => {
+      if (disposed) fn();
+      else unlisten = fn;
+    });
+    return () => {
+      disposed = true;
+      unlisten?.();
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -36,10 +65,11 @@ export function OverlayPanel() {
       .then((app) => {
         root.dataset.theme = app.theme;
         root.dataset.motion = app.motionLevel;
+        setMotionLevel(app.motionLevel);
       })
       .catch(() => {});
     invoke<string[]>('overlay_hotkeys').then(setHotkeys).catch(() => {});
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && close();
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setClosing(true);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
@@ -48,8 +78,16 @@ export function OverlayPanel() {
   const sections = TABS.find((item) => item.id === tab)?.sections ?? TABS[0]!.sections;
 
   return (
-    <div className="h-screen p-3">
-      <div className="overlay-panel flex h-full flex-col overflow-hidden rounded-[22px] border border-[var(--glass-border)]">
+    <div className="h-screen overflow-hidden">
+      <motion.div
+        className="overlay-panel flex h-full flex-col overflow-hidden rounded-r-[22px] border-r border-[var(--glass-border)]"
+        initial={still ? false : { x: '-100%', opacity: 0 }}
+        animate={closing && !still ? { x: '-100%', opacity: 0 } : { x: 0, opacity: 1 }}
+        transition={{ duration: closing ? 0.22 : 0.32, ease: closing ? [0.4, 0, 1, 1] : [0.16, 1, 0.3, 1] }}
+        onAnimationComplete={() => {
+          if (closing) closeWindow();
+        }}
+      >
         <header className="flex items-center gap-3 px-5 pb-3 pt-5">
           <span className="grid h-10 w-10 place-items-center rounded-[13px] text-accent" style={{ background: 'rgb(var(--accent-rgb) / 0.16)' }}>
             <Activity size={19} aria-hidden />
@@ -57,7 +95,7 @@ export function OverlayPanel() {
           <div className="min-w-0 flex-1">
             <h1 className="font-display text-[18px] font-semibold tracking-tight text-text">Performance overlay</h1>
             <p className="text-[11.5px] text-muted">
-              <kbd className="rounded border border-[var(--border)] px-1 font-mono text-[10.5px]">{settings.hotkey}</kbd> or Esc to close
+              <kbd className="rounded border border-[var(--border)] px-1 font-mono text-[10.5px]">{prettyHotkey(settings.hotkey)}</kbd> or Esc to close
             </p>
           </div>
           <button type="button" onClick={close} aria-label="Close overlay controls" className="icon-btn">
@@ -95,7 +133,7 @@ export function OverlayPanel() {
           </div>
           <OverlayControls settings={settings} update={(patch) => void update(patch)} snapshot={snapshot} hotkeys={hotkeys} sections={sections} />
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

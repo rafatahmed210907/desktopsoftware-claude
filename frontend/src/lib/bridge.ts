@@ -138,6 +138,8 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
     case 'overlay_hotkeys':
       return ['Alt+W', 'Alt+Shift+W', 'Ctrl+Shift+O', 'Alt+F10'] as T;
     case 'overlay_panel_toggle':
+    case 'overlay_panel_close':
+    case 'overlay_capture':
       return null as T;
     case 'debloat_status':
       return { active: ['w11-disabletelemetry', 'w11-enabledarkmode', 'svc-fax'], revertible: ['w11-disabletelemetry'], removed: ['appx-clipchamp.clipchamp'], notInstalled: ['appx-ad2f1837.myhp', 'appx-dellinc.dellsupportassistforpcs'], failed: [{ id: 'w11-disablerecall', detail: 'Access is denied. Run as administrator.' }] } as T;

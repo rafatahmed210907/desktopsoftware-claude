@@ -4,6 +4,7 @@ import { invoke } from '../../lib/bridge';
 import { useMetricsStore } from '../../stores/metricsStore';
 import { OverlayControls } from '../../overlay/OverlayControls';
 import { OverlayPreview } from '../../overlay/OverlayPreview';
+import { prettyHotkey } from '../../overlay/keys';
 import { useOverlaySettings } from '../../overlay/useOverlaySettings';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Display';
@@ -39,7 +40,7 @@ export function OverlayPage() {
             <h2 className="font-display text-[18px] font-semibold tracking-tight text-text">{settings.enabled ? 'The overlay is on' : 'The overlay is off'}</h2>
             <p className="text-[12.5px] text-muted">
               Live GPU, CPU, memory and network numbers on top of games and apps. Press{' '}
-              <kbd className="rounded border border-[var(--border)] px-1 font-mono text-[11px]">{settings.hotkey}</kbd> anywhere for its controls.
+              <kbd className="rounded border border-[var(--border)] px-1 font-mono text-[11px]">{prettyHotkey(settings.hotkey)}</kbd> anywhere for its controls.
             </p>
           </div>
           <Button variant="secondary" icon={PanelLeftOpen} onClick={() => void invoke('overlay_panel_toggle')}>

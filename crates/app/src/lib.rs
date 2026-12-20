@@ -143,7 +143,7 @@ pub fn run() {
             let overlay_store = overlay::OverlayStore::load(&data);
             let overlay_saved = overlay_store.get();
             app.manage(overlay_store);
-            overlay::register_hotkey(&handle, &overlay_saved.hotkey);
+            let _ = overlay::register_hotkey(&handle, &overlay_saved.hotkey);
             overlay::sync_hud(&handle, overlay_saved.enabled);
             app.manage(ipc::updater::UpdaterState::new());
             app.manage(ipc::files::ScanState::new());
@@ -250,6 +250,8 @@ pub fn run() {
             overlay::overlay_set,
             overlay::overlay_hotkeys,
             overlay::overlay_panel_toggle,
+            overlay::overlay_panel_close,
+            overlay::overlay_capture,
             ipc::commands::get_settings,
             ipc::commands::update_settings,
             ipc::commands::get_history,
