@@ -1,4 +1,4 @@
-import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronDown, LayoutGrid, PanelLeftClose, PanelLeftOpen, Rocket } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
@@ -9,10 +9,11 @@ import { useHealth } from '../../lib/useHealth';
 import { totalJunk, useInsights } from '../../stores/insightsStore';
 import { useUnreadCount } from '../../stores/notificationStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+import { issueCount, updateCount, useDriverStore } from '../../stores/driverStore';
 import { useUiStore } from '../../stores/uiStore';
 import type { ViewId } from '../../types/models';
-import { GROUP_LABEL, GROUP_ORDER, ROUTES, routeFor } from '../app-shell/routes';
-import type { RouteDef, RouteGroup } from '../app-shell/routes';
+import { DRIVER_GROUP_ORDER, GROUP_LABEL, GROUP_ORDER, ROUTES, routeFor } from '../app-shell/routes';
+import type { AppMode, RouteDef, RouteGroup } from '../app-shell/routes';
 import { Badge } from '../ui/Display';
 import { RingGauge } from '../ui/RingGauge';
 import { Tooltip } from '../ui/Tooltip';
@@ -124,6 +125,103 @@ function HealthCard({ expanded }: { expanded: boolean }) {
   );
 }
 
+const MODES: { mode: AppMode; label: string; icon: typeof LayoutGrid }[] = [
+  { mode: 'utility', label: 'Utility', icon: LayoutGrid },
+  { mode: 'drivers', label: 'Driver Booster', icon: Rocket },
+];
+
+/**
+ * Utility / Driver Booster switch. Wide: a pill with both labels and a
+ * gliding thumb. Narrow: two stacked icon buttons with the same thumb.
+ */
+function ModeSwitch({ expanded }: { expanded: boolean }) {
+  const mode = useUiStore((s) => s.mode);
+  const switchMode = useUiStore((s) => s.switchMode);
+  const driverIssues = issueCount(useDriverStore((s) => s.report));
+  return (
+    <div
+      role="radiogroup"
+      aria-label="App section"
+      className={cn('relative mb-1 flex gap-1 rounded-[14px] p-1', expanded ? 'flex-row' : 'flex-col')}
+      style={{ background: 'var(--surface-sunken)' }}
+    >
+      {MODES.map(({ mode: value, label, icon: Icon }) => {
+        const active = mode === value;
+        const button = (
+          <button
+            key={value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={expanded ? undefined : label}
+            onClick={() => switchMode(value)}
+            className={cn(
+              'relative flex h-8 flex-1 items-center justify-center gap-1.5 rounded-[10px] text-[12px] font-semibold outline-none transition-colors',
+              active ? 'text-text' : 'text-faint hover:text-text',
+            )}
+          >
+            {active && (
+              <motion.span
+                layoutId="mode-thumb"
+                transition={springSnappy}
+                className="absolute inset-0 rounded-[10px]"
+                style={{ background: 'var(--surface-2)', border: '1px solid var(--glass-border)' }}
+                aria-hidden
+              />
+            )}
+            <Icon size={15} strokeWidth={active ? 2.2 : 1.9} className={cn('relative shrink-0', active && 'text-accent')} aria-hidden />
+            {expanded && <span className="relative truncate">{label}</span>}
+            {value === 'drivers' && driverIssues > 0 && <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />}
+          </button>
+        );
+        return expanded ? (
+          button
+        ) : (
+          <Tooltip key={value} content={label} side="right">
+            {button}
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Bottom card in Driver Booster mode: the result of the last scan. */
+function DriverCard({ expanded }: { expanded: boolean }) {
+  const navigate = useUiStore((s) => s.navigate);
+  const report = useDriverStore((s) => s.report);
+  const phase = useDriverStore((s) => s.phase);
+  const loadLast = useDriverStore((s) => s.loadLast);
+  useEffect(() => {
+    void loadLast();
+  }, [loadLast]);
+  const updates = updateCount(report);
+  const issues = issueCount(report);
+  const total = report?.items.length ?? 0;
+  const score = report ? Math.round(((total - Math.min(issues, total)) / Math.max(total, 1)) * 100) : null;
+  let status = `${updates} update${updates === 1 ? '' : 's'} · ${issues - updates} other`;
+  if (phase === 'scanning') status = 'Scanning…';
+  else if (!report) status = 'Not scanned yet';
+  else if (issues === 0) status = 'All drivers up to date';
+  return (
+    <button
+      type="button"
+      onClick={() => navigate('driverScan')}
+      aria-label={`Drivers: ${status}`}
+      className={cn('flex w-full items-center gap-3 rounded-[16px] p-2 text-left transition-colors hover:bg-[var(--hover)]', !expanded && 'justify-center')}
+      style={{ background: expanded ? 'var(--surface-sunken)' : undefined }}
+    >
+      <RingGauge value={score} size={38} stroke={4.5} tone={issues === 0 ? 'good' : 'warn'} label="Driver health">
+        <span className="tabular text-[11px] font-bold text-text">{report ? (issues === 0 ? '✓' : issues) : '–'}</span>
+      </RingGauge>
+      <Label show={expanded} className="flex min-w-0 flex-col">
+        <span className="text-[12px] font-semibold text-text">Drivers</span>
+        <span className="truncate text-[11px] text-muted">{status}</span>
+      </Label>
+    </button>
+  );
+}
+
 /**
  * Floating glass navigation rail. Pinned wide or narrow (Settings >
  * sidebar), and when narrow with auto-hide on it peeks open over the
@@ -131,6 +229,7 @@ function HealthCard({ expanded }: { expanded: boolean }) {
  */
 export function Sidebar() {
   const view = useUiStore((s) => s.view);
+  const mode = useUiStore((s) => s.mode);
   const navigate = useUiStore((s) => s.navigate);
   const peek = useUiStore((s) => s.sidebarPeek);
   const setPeek = useUiStore((s) => s.setSidebarPeek);
@@ -182,8 +281,17 @@ export function Sidebar() {
         className={cn('panel glass absolute bottom-3 left-3 top-1 z-20 flex flex-col overflow-hidden p-2.5', peek && collapsed && 'glass-raised')}
         style={{ borderRadius: 'var(--r-lg)' }}
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-0.5">
-          {GROUP_ORDER.map((group) => {
+        <ModeSwitch expanded={expanded} />
+        {/* The two sidebars cross-fade with a short slide toward the mode. */}
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={mode}
+            initial={{ opacity: 0, x: mode === 'drivers' ? 14 : -14, filter: 'blur(4px)' }}
+            animate={{ opacity: 1, x: 0, filter: 'blur(0px)', transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }}
+            exit={{ opacity: 0, x: mode === 'drivers' ? -14 : 14, filter: 'blur(4px)', transition: { duration: 0.14 } }}
+            className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden pr-0.5"
+          >
+          {(mode === 'drivers' ? DRIVER_GROUP_ORDER : GROUP_ORDER).map((group) => {
             const routes = ROUTES.filter((route) => route.group === group);
             const open = !closedGroups.has(group) || !expanded;
             return (
@@ -229,10 +337,15 @@ export function Sidebar() {
               </div>
             );
           })}
-        </div>
+          </motion.div>
+        </AnimatePresence>
 
         <div className="mt-2 flex flex-col gap-1.5 border-t border-border pt-2.5">
-          <HealthCard expanded={expanded} />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div key={mode} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15 }}>
+              {mode === 'drivers' ? <DriverCard expanded={expanded} /> : <HealthCard expanded={expanded} />}
+            </motion.div>
+          </AnimatePresence>
           <NavItem route={routeFor('settings')} expanded={expanded} active={view === 'settings'} badge={undefined} onSelect={() => select('settings')} />
           <button
             type="button"

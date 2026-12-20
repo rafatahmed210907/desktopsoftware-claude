@@ -12,6 +12,7 @@ pub mod os;
 pub mod power_plans;
 pub mod restore_point;
 pub mod startup;
+pub mod tray_visibility;
 pub mod visual_effects;
 
 pub use startup::StartupManager;

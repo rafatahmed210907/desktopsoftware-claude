@@ -24,7 +24,10 @@ frontend.
 - `crates/core-*` - domain crates: metrics providers, cleaner/quarantine,
   debloat catalog + engine, startup/power/visual-effects services, storage,
   updater, the disk scanner and space analyzer (`core-files`), and
-  processes + Windows services (`core-process`).
+  processes + Windows services (`core-process`), and Driver Booster
+  (`core-drivers`: device inventory, Windows Update driver offers,
+  pnputil backup/rollback, game components, hot fixes; see
+  `docs/driver-booster.md`).
 - `frontend/` - React 19 + Vite + Tailwind 4 UI. Views live under
   `frontend/src/components/<feature>/`.
 

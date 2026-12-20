@@ -16,8 +16,12 @@ pub fn is_elevated() -> bool {
     }
 }
 
-/// Relaunches this executable elevated (shows the UAC prompt). The caller
-/// should exit afterwards when it succeeds.
+/// Argument the elevated copy receives so it can wait for this process to
+/// exit before starting (the single-instance lock is still held until then).
+pub const WAIT_FOR_PID_ARG: &str = "--wait-for-pid=";
+
+/// Relaunches this executable elevated (shows the UAC prompt), forwarding
+/// the current arguments. The caller should exit afterwards when it succeeds.
 pub fn relaunch_elevated() -> Result<(), String> {
     #[cfg(windows)]
     {
@@ -72,12 +76,21 @@ mod windows_impl {
         let exe = std::env::current_exe().map_err(|error| error.to_string())?;
         let exe = wide(&exe.to_string_lossy());
         let verb = wide("runas");
+        // Forward our arguments (e.g. --autostart) and ask the new copy to
+        // wait until this process is gone.
+        let mut args: Vec<String> = std::env::args()
+            .skip(1)
+            .filter(|arg| !arg.starts_with(super::WAIT_FOR_PID_ARG))
+            .map(|arg| format!("\"{arg}\""))
+            .collect();
+        args.push(format!("{}{}", super::WAIT_FOR_PID_ARG, std::process::id()));
+        let params = wide(&args.join(" "));
         let result = unsafe {
             ShellExecuteW(
                 std::ptr::null_mut(),
                 verb.as_ptr(),
                 exe.as_ptr(),
-                std::ptr::null(),
+                params.as_ptr(),
                 std::ptr::null(),
                 SW_SHOWNORMAL,
             )
@@ -92,4 +105,30 @@ mod windows_impl {
             ))
         }
     }
+}
+
+/// When started by [`relaunch_elevated`], waits (up to `timeout_ms`) for the
+/// process that launched us to exit, so it has released the single-instance
+/// lock. Does nothing when the argument is absent.
+pub fn wait_for_relauncher(timeout_ms: u32) {
+    let Some(pid) = std::env::args().find_map(|arg| {
+        arg.strip_prefix(WAIT_FOR_PID_ARG)
+            .and_then(|pid| pid.parse::<u32>().ok())
+    }) else {
+        return;
+    };
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
+        };
+        let handle = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+        if !handle.is_null() {
+            WaitForSingleObject(handle, timeout_ms);
+            CloseHandle(handle);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (pid, timeout_ms);
 }

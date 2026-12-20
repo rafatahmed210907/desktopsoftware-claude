@@ -111,6 +111,9 @@ fn apply_staged_update() {
 
 /// Runs the desktop application.
 pub fn run() {
+    // Started by our own elevated relaunch: let the old copy exit first so
+    // the single-instance check doesn't mistake it for a running instance.
+    core_system::elevation::wait_for_relauncher(5_000);
     apply_staged_update();
     let guard = logging::init();
 
@@ -124,14 +127,37 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
             let handle = app.handle().clone();
-            let store = settings::SettingsStore::load(&handle)?;
+            let data = data_dir(&handle);
+
+            // Register state before anything that can pump window messages
+            // (the UAC prompt below does): the page may already be calling
+            // commands, and a command whose state isn't managed yet fails.
+            app.manage(settings::SettingsStore::load(&handle)?);
+            app.manage(audit::AuditService::open(&data)?);
+            app.manage(jobs::Jobs::new());
+            app.manage(ipc::monitor::ProcessState::new());
+            app.manage(ipc::maintenance::CleanerState::new());
+            app.manage(ipc::debloat::DebloatState::new());
+            app.manage(ipc::updater::UpdaterState::new());
+            app.manage(ipc::files::ScanState::new());
+            app.manage(ipc::drivers::DriverState::new(&data));
+            let store = app.state::<settings::SettingsStore>();
+
+            let autostarted =
+                std::env::args().any(|arg| arg == core_system::autostart::AUTOSTART_ARG);
 
             // "Always start as administrator": relaunch elevated, then exit.
+            // Not at sign-in: the UAC prompt can't be answered there yet and
+            // fails with "access denied", so start normally instead.
             if store.get().always_start_as_admin && !core_system::elevation::is_elevated() {
-                match core_system::elevation::relaunch_elevated() {
-                    Ok(()) => std::process::exit(0),
-                    Err(error) => {
-                        tracing::warn!(%error, "could not restart elevated");
+                if autostarted {
+                    tracing::info!("started at sign-in; skipping the elevated relaunch");
+                } else {
+                    match core_system::elevation::relaunch_elevated() {
+                        Ok(()) => std::process::exit(0),
+                        Err(error) => {
+                            tracing::warn!(%error, "could not restart elevated");
+                        }
                     }
                 }
             }
@@ -146,8 +172,6 @@ pub fn run() {
                 });
             }
             // Launched at sign-in with "Start minimized": stay out of the way.
-            let autostarted =
-                std::env::args().any(|arg| arg == core_system::autostart::AUTOSTART_ARG);
             if autostarted
                 && store.get().start_minimized
                 && let Some(window) = app.get_webview_window("main")
@@ -182,20 +206,11 @@ pub fn run() {
             });
 
             let interval = u64::from(store.get().metrics_interval_ms);
-            let data = data_dir(&handle);
             let db_path = data.join("telemetry.sqlite3");
-            let audit = audit::AuditService::open(&data)?;
-            app.manage(store);
-            app.manage(audit);
-            if let Err(error) = tray::create(&handle) {
-                tracing::warn!(%error, "could not create the tray icon");
+            match tray::create(&handle) {
+                Ok(()) => tray::keep_visible(),
+                Err(error) => tracing::warn!(%error, "could not create the tray icon"),
             }
-            app.manage(jobs::Jobs::new());
-            app.manage(ipc::monitor::ProcessState::new());
-            app.manage(ipc::maintenance::CleanerState::new());
-            app.manage(ipc::debloat::DebloatState::new());
-            app.manage(ipc::updater::UpdaterState::new());
-            app.manage(ipc::files::ScanState::new());
 
             // Power plan pin + watchdog: re-apply the chosen plan if Windows
             // (or another tool) switches it behind our back.
@@ -237,6 +252,25 @@ pub fn run() {
             ipc::maintenance::startup_add,
             ipc::maintenance::startup_reveal,
             ipc::maintenance::audit_list,
+            ipc::drivers::drivers_last_scan,
+            ipc::drivers::drivers_inventory,
+            ipc::drivers::drivers_scan,
+            ipc::drivers::drivers_set_ignored,
+            ipc::drivers::drivers_install,
+            ipc::drivers::drivers_history,
+            ipc::drivers::drivers_rollback,
+            ipc::drivers::drivers_backups,
+            ipc::drivers::drivers_backup_create,
+            ipc::drivers::drivers_backup_restore,
+            ipc::drivers::drivers_backups_reveal,
+            ipc::drivers::game_components,
+            ipc::drivers::game_components_install,
+            ipc::drivers::drivers_fix,
+            ipc::drivers::drivers_restart_device,
+            ipc::drivers::drivers_ghosts,
+            ipc::drivers::drivers_ghosts_remove,
+            ipc::drivers::drivers_display_status,
+            ipc::drivers::drivers_export_report,
             ipc::debloat::debloat_list,
             ipc::debloat::debloat_applied,
             ipc::debloat::debloat_presets,

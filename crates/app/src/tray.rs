@@ -105,6 +105,32 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Windows 11 hides new tray icons in the overflow menu. Once Explorer has
+/// registered ours (it takes a moment), show it on the taskbar unless the
+/// user has already chosen shown or hidden in Settings.
+pub fn keep_visible() {
+    std::thread::spawn(|| {
+        let Ok(exe) = std::env::current_exe() else {
+            return;
+        };
+        for _ in 0..10 {
+            std::thread::sleep(std::time::Duration::from_millis(1_500));
+            match core_system::tray_visibility::promote_once(&exe) {
+                Ok(core_system::tray_visibility::Promotion::NotRegistered) => continue,
+                Ok(core_system::tray_visibility::Promotion::Promoted) => {
+                    tracing::info!("tray icon shown on the taskbar");
+                    return;
+                }
+                Ok(core_system::tray_visibility::Promotion::UserChoiceKept) => return,
+                Err(error) => {
+                    tracing::warn!(%error, "could not update tray icon visibility");
+                    return;
+                }
+            }
+        }
+    });
+}
+
 /// Window close button: hide to the tray when the setting is on.
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     let WindowEvent::CloseRequested { api, .. } = event else {

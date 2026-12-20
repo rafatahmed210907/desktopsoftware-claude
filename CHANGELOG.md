@@ -4,6 +4,36 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Driver Booster, a second mode next to Utility with its own sidebar
+  (switch at the top of the sidebar; each mode remembers its last page).
+- Driver scan: every device and its driver, checked against
+  Microsoft-signed (WHQL) drivers from Windows Update, with Outdated,
+  Missing, Problem and Up to date results, category filters and an ignore
+  list.
+- Driver updates through Windows Update, one at a time or all at once, with
+  an optional restore point and an automatic backup of the previous driver.
+- Driver history with one-click rollback to the backed-up driver.
+- Driver backup and restore for all third-party drivers.
+- Game components: detects and installs DirectX, Visual C++ 2005-2022,
+  .NET Desktop Runtime, XNA, OpenAL, PhysX and Vulkan through winget.
+- Fix tools: no sound, network failure, device errors, invalid (ghost)
+  device data, bad resolution, hardware rescan and a driver report.
+
+### Fixed
+
+- The tray icon now shows on the Windows 11 taskbar instead of hiding in
+  the overflow menu (only until you choose otherwise in Settings).
+- Starting with Windows no longer hangs on the "Starting services" screen:
+  startup retries, shows Try again if it still fails, and the
+  "Always start as administrator" relaunch is skipped at sign-in, where its
+  UAC prompt can't be answered.
+- The elevated relaunch keeps its command-line arguments and waits for the
+  previous copy to exit.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

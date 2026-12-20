@@ -34,3 +34,31 @@ describe('uiStore navigation history', () => {
     expect(useUiStore.getState().view).toBe('dashboard');
   });
 });
+
+describe('uiStore modes', () => {
+  beforeEach(() => {
+    useUiStore.setState({ view: 'dashboard', mode: 'utility', lastView: { utility: 'dashboard', drivers: 'driverScan' }, back: [], forward: [] });
+  });
+
+  it('switches sidebars and remembers the last page of each mode', () => {
+    const state = useUiStore.getState();
+    state.navigate('cleaner');
+    state.switchMode('drivers');
+    expect(useUiStore.getState()).toMatchObject({ view: 'driverScan', mode: 'drivers' });
+    useUiStore.getState().navigate('driverBackup');
+    useUiStore.getState().switchMode('utility');
+    expect(useUiStore.getState()).toMatchObject({ view: 'cleaner', mode: 'utility' });
+    useUiStore.getState().switchMode('drivers');
+    expect(useUiStore.getState().view).toBe('driverBackup');
+  });
+
+  it('keeps the current mode on shared pages and follows Back across modes', () => {
+    const state = useUiStore.getState();
+    state.switchMode('drivers');
+    useUiStore.getState().navigate('settings');
+    expect(useUiStore.getState().mode).toBe('drivers');
+    useUiStore.getState().goBack();
+    useUiStore.getState().goBack();
+    expect(useUiStore.getState()).toMatchObject({ view: 'dashboard', mode: 'utility' });
+  });
+});

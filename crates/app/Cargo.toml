@@ -34,6 +34,7 @@ core-system = { path = "../core-system" }
 core-update = { path = "../core-update" }
 core-files = { path = "../core-files" }
 core-process = { path = "../core-process" }
+core-drivers = { path = "../core-drivers" }
 sha2 = "0.11"
 serde.workspace = true
 serde_json.workspace = true

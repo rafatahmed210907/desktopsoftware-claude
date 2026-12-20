@@ -48,4 +48,9 @@ export type ViewId =
   | 'audit'
   | 'updater'
   | 'changelog'
+  | 'driverScan'
+  | 'driverComponents'
+  | 'driverBackup'
+  | 'driverTools'
+  | 'driverHistory'
   | 'settings';

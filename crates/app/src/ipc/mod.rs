@@ -5,6 +5,7 @@
 
 pub mod commands;
 pub mod debloat;
+pub mod drivers;
 pub mod files;
 pub mod maintenance;
 pub mod monitor;

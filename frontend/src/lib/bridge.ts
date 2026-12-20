@@ -4,6 +4,17 @@ import { mockEmit } from './events';
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const useMock = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('mockBridge');
 
+/** True in the browser preview, which can't see this PC's hardware. */
+export const usingMockBridge = useMock && !isTauri;
+
+/**
+ * Made-up driver data for UI work, only with `&sampleData=1`. Without it the
+ * preview shows no devices at all, so sample hardware is never mistaken for
+ * the real PC.
+ */
+export const sampleDriverData =
+  usingMockBridge && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('sampleData');
+
 /** True only inside the real Rust shell (window APIs available). */
 export const insideTauri = isTauri;
 
@@ -222,6 +233,11 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
     case 'updater_signing_configured':
       return false as T;
     default:
+      if (command.startsWith('drivers_') || command.startsWith('game_components')) {
+        if (!sampleDriverData) return noHardwareInPreview<T>(command);
+        const { mockDrivers } = await import('./driverMocks');
+        return (await mockDrivers(command, args)) as T;
+      }
       throw new BridgeError('E_MOCK_UNKNOWN', `No mock for command "${command}".`);
   }
 }
@@ -406,4 +422,21 @@ function mockDebloat() {
     item('appx-clipchamp', 'Bundled apps', 'Clipchamp', 'Removes the bundled Store app for this user.', { kind: 'appx', recommendation: 'safe' }),
     item('appx-news', 'Bundled apps', 'Microsoft News', 'Removes the bundled Store app for this user.', { kind: 'appx', recommendation: 'safe' }),
   ];
+}
+
+/** Driver Booster in the browser preview: no hardware, no fake devices. */
+function noHardwareInPreview<T>(command: string): T {
+  switch (command) {
+    case 'drivers_last_scan':
+      return null as T;
+    case 'drivers_inventory':
+    case 'drivers_history':
+    case 'drivers_backups':
+    case 'drivers_ghosts':
+      return [] as T;
+    case 'game_components':
+      return { wingetAvailable: false, components: [] } as T;
+    default:
+      throw new BridgeError('E_PREVIEW', "The browser preview can't see this PC's hardware. Open the desktop app to do this.");
+  }
 }

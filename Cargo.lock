@@ -590,6 +590,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "core-drivers"
+version = "1.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "windows",
+ "winreg",
+ "wmi",
+]
+
+[[package]]
 name = "core-files"
 version = "1.1.0"
 dependencies = [
@@ -5051,6 +5062,7 @@ version = "1.1.0"
 dependencies = [
  "core-cleaner",
  "core-debloat",
+ "core-drivers",
  "core-files",
  "core-metrics",
  "core-model",
