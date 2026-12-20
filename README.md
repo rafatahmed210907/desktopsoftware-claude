@@ -1,348 +1,181 @@
-# ⚡ Windows All-in-One Utility
-
 <p align="center">
-  <img src="assets/banner.png" alt="Windows All-in-One Utility Banner" width="100%">
+  <img src="assets/brand/neon-glass-icon.png" alt="" width="104">
 </p>
 
 <h1 align="center">Windows All-in-One Utility</h1>
 
 <p align="center">
-  <strong>A fully vibe-coded, Rust-based Windows 10 & 11 desktop toolkit.</strong>
-  <br>
-  Optimize, customize, debloat, manage, and maintain your Windows experience — all from one beautifully designed application.
+  Clean, debloat, monitor and update a Windows PC from one fast app.<br>
+  Free and open source, written in Rust. Every change it makes can be undone.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Windows%2010%20%7C%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows">
-  <img src="https://img.shields.io/badge/Language-Rust-orange?style=for-the-badge&logo=rust&logoColor=white" alt="Rust">
-  <img src="https://img.shields.io/badge/100%25-Vibe%20Coded-ff69b4?style=for-the-badge" alt="100% Vibe Coded">
-  <img src="https://img.shields.io/badge/Status-Active%20Development-brightgreen?style=for-the-badge" alt="Development">
-  <img src="https://img.shields.io/badge/Open%20Source-Yes-success?style=for-the-badge&logo=github" alt="Open Source">
+  <a href="https://windows-utility.vercel.app/"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="https://windows-utility.vercel.app/docs">Docs</a> &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp;
+  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/issues">Report a bug</a>
 </p>
 
 <p align="center">
-  <a href="#-features">Features</a> •
-  <a href="#-screenshots">Screenshots</a> •
-  <a href="#-installation">Installation</a> •
-  <a href="#-automatic-updates">Auto Updates</a> •
-  <a href="#-credits--license">Credits</a>
+  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rafatahmed210907/desktopsoftware-claude?style=flat-square&label=release&color=10b981"></a>
+  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/rafatahmed210907/desktopsoftware-claude/total?style=flat-square&color=0ea5e9"></a>
+  <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-Tauri%202-dea584?style=flat-square&logo=rust&logoColor=white">
+  <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square"></a>
+  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/rafatahmed210907/desktopsoftware-claude?style=flat-square&color=f59e0b"></a>
 </p>
-
----
-
-## 🚀 Overview
-
-**Windows All-in-One Utility** is a fully vibe-coded, open-source desktop application built with **Rust**, designed to bring essential Windows management, optimization, customization, and debloating tools together in one convenient place.
-
-Instead of installing multiple utilities and navigating through countless Windows settings, get everything in one centralized application.
-
-Whether you want to remove unnecessary preinstalled applications, improve system performance, manage Windows components, customize your desktop, or maintain your PC, this project aims to make it easier.
-
-**One application. Multiple possibilities. Complete control over your Windows experience.**
-
-## ✨ Features
-
-The application is designed around multiple feature categories, with more functionality planned through regular updates.
-
-### 🧹 Windows Debloating
-- Remove unnecessary preinstalled Windows applications.
-- Disable selected unwanted Windows components.
-- Manage background applications and services.
-- Clean up unnecessary system components.
-- Customize debloating options with individual controls.
-- Choose exactly what you want to remove or disable.
-
-### ⚡ System Optimization
-- Performance optimization tools.
-- Startup application management.
-- Temporary file cleanup.
-- System resource management.
-- Windows configuration adjustments.
-- Optional optimization presets.
-
-### 🎨 Windows Customization
-- Centralized Windows customization options.
-- Desktop and interface adjustments.
-- System appearance configurations.
-- Convenient access to hidden Windows settings.
-
-### 🛠️ System Management
-- Essential Windows utilities in one place.
-- System information and monitoring tools.
-- Quick access to administrative features.
-- Simplified Windows maintenance.
-
-### 🔄 Automatic Updates
-- Built-in update checking.
-- Download new application versions.
-- Automatic update installation after download.
-- Access to the latest features and improvements.
-- Regular releases and bug fixes.
-
-### 🛡️ Safety & Control
-- User-controlled debloating operations.
-- Clear descriptions of available modifications.
-- Optional confirmation before sensitive operations.
-- Restore-oriented design where supported.
-- No unnecessary background activity.
-
-*Feature availability may vary between releases. Some features are planned and may not yet be implemented.*
-
----
-
-## 🖥️ Screenshots
 
 <p align="center">
-  <strong>Experience the interface</strong>
-  <br>
-  A preview of the application's desktop interface will be added here.
+  <img src="assets/screenshots/dashboard-light.webp" alt="Dashboard with the PC health score, live CPU and GPU gauges, memory, storage and network" width="92%">
 </p>
 
-<!--
-=========================================================
-                 SCREENSHOT GALLERY
-=========================================================
+## What it does
 
-To enable a screenshot, remove the HTML comment markers
-around the corresponding image.
+One window replaces a cleaner, a debloat script, a disk analyzer, Task Manager
+and a driver updater. It has two modes, switched at the top of the sidebar:
 
-Recommended image dimensions: 1920 x 1080
-Recommended folder: assets/screenshots/
+**Utility** looks after the PC day to day.
 
--->
+- **Dashboard**: a 0 to 100 health score, the issues behind it and a fix for
+  each, next to live CPU, GPU, memory, storage and network.
+- **Cleaner**: 17 categories (browser and GPU caches, Windows Update leftovers,
+  crash dumps, developer caches and more). Files go to a **quarantine for 30
+  days** instead of being deleted.
+- **Debloat**: Light, Balanced and Aggressive presets or single tweaks for
+  telemetry, Copilot, Recall, ads and widgets, plus 159 removable Store apps.
+  Each tweak saves the exact original value and can be reverted.
+- **Space analyzer and duplicates**: a parallel Rust scanner with list and
+  treemap views, the Windows right-click menu, and a BLAKE3 duplicate finder.
+  Deleting always uses the Recycle Bin.
+- **Processes, services and startup**: end tasks, change priorities, start and
+  stop services with exact revert, and control what launches at sign-in.
+- **Performance**: per-core CPU, memory, GPU, disk activity and network, with
+  history kept on your PC.
 
-<!-- SCREENSHOT 01 - MAIN DASHBOARD -->
-<!--
-<p align="center">
-  <img src="assets/screenshots/dashboard.png"
-       alt="Main Dashboard"
-       width="90%">
-  <br>
-  <em>Main Dashboard</em>
-</p>
--->
+**Driver Booster** keeps hardware working.
 
-<!-- SCREENSHOT 02 - WINDOWS DEBLOAT -->
-<!--
-<p align="center">
-  <img src="assets/screenshots/debloat.png"
-       alt="Windows Debloat Interface"
-       width="90%">
-  <br>
-  <em>Windows Debloating</em>
-</p>
--->
+- **Scan**: every device in the PC and the driver it uses, checked against
+  Microsoft-signed (WHQL) drivers from Windows Update.
+- **Update** one driver or all of them. The old driver is backed up first and
+  can be rolled back from History; a restore point is optional.
+- **Game components**: DirectX, Visual C++ 2005-2022, .NET, XNA, OpenAL, PhysX
+  and Vulkan, detected locally and installed from the official packages.
+- **Backup and restore** every third-party driver.
+- **Fix tools**: no sound, network failure, device errors, leftover devices
+  that are no longer connected, and a missing graphics driver.
 
-<!-- SCREENSHOT 03 - SYSTEM OPTIMIZATION -->
-<!--
-<p align="center">
-  <img src="assets/screenshots/optimization.png"
-       alt="System Optimization"
-       width="90%">
-  <br>
-  <em>System Optimization</em>
-</p>
--->
+<table>
+  <tr>
+    <td width="50%"><img src="assets/screenshots/driver-scan-light.webp" alt="Driver Booster scan results with the This PC hardware overview"></td>
+    <td width="50%"><img src="assets/screenshots/cleaner-light.webp" alt="Cleaner with sizes per category"></td>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/debloat-dark.webp" alt="Debloat presets and reversible tweaks in dark mode"></td>
+    <td><img src="assets/screenshots/driver-tools-dark.webp" alt="Driver Booster fix tools in dark mode"></td>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/analyzer-light.webp" alt="Space analyzer treemap"></td>
+    <td><img src="assets/screenshots/performance-dark.webp" alt="Performance charts in dark mode"></td>
+  </tr>
+</table>
 
-<!-- SCREENSHOT 04 - WINDOWS CUSTOMIZATION -->
-<!--
-<p align="center">
-  <img src="assets/screenshots/customization.png"
-       alt="Windows Customization"
-       width="90%">
-  <br>
-  <em>Windows Customization</em>
-</p>
--->
+More screenshots, in light and dark mode, are on the
+[website](https://windows-utility.vercel.app/screenshots).
 
-<!-- SCREENSHOT 05 - APPLICATION MANAGER -->
-<!--
-<p align="center">
-  <img src="assets/screenshots/app-manager.png"
-       alt="Application Manager"
-       width="90%">
-  <br>
-  <em>Application Manager</em>
-</p>
--->
+## Download
 
-<!-- SCREENSHOT 06 - SYSTEM INFORMATION -->
-<!--
-<p align="center">
-  <img src="assets/screenshots/system-info.png"
-       alt="System Information"
-       width="90%">
-  <br>
-  <em>System Information</em>
-</p>
--->
+Get the latest version from the [website](https://windows-utility.vercel.app/download)
+or [GitHub Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest).
 
-<!-- SCREENSHOT 07 - SETTINGS -->
-<!--
-<p align="center">
-  <img src="assets/screenshots/settings.png"
-       alt="Application Settings"
-       width="90%">
-  <br>
-  <em>Application Settings</em>
-</p>
--->
+| | Installer (`…-setup.exe`) | Portable (`…-portable.zip`) |
+|---|---|---|
+| Admin rights to install | Not needed (installs for your user) | Not needed |
+| Where it lives | `%LOCALAPPDATA%\Programs\WindowsAllInOneUtility` | Any folder, even a USB drive |
+| Your data | `%APPDATA%\com.rafatahmed210907.windowsallinoneutility` | The `data` folder next to the exe |
+| Updates | Through the setup wizard | Replaces its own exe |
+| Remove it | Settings > Apps > Installed apps | Delete the folder |
 
-<!-- SCREENSHOT 08 - UPDATER -->
-<!--
-<p align="center">
-  <img src="assets/screenshots/updater.png"
-       alt="Automatic Updater"
-       width="90%">
-  <br>
-  <em>Automatic Updates</em>
-</p>
--->
+Requirements: Windows 10 or 11 (64-bit) with the WebView2 runtime, which is
+part of Windows 11 and current Windows 10. The download is about 4 MB.
 
-<!--
-=========================================================
-             END OF SCREENSHOT GALLERY
-=========================================================
--->
+To check a download, compare its hash with `SHA256SUMS` on the release page:
 
----
+```powershell
+Get-FileHash .\windows-all-in-one-utility-*-setup.exe -Algorithm SHA256
+```
 
-## 📥 Installation
+## Safety
 
-### Option 1 — Download the Latest Release
+System tools should be careful. These rules apply to every feature:
 
-1. Visit the project's **GitHub Releases** page.
-2. Download the latest Windows installer or executable.
-3. Run the downloaded application.
-4. Follow the installation instructions if an installer is provided.
-5. Launch the application and explore its features.
+- Nothing changes until you confirm it, and you see what will change first.
+- Cleaned files are quarantined for 30 days; explorer deletions go to the
+  Recycle Bin.
+- Registry values, service start types and scheduled tasks are backed up
+  exactly before they change, so every tweak can be reverted.
+- Drivers are backed up before an update and can be rolled back.
+- Actions that need administrator rights say so and fail without changing
+  anything when the app isn't elevated.
+- Every privileged action is written to an audit log you can read in the app.
+- Updates are verified with an Ed25519 signature before they run. Unsigned
+  builds are never installed automatically.
+- No telemetry leaves the PC. The only network requests are the update check
+  and, in Driver Booster, Windows Update.
 
-**Releases:** `https://github.com/rafatahmed210907/desktopsoftware-claude/releases`
+## Updates
 
-### Option 2 — Build from Source
+The app checks GitHub Releases when it starts (you can turn this off). When a
+new version is out it shows what changed with **Download and install**,
+**Skip for now** and **Skip this version**. See [docs/updating.md](docs/updating.md).
 
-Requirements:
+## Build from source
 
-- Windows 10 or Windows 11.
-- Rust toolchain (stable, `x86_64-pc-windows-msvc`).
-- Cargo package manager.
-- Git.
+You need Rust (stable, MSVC toolchain), Node.js 20+ and the Visual Studio C++
+build tools.
 
-Clone the repository:
-
-```bash
+```powershell
 git clone https://github.com/rafatahmed210907/desktopsoftware-claude.git
-```
-
-Navigate to the project directory:
-
-```bash
-cd desktopsoftware-claude
-```
-
-Build the application (the frontend is embedded with the `custom-protocol`
-feature, after building the web UI):
-
-```bash
-npm --prefix frontend install
-npm --prefix frontend run build
+cd desktopsoftware-claude\frontend
+npm install
+npm run build
+cd ..
 cargo build --release --features custom-protocol
 ```
 
-Run the application:
+For development, run `npm run dev` in `frontend` and `cargo run -p windows-all-in-one-utility`
+in the repository root. Before sending a change, run the checks in
+[CONTRIBUTING.md](CONTRIBUTING.md): `cargo fmt --check`, `cargo clippy`,
+`cargo test`, and the frontend `typecheck`, `lint`, `test` and `build`.
 
-```bash
-cargo run --release --features custom-protocol
-```
+## How it's built
 
-The compiled executable will generally be located at:
-
-```text
-target/release/
-```
-
----
-
-## 🔄 Automatic Updates
-
-Keeping the application up to date should be effortless.
-
-The built-in updater is designed to provide a convenient update experience:
-
-1. Check for available releases.
-2. Notify users when a new version is available.
-3. Download the update.
-4. Verify the downloaded package.
-5. Install the downloaded update automatically.
-6. Relaunch or restart the application when necessary.
-
-The goal is to keep users on the latest stable version without requiring them to manually download every release.
-
----
-
-## 🦀 Built With
-
-| Technology | Purpose |
+| Part | Technology |
 |---|---|
-| Rust | Core application and system operations |
-| GPUI | Native GPU-accelerated UI (no WebView) |
-| Cargo | Dependency and build management |
-| Windows APIs | Windows system integration |
-| GitHub Releases | Release distribution |
-| GitHub | Source code and collaboration |
+| Shell and windowing | [Tauri 2](https://tauri.app/) with WebView2, native Mica/Acrylic backdrop, tray icon |
+| System work | Rust crates in [`crates/`](crates): cleaner, debloat, files, processes, metrics, drivers, updater |
+| Interface | React 19, Tailwind CSS 4, Motion, in [`frontend/`](frontend) |
+| Windows APIs | Service Control Manager, SetupAPI, Windows Update Agent, IFileOperation, IContextMenu |
+| Releases | GitHub Actions builds, signs and publishes the installer and portable zip |
 
----
+Architecture notes: [docs/architecture.md](docs/architecture.md) and
+[docs/driver-booster.md](docs/driver-booster.md).
 
-## 🗺️ Development Roadmap
+## Contributing
 
-- [ ] Core desktop application.
-- [ ] Modern and responsive user interface.
-- [ ] Windows 10 and Windows 11 compatibility.
-- [ ] Windows debloating module.
-- [ ] System optimization module.
-- [ ] Application and startup manager.
-- [ ] Windows customization tools.
-- [ ] System information dashboard.
-- [ ] Built-in automatic updater.
-- [ ] Secure update verification.
-- [ ] More advanced Windows utilities.
-- [ ] Regular feature updates and improvements.
+Bug reports and pull requests are welcome. Please include your Windows version
+and the steps to reproduce. See [CONTRIBUTING.md](CONTRIBUTING.md), the
+[code of conduct](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) for
+reporting security issues privately.
 
----
+## Credits and license
 
-## 📜 Credits & License
+Original creator: [phenomenal911](https://github.com/phenomenal911).
+Maintained by [rafatahmed210907](https://github.com/rafatahmed210907) and
+contributors.
 
-This project is intended to be open source.
+Released under the [Apache 2.0 license](LICENSE). Third-party notices are in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Not affiliated with
+Microsoft; Windows is a trademark of Microsoft Corporation.
 
-**Original creator / credit:** [phenomenal911](https://github.com/phenomenal911)
-
-All appropriate credits and acknowledgments must be preserved. If this project incorporates code, assets, or ideas from other projects, their original licenses and attribution requirements must also be respected.
-
-**License:** See the repository's `LICENSE` file for licensing and usage permissions.
-
----
-
-## ⭐ Support the Project
-
-If you find this project useful:
-
-- ⭐ Star the repository.
-- 🐛 Report bugs and issues.
-- 💡 Suggest new features.
-- 📢 Share the project with others.
-
-Every bit of support helps the project grow.
-
----
-
-<p align="center">
-  <strong>100% Vibe Coded with 🦀 Rust</strong>
-  <br>
-  <sub>One toolkit. Countless possibilities. Better Windows.</sub>
-  <br><br>
-  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude">GitHub Repository</a>
-  &nbsp;•&nbsp;
-  <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/issues">Report an Issue</a>
-  &nbsp;•&nbsp;
-  <a href="https://github.com/phenomenal911">Original Credit</a>
-</p>
+<p align="center"><sub>Vibe coded with Rust. If it helps you, a star helps others find it.</sub></p>

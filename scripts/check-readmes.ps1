@@ -8,6 +8,10 @@ $ErrorActionPreference = 'Stop'
 # Folders that are intentionally README-free (build output, vendored deps).
 $skip = @('node_modules', 'target', 'dist', '.git')
 
+# GitHub shows .github/README.* on the repository page *instead of* the root
+# README.md, so that one folder must not have a README.
+$skipExact = @('.github')
+
 $files = git ls-files
 $dirs = $files | ForEach-Object { Split-Path -Parent $_ } | Where-Object { $_ -and $_ -ne '.' } | Sort-Object -Unique
 
@@ -15,6 +19,7 @@ $missing = @()
 foreach ($dir in $dirs) {
     $parts = $dir -split '[\\/]'
     if ($parts | Where-Object { $skip -contains $_ }) { continue }
+    if ($skipExact -contains ($dir -replace '\\', '/')) { continue }
     $readme = Join-Path $dir 'README.txt'
     if (-not (Test-Path $readme)) { $missing += $dir }
 }
