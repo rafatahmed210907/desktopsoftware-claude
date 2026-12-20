@@ -80,9 +80,8 @@ export function useAppearance(settings: AppSettings | null): 'light' | 'dark' {
   useEffect(() => {
     if (!backdrop || !mode) return;
     const root = document.documentElement;
-    // Glass is painted by the page; everything else without a native
-    // material falls back to the gradient mesh.
-    const painted = backdrop === 'glass' ? 'glass' : 'mesh';
+    // Without a native material the page paints its gradient mesh.
+    const painted = 'mesh';
     if (!bridgeAvailable) {
       root.dataset.backdrop = painted;
       return;
@@ -92,7 +91,8 @@ export function useAppearance(settings: AppSettings | null): 'light' | 'dark' {
     invoke<'mica' | 'acrylic' | 'glass' | 'none'>('window_apply_backdrop', { resolvedMode: resolved, backdrop, mode })
       .then((applied) => {
         if (cancelled) return;
-        root.dataset.backdrop = applied === 'glass' ? 'glass' : applied === 'none' ? 'mesh' : 'native';
+        // Mica is drawn by Windows; Acrylic and Glass are the painted wallpaper.
+        root.dataset.backdrop = applied === 'none' ? 'mesh' : applied === 'mica' ? 'native' : 'wallpaper';
         // Which material, so the page tint can suit it (see tokens.css).
         root.dataset.material = applied;
       })

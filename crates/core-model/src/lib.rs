@@ -19,6 +19,11 @@ pub enum Metric<T> {
     Unavailable { reason: String },
 }
 
+/// Serde default for metrics added after a snapshot format was saved.
+pub fn not_sampled<T>() -> Metric<T> {
+    Metric::unavailable("not sampled")
+}
+
 impl<T> Metric<T> {
     pub fn available(value: T) -> Self {
         Self::Available { value }
@@ -86,6 +91,9 @@ pub struct CpuSnapshot {
     /// Usage of each logical core (0-100).
     #[serde(default)]
     pub per_core: Vec<f32>,
+    /// Current clock in MHz.
+    #[serde(default = "not_sampled")]
+    pub clock_mhz: Metric<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -97,6 +105,15 @@ pub struct GpuSnapshot {
     pub power_watts: Metric<f32>,
     pub memory_used_mb: Metric<u64>,
     pub memory_total_mb: Metric<u64>,
+    /// Graphics (core) clock in MHz.
+    #[serde(default = "not_sampled")]
+    pub core_clock_mhz: Metric<u32>,
+    /// Video memory clock in MHz.
+    #[serde(default = "not_sampled")]
+    pub memory_clock_mhz: Metric<u32>,
+    /// Fan speed as a percentage of its maximum.
+    #[serde(default = "not_sampled")]
+    pub fan_percent: Metric<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -723,6 +740,7 @@ mod tests {
                 temperature_c: Metric::unavailable("no sensor"),
                 package_watts: Metric::unavailable("no sensor"),
                 per_core: vec![10.0, 15.0],
+                clock_mhz: Metric::unavailable("no sensor"),
             },
             gpu: GpuSnapshot {
                 name: "GPU".into(),
@@ -731,6 +749,9 @@ mod tests {
                 power_watts: Metric::unavailable("no sensor"),
                 memory_used_mb: Metric::unavailable("no sensor"),
                 memory_total_mb: Metric::unavailable("no sensor"),
+                core_clock_mhz: Metric::unavailable("no sensor"),
+                memory_clock_mhz: Metric::unavailable("no sensor"),
+                fan_percent: Metric::unavailable("no sensor"),
             },
             memory: MemorySnapshot {
                 used_mb: 4000,

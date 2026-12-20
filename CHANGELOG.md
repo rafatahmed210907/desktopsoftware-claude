@@ -4,6 +4,31 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Performance overlay (Utility > Monitor > Overlay): live GPU and CPU name,
+  utilization, temperature, clock and power, GPU fan and video memory, RAM,
+  disk and network, drawn over games and apps. Stacked, linear or double
+  layout, any position on screen, background opacity, font size and color.
+  Press Alt+W anywhere to open its controls on the left of the screen.
+- Debloat shows each item's real state: green when a tweak is in effect
+  (even if it was set outside the app), purple when an app was removed, red
+  with the reason when the last attempt failed, and greyed out for apps that
+  aren't on this PC.
+
+### Changed
+
+- Acrylic and Glass now show your desktop wallpaper, blurred and lined up
+  with the screen, under frosted cards (Glass is clearer). Windows 11's own
+  acrylic is mostly grey by design, so the app draws the effect itself.
+
+### Fixed
+
+- Settings > About showed version 1.0.1 instead of the installed version.
+- Closing an overlay window no longer hides it to the tray.
+
 ## [1.2.5] - 2026-12-20
 
 ### Added

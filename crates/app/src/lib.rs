@@ -11,6 +11,7 @@ pub mod audit;
 pub mod ipc;
 pub mod jobs;
 pub mod logging;
+pub mod overlay;
 pub mod settings;
 pub mod telemetry;
 pub mod tray;
@@ -125,6 +126,7 @@ pub fn run() {
         }))
         .on_window_event(tray::on_window_event)
         .plugin(tauri_plugin_notification::init())
+        .plugin(overlay::shortcut_plugin())
         .setup(|app| {
             let handle = app.handle().clone();
             let data = data_dir(&handle);
@@ -138,6 +140,11 @@ pub fn run() {
             app.manage(ipc::monitor::ProcessState::new());
             app.manage(ipc::maintenance::CleanerState::new());
             app.manage(ipc::debloat::DebloatState::new());
+            let overlay_store = overlay::OverlayStore::load(&data);
+            let overlay_saved = overlay_store.get();
+            app.manage(overlay_store);
+            overlay::register_hotkey(&handle, &overlay_saved.hotkey);
+            overlay::sync_hud(&handle, overlay_saved.enabled);
             app.manage(ipc::updater::UpdaterState::new());
             app.manage(ipc::files::ScanState::new());
             app.manage(ipc::drivers::DriverState::new(&data));
@@ -238,6 +245,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             ipc::commands::app_ready,
             ipc::window::window_apply_backdrop,
+            ipc::window::window_wallpaper,
+            overlay::overlay_get,
+            overlay::overlay_set,
+            overlay::overlay_hotkeys,
+            overlay::overlay_panel_toggle,
             ipc::commands::get_settings,
             ipc::commands::update_settings,
             ipc::commands::get_history,
@@ -273,6 +285,7 @@ pub fn run() {
             ipc::drivers::drivers_export_report,
             ipc::debloat::debloat_list,
             ipc::debloat::debloat_applied,
+            ipc::debloat::debloat_status,
             ipc::debloat::debloat_presets,
             ipc::debloat::create_restore_point,
             ipc::debloat::debloat_plan,

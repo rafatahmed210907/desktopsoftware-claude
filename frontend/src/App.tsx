@@ -11,6 +11,7 @@ import { DriverPreviewNotice } from './components/drivers/DriverPreviewNotice';
 import { PageFallback } from './components/app-shell/PageFallback';
 import { GROUP_LABEL, routeFor } from './components/app-shell/routes';
 import { LiquidFilter } from './components/ui/LiquidFilter';
+import { WallpaperLayer } from './components/app-shell/WallpaperLayer';
 import { UpdatePrompt } from './components/updater/UpdatePrompt';
 import { WhatsNew } from './components/updater/WhatsNew';
 import { useJobEvents } from './lib/useJobEvents';
@@ -162,6 +163,7 @@ export function App() {
   return (
     <MotionConfig reducedMotion={reducedMotionFor(previewSettings?.motionLevel ?? settings.motionLevel)}>
       <div className="relative flex h-full flex-col">
+        <WallpaperLayer active={previewSettings?.backdrop === 'acrylic' || previewSettings?.backdrop === 'glass'} />
         <div className="app-backdrop" aria-hidden />
         <LiquidFilter />
         <TitleBar onOpenSearch={() => setSearchOpen(true)} resolvedMode={resolvedMode} />

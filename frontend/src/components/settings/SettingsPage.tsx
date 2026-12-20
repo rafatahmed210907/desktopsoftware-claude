@@ -6,6 +6,8 @@ import { useChanges } from '../../stores/changesStore';
 import { invoke } from '../../lib/bridge';
 import { cn } from '../../lib/cn';
 import { APPEARANCE_LABELS } from '../../lib/appearance';
+// The bump script keeps package.json in step with the Rust and Tauri version.
+import { version as appVersion } from '../../../package.json';
 import { Button } from '../ui/Button';
 import { Switch } from '../common/Switch';
 import { SegmentedControl } from '../ui/SegmentedControl';
@@ -192,7 +194,7 @@ export function SettingsPage() {
             onChange={(next) => option('Color mode', settings.mode, next, () => update({ mode: next }))}
           />
         </Row>
-        <Row title="Window backdrop" description="Glass: frosted cards over soft color. Mica and Acrylic use Windows' own material (Mica needs Windows 11)">
+        <Row title="Window backdrop" description="Acrylic and Glass show your desktop blurred behind the window (Glass is clearer). Mica is Windows 11's own material">
           <SegmentedControl
             label="Window backdrop"
             options={[
@@ -356,7 +358,7 @@ export function SettingsPage() {
 
       <Section title="About">
         <Row title="Version" description="Windows All-in-One Utility">
-          <span className="numeric text-[12.5px] text-muted">v1.0.1</span>
+          <span className="numeric text-[12.5px] text-muted">v{appVersion}</span>
         </Row>
         <Row title="Log level" description="Verbosity of the log file">
           <Segmented

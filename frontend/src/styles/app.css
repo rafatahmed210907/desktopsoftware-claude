@@ -23,8 +23,40 @@
   :root[data-backdrop='native'] .app-backdrop {
     background: var(--backdrop-tint);
   }
-  :root[data-backdrop='glass'] .app-backdrop {
-    background: var(--orbs);
+
+  /* Painted Acrylic/Glass: the blurred wallpaper (WallpaperLayer) under a tint. */
+  .wallpaper-clip {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    background: var(--bg);
+  }
+  .wallpaper-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-position: center;
+    background-size: cover;
+    filter: blur(var(--wall-blur)) saturate(1.35);
+    will-change: transform;
+  }
+  :root[data-backdrop='wallpaper'] .app-backdrop {
+    background: var(--wall-tint);
+  }
+
+  /* Performance overlay windows: the HUD paints nothing but its readout;
+     the control panel is dense dark glass so it reads over any game. */
+  :root.overlay-window,
+  :root.overlay-window body {
+    background: transparent;
+  }
+  .overlay-panel {
+    /* Nearly opaque: there is no OS blur behind it, and it sits over games. */
+    background: var(--glass-sheen), rgb(12 14 20 / 0.96);
+    box-shadow: var(--elev-3);
+    backdrop-filter: blur(var(--blur-heavy)) saturate(160%);
   }
 
   /*

@@ -92,6 +92,12 @@ export const ROUTES: RouteDef[] = [
     page: named(() => import('../performance/PerformancePage'), 'PerformancePage'),
   },
   {
+    id: 'overlay', mode: 'utility', label: 'Overlay', group: 'monitor', icon: Activity,
+    lead: 'Overlay.', sub: 'Live stats on top of games and apps.',
+    keywords: 'fps hud osd in-game overlay statistics afterburner gpu temperature alt+w',
+    page: named(() => import('../overlay/OverlayPage'), 'OverlayPage'),
+  },
+  {
     id: 'processes', mode: 'utility', label: 'Processes', group: 'monitor', icon: Boxes,
     lead: 'Processes.', sub: "What's running and what it costs.",
     keywords: 'task manager kill end task priority apps',

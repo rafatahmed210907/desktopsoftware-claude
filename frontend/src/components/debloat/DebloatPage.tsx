@@ -13,6 +13,7 @@ import { Dialog } from '../ui/Dialog';
 import { Badge, EmptyState, Skeleton } from '../ui/Display';
 import { CategoryCard } from './CategoryCard';
 import { APP_ROWS, TWEAK_ROWS, bentoCells } from './layout';
+import { statusView, type DebloatStatus } from './status';
 import { GlassCard } from '../ui/GlassCard';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Switch } from '../ui/Switch';
@@ -37,7 +38,13 @@ export function DebloatPage() {
   const [items, setItems] = useState<DebloatItem[] | null>(null);
   const [presets, setPresets] = useState<DebloatPreset[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [applied, setApplied] = useState<Set<string>>(new Set());
+  const [status, setStatus] = useState<DebloatStatus | null>(null);
+  const view = useMemo(() => statusView(status), [status]);
+  // "Done": in effect, or an app that was removed.
+  const applied = useMemo(
+    () => new Set([...(status?.active ?? []), ...(status?.removed ?? [])]),
+    [status],
+  );
   const [preset, setPreset] = useState<string>('custom');
   const [plan, setPlan] = useState<DebloatPlan | null>(null);
   const [query, setQuery] = useState('');
@@ -60,9 +67,11 @@ export function DebloatPage() {
     }
   }, [pendingSearch, setPendingSearch]);
 
+  // Reads the registry, tasks and installed apps, so it reflects the PC
+  // even for changes made outside this app.
   const loadApplied = useCallback(() => {
-    invoke<string[]>('debloat_applied')
-      .then((ids) => setApplied(new Set(Array.isArray(ids) ? ids : [])))
+    invoke<DebloatStatus>('debloat_status')
+      .then(setStatus)
       .catch(() => {});
   }, []);
 
@@ -164,11 +173,9 @@ export function DebloatPage() {
         }
       }
       const result = await invoke<DebloatReport>('debloat_apply', { planId: plan.planId });
-      setApplied((current) => {
-        const next = new Set(current);
-        result.receipts.forEach((receipt) => receipt.applied && next.add(receipt.itemId));
-        return next;
-      });
+      const failed = result.receipts.filter((receipt) => !receipt.applied).length;
+      if (failed > 0) notify('high', `${failed} change${failed === 1 ? '' : 's'} failed`, 'They are marked in red with the reason.');
+      loadApplied();
       setSelected(new Set());
       setPreset('custom');
       setPlan(null);
@@ -185,11 +192,7 @@ export function DebloatPage() {
     try {
       const ok = await invoke<boolean>('debloat_revert', { itemId: item.id });
       if (ok) {
-        setApplied((current) => {
-          const next = new Set(current);
-          next.delete(item.id);
-          return next;
-        });
+        loadApplied();
         notify('low', 'Reverted', `${item.name} is back to how it was.`);
       } else {
         notify('high', 'Nothing to revert', `No saved original value for ${item.name}.`);
@@ -281,7 +284,7 @@ export function DebloatPage() {
             <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
               {tweakCells.map((cell) => (
                 <CategoryCard key={cell.category} {...cell} noun="tweak" selected={selected}
-                  applied={applied}
+                  status={view}
                   reverting={reverting}
                   onToggle={toggle}
                   onToggleAll={toggleCategory}
@@ -298,7 +301,7 @@ export function DebloatPage() {
               <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
                 {appCells.map((cell) => (
                   <CategoryCard key={cell.category} {...cell} noun="app" selected={selected}
-                    applied={applied}
+                    status={view}
                     reverting={reverting}
                     onToggle={toggle}
                     onToggleAll={toggleCategory}

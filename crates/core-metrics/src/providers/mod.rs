@@ -50,6 +50,9 @@ impl GpuProvider for NoGpuProvider {
             power_watts: Metric::unavailable(self.reason.clone()),
             memory_used_mb: Metric::unavailable(self.reason.clone()),
             memory_total_mb: Metric::unavailable(self.reason.clone()),
+            core_clock_mhz: Metric::unavailable(self.reason.clone()),
+            memory_clock_mhz: Metric::unavailable(self.reason.clone()),
+            fan_percent: Metric::unavailable(self.reason.clone()),
         }
     }
 }

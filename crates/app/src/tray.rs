@@ -136,8 +136,14 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     let WindowEvent::CloseRequested { api, .. } = event else {
         return;
     };
+    // Only the main window goes to the tray; the overlay windows really close.
+    if window.label() != "main" {
+        return;
+    }
     let app = window.app_handle();
     if !close_to_tray(app) {
+        // Quitting: don't leave the overlay windows running on their own.
+        app.exit(0);
         return;
     }
     api.prevent_close();

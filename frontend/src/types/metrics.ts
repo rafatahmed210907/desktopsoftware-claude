@@ -12,6 +12,7 @@ export interface CpuSnapshot {
   packageWatts: Metric<number>;
   /** Per logical core, 0-100. */
   perCore?: number[];
+  clockMhz?: Metric<number>;
 }
 
 export interface GpuSnapshot {
@@ -21,6 +22,9 @@ export interface GpuSnapshot {
   powerWatts: Metric<number>;
   memoryUsedMb: Metric<number>;
   memoryTotalMb: Metric<number>;
+  coreClockMhz?: Metric<number>;
+  memoryClockMhz?: Metric<number>;
+  fanPercent?: Metric<number>;
 }
 
 export interface MemorySnapshot {

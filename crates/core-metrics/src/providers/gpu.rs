@@ -9,7 +9,7 @@
 mod nvml {
     use core_model::{GpuSnapshot, Metric};
     use nvml_wrapper::Nvml;
-    use nvml_wrapper::enum_wrappers::device::TemperatureSensor;
+    use nvml_wrapper::enum_wrappers::device::{Clock, TemperatureSensor};
 
     use super::super::GpuProvider;
 
@@ -59,6 +59,19 @@ mod nvml {
                 ),
             };
 
+            let clock = |kind: Clock| {
+                device
+                    .clock_info(kind)
+                    .map(Metric::available)
+                    .unwrap_or_else(|_| Metric::unavailable("NVML clock unavailable"))
+            };
+            let fan_percent = device
+                .fan_speed(0)
+                .map(Metric::available)
+                .unwrap_or_else(|_| {
+                    Metric::unavailable("no fan reading (passive cooling or no sensor)")
+                });
+
             GpuSnapshot {
                 name,
                 usage_percent,
@@ -66,6 +79,9 @@ mod nvml {
                 power_watts,
                 memory_used_mb,
                 memory_total_mb,
+                core_clock_mhz: clock(Clock::Graphics),
+                memory_clock_mhz: clock(Clock::Memory),
+                fan_percent,
             }
         }
     }
@@ -78,6 +94,9 @@ mod nvml {
             power_watts: Metric::unavailable(reason),
             memory_used_mb: Metric::unavailable(reason),
             memory_total_mb: Metric::unavailable(reason),
+            core_clock_mhz: Metric::unavailable(reason),
+            memory_clock_mhz: Metric::unavailable(reason),
+            fan_percent: Metric::unavailable(reason),
         }
     }
 }

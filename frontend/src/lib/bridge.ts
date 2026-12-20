@@ -132,6 +132,15 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
       ] as T;
     case 'create_restore_point':
       return null as T;
+    case 'overlay_get':
+    case 'overlay_set':
+      return ((args as { settings?: unknown })?.settings ?? { enabled: false, metrics: ['gpuName', 'gpuUtil', 'gpuTemp', 'gpuPower', 'cpuUtil', 'cpuTemp', 'ramPercent'], layout: 'stacked', x: 100, y: 3, opacity: 35, fontSize: 'standard', fontColor: 'white', hotkey: 'Alt+W' }) as T;
+    case 'overlay_hotkeys':
+      return ['Alt+W', 'Alt+Shift+W', 'Ctrl+Shift+O', 'Alt+F10'] as T;
+    case 'overlay_panel_toggle':
+      return null as T;
+    case 'debloat_status':
+      return { active: ['w11-disabletelemetry', 'w11-enabledarkmode', 'svc-fax'], revertible: ['w11-disabletelemetry'], removed: ['appx-clipchamp.clipchamp'], notInstalled: ['appx-ad2f1837.myhp', 'appx-dellinc.dellsupportassistforpcs'], failed: [{ id: 'w11-disablerecall', detail: 'Access is denied. Run as administrator.' }] } as T;
     case 'debloat_applied':
       return ['DisableTelemetry', 'DisableCopilot'] as T;
     case 'quarantine_list':

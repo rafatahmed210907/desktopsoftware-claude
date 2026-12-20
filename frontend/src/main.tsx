@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { OverlayHud } from './overlay/OverlayHud';
+import { OverlayPanel } from './overlay/OverlayPanel';
 import './styles/app.css';
 
 // The shipped app is not a browser: no devtools and no browser right-click
@@ -25,8 +27,13 @@ if (!container) {
   throw new Error('Root element #root not found');
 }
 
+// The performance overlay's windows load this same page with a hash.
+const view = window.location.hash;
+if (view === '#overlay') document.documentElement.classList.add('overlay-window');
+const Root = view === '#overlay' ? OverlayHud : view === '#overlay-panel' ? OverlayPanel : App;
+
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <Root />
   </StrictMode>,
 );

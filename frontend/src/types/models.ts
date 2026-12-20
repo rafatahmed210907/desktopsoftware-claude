@@ -33,6 +33,7 @@ export interface ReadyInfo {
 export type ViewId =
   | 'dashboard'
   | 'performance'
+  | 'overlay'
   | 'processes'
   | 'services'
   | 'disks'

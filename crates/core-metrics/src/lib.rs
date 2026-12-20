@@ -154,6 +154,14 @@ impl Sampler {
                     "CPU package power has no supported Windows API; requires hardware monitoring tools",
                 ),
                 per_core,
+                clock_mhz: self
+                    .system
+                    .cpus()
+                    .first()
+                    .map(|cpu| cpu.frequency() as u32)
+                    .filter(|mhz| *mhz > 0)
+                    .map(Metric::available)
+                    .unwrap_or_else(|| Metric::unavailable("CPU clock not reported")),
             },
             gpu: self.gpu.sample(),
             memory: MemorySnapshot {

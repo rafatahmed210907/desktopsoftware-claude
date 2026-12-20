@@ -337,6 +337,129 @@ impl DebloatBackups {
     }
 }
 
+// -- Live state ------------------------------------------------------------
+
+/// Whether a registry value already holds a catalog target. `current` is
+/// what `registry::read_raw` returns: `raw:<type>:<hex>` on Windows.
+fn value_matches(target: &str, current: Option<&str>) -> bool {
+    if target == "delete" {
+        return current.is_none();
+    }
+    let Some(current) = current else {
+        return false;
+    };
+    let Some(raw) = current.strip_prefix("raw:") else {
+        // Test store (non-Windows) keeps values as written.
+        return current == target;
+    };
+    let Some((kind, hex)) = raw.split_once(':') else {
+        return false;
+    };
+    let bytes: Vec<u8> = (0..hex.len() / 2)
+        .filter_map(|index| u8::from_str_radix(&hex[index * 2..index * 2 + 2], 16).ok())
+        .collect();
+    if let Some(number) = target.strip_prefix("dword:") {
+        let Ok(number) = number.parse::<u32>() else {
+            return false;
+        };
+        return kind == "4"
+            && bytes.len() >= 4
+            && u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) == number;
+    }
+    if let Some(target_hex) = target.strip_prefix("binary:") {
+        return kind == "3" && hex.eq_ignore_ascii_case(target_hex);
+    }
+    let text = target.strip_prefix("string:").unwrap_or(target);
+    if kind != "1" && kind != "2" {
+        return false;
+    }
+    let units: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+        .take_while(|unit| *unit != 0)
+        .collect();
+    String::from_utf16_lossy(&units) == text
+}
+
+/// Catalog items that are already in effect on this PC, whoever applied
+/// them: every registry value matches its target, or every scheduled task
+/// of the item exists and is disabled. Bundled apps are not included (see
+/// [`installed_apps`]).
+pub fn in_effect() -> Vec<String> {
+    let mut ids: Vec<String> = all_features()
+        .filter(|feature| {
+            !feature.apply.is_empty()
+                && feature.apply.iter().all(|change| {
+                    if change.value == "deleteKey" {
+                        registry::snapshot_key(&change.key).is_ok_and(|values| values.is_empty())
+                    } else {
+                        registry::read_raw(&change.key, &change.name)
+                            .is_ok_and(|current| value_matches(&change.value, current.as_deref()))
+                    }
+                })
+        })
+        .map(|feature| feature.id.clone())
+        .collect();
+    ids.extend(
+        extras_file()
+            .tasks
+            .iter()
+            .filter(|task| {
+                let states: Vec<Option<bool>> = task
+                    .tasks
+                    .iter()
+                    .filter_map(|path| tasks::is_enabled(path).ok())
+                    .collect();
+                states.iter().any(Option::is_some)
+                    && states.iter().all(|state| *state != Some(true))
+            })
+            .map(|task| task.id.clone()),
+    );
+    ids
+}
+
+/// Names of the Appx packages installed for this user, or `None` when they
+/// can't be listed.
+pub fn installed_apps() -> Option<Vec<String>> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let output = std::process::Command::new("powershell")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-AppxPackage | ForEach-Object { $_.Name }",
+            ])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .output()
+            .ok()?;
+        output.status.success().then(|| {
+            String::from_utf8_lossy(&output.stdout)
+                .lines()
+                .map(|line| line.trim().to_ascii_lowercase())
+                .filter(|line| !line.is_empty())
+                .collect()
+        })
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Whether a catalog app (`target` may list alternatives: "A,B") is
+/// installed, matching the way removal does (`Get-AppxPackage -Name 'A*'`).
+pub fn app_installed(target: &str, installed: &[String]) -> bool {
+    target
+        .split(',')
+        .map(|name| name.trim().to_ascii_lowercase())
+        .filter(|name| !name.is_empty())
+        .any(|name| installed.iter().any(|package| package.starts_with(&name)))
+}
+
 // -- Apply -----------------------------------------------------------------
 
 /// Apply a plan. Every registry value is backed up before it is overwritten.
@@ -931,6 +1054,37 @@ mod tests {
         }
         assert!(groups.contains_key("alttab"));
         assert!(groups.values().all(|count| *count >= 2), "{groups:?}");
+    }
+
+    #[test]
+    fn registry_targets_compare_with_raw_values() {
+        // dword:1 is REG_DWORD 01 00 00 00.
+        assert!(value_matches("dword:1", Some("raw:4:01000000")));
+        assert!(!value_matches("dword:1", Some("raw:4:00000000")));
+        assert!(!value_matches("dword:1", None));
+        assert!(value_matches("delete", None));
+        assert!(!value_matches("delete", Some("raw:4:00000000")));
+        // "Deny" as REG_SZ: UTF-16LE plus the terminating null.
+        assert!(value_matches(
+            "string:Deny",
+            Some("raw:1:440065006e0079000000")
+        ));
+        assert!(value_matches("binary:0aFF", Some("raw:3:0aff")));
+        assert!(!value_matches("binary:0aff", Some("raw:4:0aff0000")));
+    }
+
+    #[test]
+    fn apps_match_like_removal_does() {
+        let installed = vec![
+            "microsoft.bingnews".to_owned(),
+            "spotifyab.spotifymusic".to_owned(),
+        ];
+        assert!(app_installed("Microsoft.BingNews", &installed));
+        assert!(app_installed(
+            "Microsoft.PCManager,SpotifyAB.SpotifyMusic",
+            &installed
+        ));
+        assert!(!app_installed("Microsoft.BingSports", &installed));
     }
 
     #[test]
