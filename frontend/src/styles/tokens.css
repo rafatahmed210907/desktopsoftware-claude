@@ -120,6 +120,7 @@
   --text: #1d1d1f;
   --muted: #565b63;
   --faint: #6b7079; /* 4.9:1 on white glass (WCAG AA for small text) */
+  --tree-line: rgb(15 23 42 / 0.3); /* sidebar tree connectors */
   --good: #16a34a;
   --good-rgb: 22 163 74;
   --warn: #b7791f;
@@ -148,6 +149,7 @@
   --text: #eef1f4;
   --muted: #a3a9b2;
   --faint: #8d939c; /* 5:1 on the dark glass */
+  --tree-line: rgb(255 255 255 / 0.4);
   --good: #4ade80;
   --good-rgb: 74 222 128;
   --warn: #f5c451;

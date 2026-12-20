@@ -1,4 +1,4 @@
-import { ChevronDown, LayoutGrid, PanelLeftClose, PanelLeftOpen, Rocket } from 'lucide-react';
+import { ChevronDown, Gauge, HardDrive, History, LayoutGrid, PanelLeftClose, PanelLeftOpen, Rocket, ShieldCheck, SlidersHorizontal, Trash2, Wrench } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../../lib/cn';
@@ -69,12 +69,10 @@ function NavItem({ route, expanded, active, badge, onSelect }: { route: RouteDef
         <motion.span
           layoutId="nav-active-pill"
           transition={springSnappy}
-          className="liquid absolute inset-0 rounded-[12px]"
+          className="absolute inset-0 rounded-[12px]"
           style={{ background: 'var(--surface-2)', border: '1px solid var(--glass-border)' }}
           aria-hidden
-        >
-          <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-accent glow-sm" />
-        </motion.span>
+        />
       )}
       <Icon size={17} strokeWidth={active ? 2.2 : 1.8} className={cn('relative shrink-0', active && 'text-accent')} aria-hidden />
       <Label show={expanded} className="relative flex-1">
@@ -97,6 +95,68 @@ function NavItem({ route, expanded, active, badge, onSelect }: { route: RouteDef
     <Tooltip content={badge ? `${route.label} · ${badge}` : route.label} side="right">
       {button}
     </Tooltip>
+  );
+}
+
+/** Icon for each expandable group's parent row. */
+const GROUP_ICON: Record<RouteGroup, typeof Gauge> = {
+  home: LayoutGrid,
+  monitor: Gauge,
+  storage: HardDrive,
+  clean: Trash2,
+  optimize: SlidersHorizontal,
+  activity: History,
+  booster: Rocket,
+  care: ShieldCheck,
+  system: Wrench,
+};
+
+/**
+ * A page under an expanded group, hanging off the group's tree line: a
+ * rounded elbow joins it to the vertical line, which continues past every
+ * child but the last. The active page gets a soft filled pill that runs to
+ * the panel's right edge.
+ */
+function TreeChild({ route, last, active, badge, onSelect }: { route: RouteDef; last: boolean; active: boolean; badge: string | undefined; onSelect: () => void }) {
+  return (
+    <li className="relative pl-[18px]">
+      {!last && <span aria-hidden className="absolute bottom-0 left-0 top-0 w-px" style={{ background: 'var(--tree-line)' }} />}
+      <span
+        aria-hidden
+        className="absolute left-0 top-0 h-1/2 w-[12px] rounded-bl-[8px] border-b border-l"
+        style={{ borderColor: 'var(--tree-line)' }}
+      />
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-current={active ? 'page' : undefined}
+        className={cn(
+          'relative -mr-2.5 flex h-9 w-[calc(100%+10px)] items-center gap-2 rounded-l-[11px] pl-3 pr-4 text-left text-[13px] outline-none transition-colors',
+          active ? 'font-semibold text-text' : 'font-medium text-muted hover:text-text',
+        )}
+      >
+        {active && (
+          <motion.span
+            layoutId="nav-active-pill"
+            transition={springSnappy}
+            className="absolute inset-0 rounded-l-[11px]"
+            style={{ background: 'var(--surface-2)', borderTop: '1px solid var(--glass-border)', borderBottom: '1px solid var(--glass-border)', borderLeft: '1px solid var(--glass-border)' }}
+            aria-hidden
+          />
+        )}
+        <span className="relative flex-1 truncate">{route.label}</span>
+        {route.soon && (
+          <span className="relative rounded-full px-1.5 text-[9.5px] font-semibold uppercase tracking-wider text-faint" style={{ background: 'var(--surface-sunken)' }}>
+            Soon
+          </span>
+        )}
+        {badge && (
+          <Badge tone={route.id === 'notifications' ? 'accent' : 'neutral'} className="relative">
+            {badge}
+          </Badge>
+        )}
+      </button>
+    </li>
   );
 }
 
@@ -236,7 +296,7 @@ export function Sidebar() {
   const settings = useSettingsStore((s) => s.settings);
   const update = useSettingsStore((s) => s.update);
   const badges = useBadges();
-  const [closedGroups, setClosedGroups] = useState<Set<RouteGroup>>(new Set());
+  const [toggled, setToggled] = useState<Map<RouteGroup, boolean>>(new Map());
   const closeTimer = useRef<number | undefined>(undefined);
 
   const collapsed = settings?.sidebarCollapsed ?? false;
@@ -254,13 +314,12 @@ export function Sidebar() {
     closeTimer.current = window.setTimeout(() => setPeek(false), PEEK_CLOSE_MS);
   };
 
+  // The group holding the current page is open unless the user closed it;
+  // other groups are closed unless the user opened them.
+  const activeGroup = routeFor(view).group;
+  const isOpen = (group: RouteGroup) => toggled.get(group) ?? group === activeGroup;
   const toggleGroup = (group: RouteGroup) =>
-    setClosedGroups((current) => {
-      const next = new Set(current);
-      if (next.has(group)) next.delete(group);
-      else next.add(group);
-      return next;
-    });
+    setToggled((current) => new Map(current).set(group, !(current.get(group) ?? group === activeGroup)));
 
   const select = (id: ViewId) => {
     navigate(id);
@@ -293,45 +352,57 @@ export function Sidebar() {
           >
           {(mode === 'drivers' ? DRIVER_GROUP_ORDER : GROUP_ORDER).map((group) => {
             const routes = ROUTES.filter((route) => route.group === group);
-            const open = !closedGroups.has(group) || !expanded;
-            return (
-              <div key={group} className="flex flex-col gap-0.5">
-                {group !== 'home' &&
-                  (expanded ? (
-                    <button
-                      type="button"
-                      onClick={() => toggleGroup(group)}
-                      aria-expanded={open}
-                      className="mt-3 flex h-6 items-center justify-between rounded-md px-3 text-faint transition-colors hover:text-muted"
-                    >
-                      <span className="label-caps">{GROUP_LABEL[group]}</span>
-                      <motion.span animate={{ rotate: open ? 0 : -90 }} transition={springSnappy}>
-                        <ChevronDown size={12} aria-hidden />
-                      </motion.span>
-                    </button>
-                  ) : (
-                    <div className="mx-auto my-2 h-px w-6" style={{ background: 'var(--border)' }} />
+            // Top-level pages (Dashboard) and the narrow rail are flat lists.
+            if (group === 'home' || !expanded) {
+              return (
+                <div key={group} className="flex flex-col gap-0.5">
+                  {group !== 'home' && <div className="mx-auto my-2 h-px w-6" style={{ background: 'var(--border)' }} />}
+                  {routes.map((route) => (
+                    <NavItem key={route.id} route={route} expanded={expanded} active={view === route.id} badge={badges[route.id]} onSelect={() => select(route.id)} />
                   ))}
+                </div>
+              );
+            }
+            const open = isOpen(group);
+            const GroupIcon = GROUP_ICON[group];
+            const containsActive = routes.some((route) => route.id === view);
+            return (
+              <div key={group} className="flex flex-col">
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group)}
+                  aria-expanded={open}
+                  className={cn(
+                    'flex h-9 items-center gap-3 rounded-[12px] px-3 text-left text-[13px] font-medium transition-colors hover:bg-[var(--hover)]',
+                    containsActive ? 'text-text' : 'text-muted hover:text-text',
+                  )}
+                >
+                  <GroupIcon size={17} strokeWidth={1.9} className={cn('shrink-0', containsActive && 'text-accent')} aria-hidden />
+                  <span className="flex-1 truncate">{GROUP_LABEL[group]}</span>
+                  <motion.span animate={{ rotate: open ? 180 : 0 }} transition={springSnappy} className="text-faint">
+                    <ChevronDown size={14} aria-hidden />
+                  </motion.span>
+                </button>
                 <AnimatePresence initial={false}>
                   {open && (
-                    <motion.div
+                    <motion.ul
                       initial={{ height: 0, opacity: 0 }}
                       animate={{ height: 'auto', opacity: 1 }}
                       exit={{ height: 0, opacity: 0 }}
                       transition={springSoft}
-                      className="flex flex-col gap-0.5 overflow-hidden"
+                      className="ml-[20px] overflow-hidden py-0.5"
                     >
-                      {routes.map((route) => (
-                        <NavItem
+                      {routes.map((route, index) => (
+                        <TreeChild
                           key={route.id}
                           route={route}
-                          expanded={expanded}
+                          last={index === routes.length - 1}
                           active={view === route.id}
                           badge={badges[route.id]}
                           onSelect={() => select(route.id)}
                         />
                       ))}
-                    </motion.div>
+                    </motion.ul>
                   )}
                 </AnimatePresence>
               </div>

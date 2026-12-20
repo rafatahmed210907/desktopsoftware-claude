@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The sidebar is now a tree: each group (Monitor, Storage, Clean,
+  Optimize, Activity; Driver Booster and Care) is a row with its own icon
+  that expands to show its pages on a connecting line. The group with the
+  current page opens by itself, and the current page has a soft filled
+  highlight.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added
