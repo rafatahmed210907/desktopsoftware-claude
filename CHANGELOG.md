@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- "Check for updates" failed with "GitHub returned 403 Forbidden" once
+  GitHub's limit of 60 API requests an hour for your network was used up.
+  The check now falls back to github.com's release pages, which have no
+  such limit; downloads are still verified against the signed checksums.
+  If both fail, the message says when the limit resets.
+
 ## [1.2.3] - 2026-12-20
 
 ### Added

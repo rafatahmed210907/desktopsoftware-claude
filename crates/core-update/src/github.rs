@@ -2,6 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! GitHub Releases API source and staged, verified download.
+//!
+//! The REST API allows 60 unauthenticated requests an hour per IP address,
+//! which a shared or busy connection can use up. When it answers 403 or 429,
+//! the source falls back to github.com's ordinary pages: `releases/latest`
+//! redirects to the newest tag and `releases/expanded_assets/<tag>` lists its
+//! files. Downloads already use github.com URLs, and every file is still
+//! checked against the signed SHA256SUMS, so the fallback trusts nothing new.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -16,6 +23,9 @@ pub const REPO: &str = "rafatahmed210907/desktopsoftware-claude";
 
 const API_URL: &str =
     "https://api.github.com/repos/rafatahmed210907/desktopsoftware-claude/releases?per_page=10";
+
+/// The repository's web address (not rate limited like the API).
+const WEB_URL: &str = "https://github.com/rafatahmed210907/desktopsoftware-claude";
 
 /// HTTP release source. No network access happens until `latest()` is called.
 pub struct GithubSource {
@@ -132,6 +142,75 @@ pub fn extract_executable(archive: &Path, destination: &Path) -> Result<(), Upda
     ))
 }
 
+impl GithubSource {
+    /// The newest stable release, read from github.com's web pages.
+    fn latest_from_web(&self) -> Result<Vec<Release>, UpdateError> {
+        let response = self
+            .client
+            .get(format!("{WEB_URL}/releases/latest"))
+            .send()
+            .map_err(|e| UpdateError::Source(e.to_string()))?;
+        if !response.status().is_success() {
+            return Err(UpdateError::Source(format!(
+                "github.com returned {}",
+                response.status()
+            )));
+        }
+        // The redirect lands on .../releases/tag/v1.2.3.
+        let tag = tag_from_release_url(response.url().as_str())
+            .ok_or_else(|| UpdateError::Source("github.com didn't name a latest release".into()))?;
+        let html = self
+            .client
+            .get(format!("{WEB_URL}/releases/expanded_assets/{tag}"))
+            .send()
+            .and_then(reqwest::blocking::Response::text)
+            .map_err(|e| UpdateError::Source(e.to_string()))?;
+        let names = asset_names(&html, &tag);
+        if names.is_empty() {
+            return Err(UpdateError::Source(format!("release {tag} lists no files")));
+        }
+        let assets = names
+            .into_iter()
+            .map(|name| {
+                let url = format!("{WEB_URL}/releases/download/{tag}/{name}");
+                // Sizes only matter for what the user downloads.
+                let size = if name.ends_with(".zip") || name.ends_with(".exe") {
+                    self.remote_size(&url).unwrap_or(0)
+                } else {
+                    0
+                };
+                crate::ReleaseAsset {
+                    name,
+                    size,
+                    browser_download_url: url,
+                }
+            })
+            .collect();
+        Ok(vec![Release {
+            tag_name: tag.clone(),
+            name: tag,
+            body: "Release notes are on the GitHub release page.".to_owned(),
+            published_at: String::new(),
+            // releases/latest never points at a prerelease or a draft.
+            prerelease: false,
+            draft: false,
+            assets,
+        }])
+    }
+
+    /// Content-Length of a download, following GitHub's CDN redirect.
+    fn remote_size(&self, url: &str) -> Option<u64> {
+        let response = self.client.head(url).send().ok()?;
+        response
+            .headers()
+            .get(reqwest::header::CONTENT_LENGTH)?
+            .to_str()
+            .ok()?
+            .parse()
+            .ok()
+    }
+}
+
 impl ReleaseSource for GithubSource {
     fn latest(&self) -> Result<Vec<Release>, UpdateError> {
         let response = self
@@ -140,16 +219,70 @@ impl ReleaseSource for GithubSource {
             .header("Accept", "application/vnd.github+json")
             .send()
             .map_err(|e| UpdateError::Source(e.to_string()))?;
-        if !response.status().is_success() {
-            return Err(UpdateError::Source(format!(
-                "GitHub returned {}",
-                response.status()
-            )));
+        let status = response.status();
+        if status.is_success() {
+            return response
+                .json::<Vec<Release>>()
+                .map_err(|e| UpdateError::Source(e.to_string()));
         }
-        response
-            .json::<Vec<Release>>()
-            .map_err(|e| UpdateError::Source(e.to_string()))
+        let api_error = if status.as_u16() == 403 || status.as_u16() == 429 {
+            rate_limit_message(response.headers())
+        } else {
+            format!("GitHub returned {status}")
+        };
+        // Any API failure: try the web pages before giving up.
+        self.latest_from_web().map_err(|web| {
+            UpdateError::Source(format!("{api_error} (the fallback failed too: {web})"))
+        })
     }
+}
+
+/// "Try again after 21:40" style advice from GitHub's rate-limit headers.
+fn rate_limit_message(headers: &reqwest::header::HeaderMap) -> String {
+    let reset = headers
+        .get("x-ratelimit-reset")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .unwrap_or(0);
+    match reset {
+        Some(reset) if reset > now => format!(
+            "GitHub's limit of 60 update checks an hour for your network was reached; it resets in {} min",
+            (reset - now).div_ceil(60)
+        ),
+        _ => "GitHub's limit of 60 update checks an hour for your network was reached".to_owned(),
+    }
+}
+
+/// The tag in `https://github.com/o/r/releases/tag/v1.2.3`.
+fn tag_from_release_url(url: &str) -> Option<String> {
+    let (_, rest) = url.split_once("/releases/tag/")?;
+    let tag = rest.split(['?', '#', '/']).next()?;
+    let valid = !tag.is_empty()
+        && tag
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '+' | '_'));
+    valid.then(|| tag.to_owned())
+}
+
+/// File names linked as `.../releases/download/<tag>/<name>` in the page.
+fn asset_names(html: &str, tag: &str) -> Vec<String> {
+    let marker = format!("/releases/download/{tag}/");
+    let mut names = Vec::new();
+    for (index, _) in html.match_indices(&marker) {
+        let rest = &html[index + marker.len()..];
+        let name: String = rest
+            .chars()
+            .take_while(|c| !matches!(c, '"' | '\'' | '<' | '>' | '?' | '#' | ' '))
+            .collect();
+        let safe = !name.is_empty() && !name.contains('/') && !name.contains("..");
+        if safe && !names.contains(&name) {
+            names.push(name);
+        }
+    }
+    names
 }
 
 /// Downloads and verifies a release asset into `dir`. The file is written to a
@@ -232,6 +365,30 @@ pub fn download_verified_with_progress(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_web_fallback_pages() {
+        assert_eq!(
+            tag_from_release_url("https://github.com/o/r/releases/tag/v1.2.3"),
+            Some("v1.2.3".to_owned())
+        );
+        assert_eq!(
+            tag_from_release_url("https://github.com/o/r/releases"),
+            None
+        );
+        assert_eq!(
+            tag_from_release_url("https://github.com/o/r/releases/tag/v1\"x"),
+            None
+        );
+        let html = r#"<a href="/o/r/releases/download/v1.2.3/SHA256SUMS" rel="nofollow">
+            <a href="/o/r/releases/download/v1.2.3/app-1.2.3-portable.zip">
+            <a href="/o/r/releases/download/v1.2.3/app-1.2.3-portable.zip">
+            <a href="/o/r/releases/download/v1.2.3/../evil">"#;
+        assert_eq!(
+            asset_names(html, "v1.2.3"),
+            vec!["SHA256SUMS".to_owned(), "app-1.2.3-portable.zip".to_owned()]
+        );
+    }
 
     #[test]
     fn missing_key_fails_closed_before_any_download() {
