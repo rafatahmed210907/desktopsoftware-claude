@@ -6,8 +6,14 @@
 //! Listing, activating and enabling the Ultimate Performance plan are plain
 //! `powercfg` calls; the app layer can pin a plan so a watchdog re-applies it
 //! whenever Windows tries to reset it.
+//!
+//! Removing a plan exports it to a `.pow` file first (`powercfg /export`),
+//! so [`restore`] can import it again under its original GUID. The active
+//! plan and Balanced (Windows' fallback) can't be removed.
 
-use serde::Serialize;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
 
 /// One power scheme reported by `powercfg /L`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -16,6 +22,18 @@ pub struct PowerPlan {
     pub guid: String,
     pub name: String,
     pub active: bool,
+}
+
+/// Balanced: Windows falls back to it, so it is never removed.
+pub const BALANCED_GUID: &str = "381b4222-f694-41f0-9685-ff5bb260df2e";
+
+/// A plan this app removed, backed up so it can be restored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemovedPlan {
+    pub guid: String,
+    pub name: String,
+    pub removed_at_ms: i64,
 }
 
 /// Ultimate Performance (hidden by default on many machines).
@@ -94,6 +112,110 @@ pub fn enable_ultimate_performance() -> Result<(), String> {
     }
 }
 
+/// Runs powercfg and turns a non-zero exit into its own message.
+fn powercfg(args: &[&str]) -> Result<(), String> {
+    let output = std::process::Command::new("powercfg")
+        .args(args)
+        .output()
+        .map_err(|error| error.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
+    let error = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    Err(if !error.is_empty() {
+        error
+    } else if !text.is_empty() {
+        text
+    } else {
+        format!("powercfg {} failed with {}", args[0], output.status)
+    })
+}
+
+fn backup_file(dir: &Path, guid: &str) -> PathBuf {
+    dir.join(format!("{guid}.pow"))
+}
+
+fn index_file(dir: &Path) -> PathBuf {
+    dir.join("removed-plans.json")
+}
+
+/// Plans removed by this app that can still be restored.
+pub fn removed(dir: &Path) -> Vec<RemovedPlan> {
+    std::fs::read_to_string(index_file(dir))
+        .ok()
+        .and_then(|text| serde_json::from_str::<Vec<RemovedPlan>>(&text).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|plan| backup_file(dir, &plan.guid).is_file())
+        .collect()
+}
+
+fn save_removed(dir: &Path, plans: &[RemovedPlan]) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(plans).map_err(|error| error.to_string())?;
+    std::fs::write(index_file(dir), text).map_err(|error| error.to_string())
+}
+
+/// Why a plan can't be removed, if it can't.
+pub fn removal_blocker(guid: &str, active: Option<&str>) -> Option<&'static str> {
+    if !is_guid(guid) {
+        Some("That isn't a power plan id")
+    } else if guid.eq_ignore_ascii_case(BALANCED_GUID) {
+        Some("Balanced is the plan Windows falls back to, so it stays")
+    } else if active.is_some_and(|active| active.eq_ignore_ascii_case(guid)) {
+        Some("This plan is active. Switch to another plan first, then remove it")
+    } else {
+        None
+    }
+}
+
+/// Exports a plan to `dir`, then deletes it from Windows.
+pub fn remove(guid: &str, name: &str, dir: &Path, now_ms: i64) -> Result<RemovedPlan, String> {
+    if let Some(reason) = removal_blocker(guid, active_guid().as_deref()) {
+        return Err(reason.to_owned());
+    }
+    std::fs::create_dir_all(dir).map_err(|error| error.to_string())?;
+    let file = backup_file(dir, guid);
+    let file_arg = file.to_string_lossy().into_owned();
+    powercfg(&["/export", &file_arg, guid])
+        .map_err(|error| format!("Couldn't back up the plan, so nothing was removed: {error}"))?;
+    if !file.is_file() {
+        return Err("Couldn't back up the plan, so nothing was removed".to_owned());
+    }
+    powercfg(&["/delete", guid])
+        .map_err(|error| format!("Windows refused to remove the plan: {error}"))?;
+    let plan = RemovedPlan {
+        guid: guid.to_owned(),
+        name: name.to_owned(),
+        removed_at_ms: now_ms,
+    };
+    let mut plans = removed(dir);
+    plans.retain(|existing| existing.guid != guid);
+    plans.push(plan.clone());
+    save_removed(dir, &plans)?;
+    Ok(plan)
+}
+
+/// Imports a removed plan again under its original GUID.
+pub fn restore(guid: &str, dir: &Path) -> Result<(), String> {
+    if !is_guid(guid) {
+        return Err(format!("invalid power plan id: {guid}"));
+    }
+    let file = backup_file(dir, guid);
+    if !file.is_file() {
+        return Err("No backup of this plan was found".to_owned());
+    }
+    let file_arg = file.to_string_lossy().into_owned();
+    powercfg(&["/import", &file_arg, guid])?;
+    let plans: Vec<RemovedPlan> = removed(dir)
+        .into_iter()
+        .filter(|plan| plan.guid != guid)
+        .collect();
+    save_removed(dir, &plans)?;
+    let _ = std::fs::remove_file(file);
+    Ok(())
+}
+
 fn is_guid(value: &str) -> bool {
     value.len() == 36 && value.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
 }
@@ -116,6 +238,36 @@ mod tests {
         assert!(plans[2].active);
         assert_eq!(plans[1].name, "High performance");
         assert_eq!(plans[2].guid, ULTIMATE_PERFORMANCE_GUID);
+    }
+
+    #[test]
+    fn balanced_and_the_active_plan_are_never_removed() {
+        let other = "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c";
+        assert!(removal_blocker(BALANCED_GUID, None).is_some());
+        assert!(removal_blocker(other, Some(other)).is_some());
+        assert!(removal_blocker("../../x", None).is_some());
+        assert!(removal_blocker(other, Some(BALANCED_GUID)).is_none());
+    }
+
+    #[test]
+    fn removed_list_skips_entries_without_a_backup() {
+        let dir = std::env::temp_dir().join(format!("power-plans-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let kept = RemovedPlan {
+            guid: "8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c".into(),
+            name: "High performance".into(),
+            removed_at_ms: 1,
+        };
+        let gone = RemovedPlan {
+            guid: "a1841308-3541-4fab-bc81-f71556f20b4a".into(),
+            name: "Power saver".into(),
+            removed_at_ms: 2,
+        };
+        save_removed(&dir, &[kept.clone(), gone]).unwrap();
+        std::fs::write(backup_file(&dir, &kept.guid), b"pow").unwrap();
+        assert_eq!(removed(&dir), vec![kept]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

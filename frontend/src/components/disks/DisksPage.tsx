@@ -2,6 +2,7 @@ import { Clock, HardDrive, RefreshCw, ShieldAlert, Thermometer, Waves } from 'lu
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
 import { formatBytes } from '../../lib/format';
+import { RingGauge } from '../ui/RingGauge';
 import type { DiskHealth, DiskInfo } from '../../types/metrics';
 import { useUiStore } from '../../stores/uiStore';
 
@@ -53,8 +54,29 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
   const health = healthTone(disk.health);
   const reason = healthReason(disk.health);
   const smart = disk.smart;
-  const wear = smart?.wearPercent ?? null;
-  const wearTone = wear === null ? undefined : wear >= 80 ? 'var(--bad)' : wear >= 50 ? 'var(--warn)' : 'var(--good)';
+  const percent = smart?.healthPercent ?? null;
+  const ringTone = disk.health.status === 'critical' ? 'bad' : disk.health.status === 'warning' ? 'warn' : disk.health.status === 'good' ? 'good' : 'accent';
+  const count = (value: number | null | undefined, warnAbove = 0) =>
+    value === null || value === undefined ? null : { text: value.toLocaleString(), tone: value > warnAbove ? 'var(--warn)' : undefined };
+  // Only rows the drive actually reported; nothing is shown as a fake zero.
+  const rows: { label: string; value: string; tone: string | undefined }[] = [];
+  const push = (label: string, value: string | null | undefined, tone?: string) => value !== null && value !== undefined && rows.push({ label, value, tone });
+  if (smart) {
+    push('Temperature', smart.temperatureC !== null ? `${smart.temperatureC} °C` : null, smart.temperatureC !== null && smart.temperatureC >= 70 ? 'var(--warn)' : undefined);
+    push('Power-on hours', smart.powerOnHours !== null ? `${smart.powerOnHours.toLocaleString()} h` : null);
+    push('Host reads', smart.dataReadBytes != null ? formatBytes(smart.dataReadBytes) : null);
+    push('Host writes', smart.dataWrittenBytes != null ? formatBytes(smart.dataWrittenBytes) : null);
+    push('Endurance used', smart.wearPercent !== null ? `${smart.wearPercent}%` : null);
+    const reallocated = count(smart.reallocatedSectors);
+    push('Reallocated sectors', reallocated?.text, reallocated?.tone);
+    const pending = count(smart.pendingSectors);
+    push('Pending sectors', pending?.text, pending?.tone);
+    const uncorrectable = count(smart.uncorrectableErrors);
+    push(smart.source === 'NVMe health log' ? 'Media errors' : 'Uncorrectable sectors', uncorrectable?.text, uncorrectable?.tone);
+    push('Read errors', smart.readErrors !== null ? smart.readErrors.toLocaleString() : null);
+    push('Write errors', smart.writeErrors !== null ? smart.writeErrors.toLocaleString() : null);
+    push('Failure prediction', smart.predictFailure === null ? null : smart.predictFailure ? 'Failure predicted' : 'No failure predicted', smart.predictFailure ? 'var(--bad)' : undefined);
+  }
 
   return (
     <section className="panel glass flex flex-col gap-3 p-5" aria-label={`Disk ${disk.mount}`}>
@@ -104,48 +126,36 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
         </p>
       </div>
 
-      <div className="border-t border-border pt-2">
+      <div className="flex items-center gap-4 border-t border-border pt-3">
+        <RingGauge value={percent} size={76} stroke={7} tone={ringTone} label={`${disk.mount} health`}>
+          <span className="flex flex-col items-center leading-none">
+            <span className="numeric text-[17px] font-bold text-text">{percent !== null ? `${percent}%` : '—'}</span>
+            <span className="mt-0.5 text-[9.5px] font-semibold uppercase tracking-wide text-faint">health</span>
+          </span>
+        </RingGauge>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-semibold" style={{ color: health.color }}>
+            {health.label}
+            {percent !== null && <span className="font-normal text-muted"> · {percent}% life left</span>}
+          </p>
+          <p className="mt-0.5 text-[11.5px] leading-snug text-muted">
+            {smart?.unavailableReason ?? (smart?.source ? `Read from the ${smart.source}.` : 'Health percentage not available.')}
+          </p>
+        </div>
+      </div>
+
+      <div>
         <p className="label-caps mb-1">SMART</p>
-        {smart && (smart.temperatureC !== null || smart.wearPercent !== null || smart.powerOnHours !== null || smart.readErrors !== null || smart.writeErrors !== null || smart.predictFailure !== null) ? (
+        {rows.length > 0 ? (
           <div className="flex flex-col">
-            <Stat
-              label="Temperature"
-              value={smart.temperatureC !== null ? `${smart.temperatureC} °C` : '—'}
-              tone={smart.temperatureC !== null && smart.temperatureC >= 70 ? 'var(--warn)' : undefined}
-            />
-            <Stat
-              label="Wear used"
-              value={wear !== null ? `${wear}%` : '—'}
-              tone={wearTone}
-            />
-            <Stat
-              label="Power-on hours"
-              value={smart.powerOnHours !== null ? `${smart.powerOnHours.toLocaleString()} h` : '—'}
-            />
-            <Stat
-              label="Read errors"
-              value={smart.readErrors !== null ? smart.readErrors.toLocaleString() : '—'}
-            />
-            <Stat
-              label="Write errors"
-              value={smart.writeErrors !== null ? smart.writeErrors.toLocaleString() : '—'}
-            />
-            <Stat
-              label="Failure prediction"
-              value={
-                smart.predictFailure === null
-                  ? '—'
-                  : smart.predictFailure
-                    ? 'Failure predicted'
-                    : 'No failure predicted'
-              }
-              tone={smart.predictFailure ? 'var(--bad)' : undefined}
-            />
+            {rows.map((row) => (
+              <Stat key={row.label} label={row.label} value={row.value} tone={row.tone} />
+            ))}
           </div>
         ) : (
           <p className="flex items-center gap-2 py-2 text-[12px] text-muted">
             <ShieldAlert size={13} aria-hidden />
-            This drive does not expose SMART counters to Windows.
+            No SMART readings for this drive yet.
           </p>
         )}
       </div>

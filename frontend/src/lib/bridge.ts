@@ -177,6 +177,8 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
     case 'power_plan_set':
     case 'power_plan_pin':
     case 'power_plan_add_ultimate':
+    case 'power_plan_remove':
+    case 'power_plan_restore':
     case 'app_restart_elevated':
       return null as T;
     case 'quarantine_purge_count':
@@ -185,10 +187,14 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
       return false as T;
     case 'power_plan_pinned':
       return null as T;
+    case 'power_plans_removed':
+      return [{ guid: 'a1841308-3541-4fab-bc81-f71556f20b4a', name: 'Power saver', removedAtMs: Date.now() - 3_600_000 }] as T;
     case 'power_plans_list':
       return [
         { guid: '381b4222-f694-41f0-9685-ff5bb260df2e', name: 'Balanced', active: true },
         { guid: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', name: 'High performance', active: false },
+        { guid: '89a8f91e-99f5-4b9d-b618-3cf8bc0d900d', name: 'Ultimate Performance', active: false },
+        { guid: 'bcefa6da-1e5a-4518-a4c2-7a32d92f870e', name: 'Ultimate Performance', active: false },
       ] as T;
     case 'visual_effects_get':
       return mockVisualEffects(3) as T;
@@ -250,7 +256,7 @@ function mockDisks() {
     {
       id: 'C:\\', name: 'Mock NVMe SSD', mount: 'C:\\', kind: 'ssd' as const, fileSystem: 'NTFS',
       totalBytes: 512 * 1024 ** 3, freeBytes: 180 * 1024 ** 3, usedBytes: 332 * 1024 ** 3, health,
-      smart: { temperatureC: 41, wearPercent: 12, powerOnHours: 1240, readErrors: 0, writeErrors: 0, predictFailure: false },
+      smart: { temperatureC: 41, wearPercent: 12, powerOnHours: 1240, readErrors: null, writeErrors: null, predictFailure: null, healthPercent: 88, uncorrectableErrors: 0, dataReadBytes: 41e12, dataWrittenBytes: 23e12, source: 'NVMe health log', unavailableReason: null },
     },
     {
       id: 'D:\\', name: 'Mock HDD', mount: 'D:\\', kind: 'hdd' as const, fileSystem: 'NTFS',

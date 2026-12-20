@@ -110,3 +110,30 @@ export function inventoryItems(devices: DeviceDriver[]): ScanItem[] {
     return { device, status, offer: null, ignored: false };
   });
 }
+
+/**
+ * Tile widths (of 12 columns) that lock together with no holes: one or two
+ * devices want a third, a handful want half, big categories a full row. Tiles
+ * fill rows left to right, and the last tile of each row widens to close the
+ * row, like a bento box.
+ */
+export function packTiles(counts: number[]): number[] {
+  const want = (count: number) => (counts.length === 1 || count > 6 ? 12 : count > 2 ? 6 : 4);
+  const widths: number[] = [];
+  let rowStart = 0;
+  let used = 0;
+  const closeRow = () => {
+    const last = widths.length - 1;
+    if (last >= rowStart) widths[last] = (widths[last] ?? 0) + (12 - used);
+    rowStart = widths.length;
+    used = 0;
+  };
+  counts.forEach((count) => {
+    const width = want(count);
+    if (used + width > 12) closeRow();
+    widths.push(width);
+    used += width;
+  });
+  closeRow();
+  return widths;
+}

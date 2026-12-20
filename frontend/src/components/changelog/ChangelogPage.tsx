@@ -109,7 +109,11 @@ function ReleaseCard({ release, index, open, onToggle, latest }: { release: Rele
         style={{ background: `radial-gradient(closest-side, color-mix(in srgb, ${wash} 55%, transparent), transparent)` }}
         aria-hidden
       />
-      <header className="relative flex items-center gap-3 overflow-hidden border-b border-border px-6 py-4">
+      {/* The whole header toggles; the chevron button is the keyboard and screen-reader control. */}
+      <header
+        onClick={onToggle}
+        className={cn('relative flex cursor-pointer select-none items-center gap-3 overflow-hidden px-6 py-4 transition-colors hover:bg-[var(--hover)]', open && 'border-b border-border')}
+      >
         <div className="min-w-0 flex-1">
           <h3 id={`${bodyId}-title`} className="flex items-center gap-2 font-display text-[19px] font-semibold tracking-tight text-text">
             Version {release.version}
@@ -134,7 +138,11 @@ function ReleaseCard({ release, index, open, onToggle, latest }: { release: Rele
         </span>
         <button
           type="button"
-          onClick={onToggle}
+          onClick={(event) => {
+            // The header handles the click too; don't toggle twice.
+            event.stopPropagation();
+            onToggle();
+          }}
           aria-expanded={open}
           aria-controls={bodyId}
           aria-label={open ? `Collapse version ${release.version}` : `Expand version ${release.version}`}

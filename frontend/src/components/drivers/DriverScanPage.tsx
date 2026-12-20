@@ -14,6 +14,7 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { Switch } from '../ui/Switch';
 import { Tooltip } from '../ui/Tooltip';
 import { AdminBanner } from './AdminBanner';
+import { DeviceBento } from './DeviceBento';
 import { DriverRow } from './DriverRow';
 import { useElevated, useJobProgress } from './hooks';
 import { HardwareOverview } from './HardwareOverview';
@@ -233,19 +234,21 @@ export function DriverScanPage() {
               description={filter === 'attention' ? 'Every driver is current according to Windows Update.' : 'Try another filter.'}
             />
           ) : (
-            <ul className="flex flex-col gap-2">
-              {visible.map(({ item, count }) => (
+            <DeviceBento
+              items={visible}
+              renderRow={({ item, count }) => (
                 <DriverRow
                   key={item.device.deviceId}
                   item={item}
                   count={count}
+                  compact
                   canInstall={elevated !== false}
                   busy={phase !== 'idle'}
                   onUpdate={() => item.offer && setConfirm([item.offer])}
                   onIgnore={(ignore) => item.offer && void setIgnored(item.offer.updateId, ignore)}
                 />
-              ))}
-            </ul>
+              )}
+            />
           )}
 
           {report && report.unmatchedOffers.length > 0 && filter !== 'upToDate' && (

@@ -216,6 +216,33 @@ pub struct DiskSmart {
     pub write_errors: Option<u64>,
     /// Whether SMART predicts a failure.
     pub predict_failure: Option<bool>,
+    /// Estimated life remaining (0-100). NVMe: 100 minus Percentage Used;
+    /// SATA SSD: the vendor's remaining-life attribute. Never set for hard
+    /// disks, which have no such measure.
+    #[serde(default)]
+    pub health_percent: Option<u8>,
+    /// Sectors the drive has remapped (ATA attribute 5).
+    #[serde(default)]
+    pub reallocated_sectors: Option<u64>,
+    /// Unstable sectors waiting to be remapped (ATA attribute 197).
+    #[serde(default)]
+    pub pending_sectors: Option<u64>,
+    /// Uncorrectable sectors (ATA 198) or NVMe media and data integrity
+    /// errors.
+    #[serde(default)]
+    pub uncorrectable_errors: Option<u64>,
+    /// Total data the host has read and written (NVMe).
+    #[serde(default)]
+    pub data_read_bytes: Option<u64>,
+    #[serde(default)]
+    pub data_written_bytes: Option<u64>,
+    /// Where the readings came from: "NVMe health log", "ATA SMART" or
+    /// "Windows storage".
+    #[serde(default)]
+    pub source: Option<String>,
+    /// Why the health percentage (or SMART as a whole) couldn't be read.
+    #[serde(default)]
+    pub unavailable_reason: Option<String>,
 }
 
 impl DiskSmart {
@@ -227,6 +254,10 @@ impl DiskSmart {
             && self.read_errors.is_none()
             && self.write_errors.is_none()
             && self.predict_failure.is_none()
+            && self.health_percent.is_none()
+            && self.reallocated_sectors.is_none()
+            && self.pending_sectors.is_none()
+            && self.uncorrectable_errors.is_none()
     }
 }
 

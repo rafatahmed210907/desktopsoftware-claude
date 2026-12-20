@@ -6,7 +6,22 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Drive health like CrystalDiskInfo: the app reads SMART straight from each
+  drive and shows a health percentage (NVMe: 100 minus Percentage Used; SATA
+  SSD: the vendor's remaining-life attribute), plus temperature, power-on
+  hours, host reads and writes, reallocated, pending and uncorrectable
+  sectors. Hard disks get a status from their SMART attributes, never an
+  invented percentage, and every missing reading says why.
+- Power plans can be removed. Each one is exported to a backup first and can
+  be restored from Removed plans; the active plan and Balanced are kept.
+
 ### Changed
+
+- Changelog cards open and close when you click anywhere on their header.
+- Game components and Driver Booster's All devices are bento grids: one tile
+  per group or device category, sized to fit together without gaps.
 
 - Debloat is now a bento grid: each category is a card with its whole list
   (Privacy, System, Appearance and AI on the first row, and so on), and app
@@ -17,6 +32,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Drive health showed "Unknown" for every drive: all WMI storage queries
+  failed on a duplicate field, and volumes were never matched to their
+  physical drive. The CPU temperature query had the same bug.
 - Debloat showed raw identifiers for 92 tweaks and every app
   ("DisableTelemetry", "Microsoft.549981C3F5F10"). Every item now has a
   readable name and a description (that one is Cortana).

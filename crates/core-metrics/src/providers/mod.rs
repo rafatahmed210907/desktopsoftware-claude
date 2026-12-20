@@ -10,6 +10,7 @@
 pub mod disk;
 pub mod gpu;
 pub mod smart;
+pub mod smart_native;
 pub mod thermal;
 
 use core_model::{DiskInfo, GpuSnapshot};

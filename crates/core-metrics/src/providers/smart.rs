@@ -12,8 +12,24 @@
 //! `Win32_LogicalDiskToPartition`, with a model-name match as a fallback.
 //! Anything still unmatched is reported as unknown *with a reason*, never as
 //! healthy.
+//!
+//! On top of WMI, [`smart_native`] reads SMART straight from each drive
+//! (NVMe health log, ATA attributes), which gives the health percentage,
+//! sector counts and the drive's own verdict. The worst verdict wins.
 
 use core_model::{DiskHealth, DiskInfo, DiskSmart};
+
+use super::smart_native::{self, NativeSmart};
+
+/// Bus and media type of a physical drive, from `MSFT_PhysicalDisk`.
+#[derive(Debug, Clone, Default)]
+pub struct PhysicalInfo {
+    /// STORAGE_BUS_TYPE: 7 USB, 11 SATA, 17 NVMe.
+    pub bus_type: u16,
+    /// 3 HDD, 4 SSD, 0 unspecified.
+    pub media_type: u16,
+    pub name: String,
+}
 
 /// One physical drive model, used to match a volume by its disk name.
 #[derive(Debug, Clone)]
@@ -38,6 +54,10 @@ pub struct StorageMap {
     pub volume_to_drive: Vec<(String, u32)>,
     /// True when the predictive-failure class was queried successfully.
     pub predict_queried: bool,
+    /// Bus/media type per drive index.
+    pub info: Vec<(u32, PhysicalInfo)>,
+    /// Raw SMART per drive index, or why it couldn't be read.
+    pub native: Vec<(u32, Result<NativeSmart, String>)>,
 }
 
 impl StorageMap {
@@ -52,7 +72,67 @@ impl StorageMap {
         if let Some((_, health)) = self.predict.iter().find(|(i, _)| *i == index) {
             smart.predict_failure = Some(matches!(health, DiskHealth::Critical { .. }));
         }
+        if !smart.is_empty() {
+            smart.source = Some("Windows storage".to_owned());
+        }
+        let info = self.info_for(index);
+        match self
+            .native
+            .iter()
+            .find(|(i, _)| *i == index)
+            .map(|(_, reading)| reading)
+        {
+            Some(Ok(native)) => {
+                // The drive's own numbers beat the storage stack's.
+                smart.source = Some(native.source.to_owned());
+                smart.health_percent = native.health_percent;
+                smart.wear_percent = native.percentage_used.or(smart.wear_percent);
+                smart.temperature_c = native.temperature_c.or(smart.temperature_c);
+                smart.power_on_hours = native.power_on_hours.or(smart.power_on_hours);
+                smart.reallocated_sectors = native.reallocated_sectors;
+                smart.pending_sectors = native.pending_sectors;
+                smart.uncorrectable_errors = native.uncorrectable_errors;
+                smart.data_read_bytes = native.data_read_bytes;
+                smart.data_written_bytes = native.data_written_bytes;
+                if native.health_percent.is_none() {
+                    smart.unavailable_reason = Some(
+                        if info.is_some_and(|info| info.media_type == 3) {
+                            "Hard disks don't report a remaining-life percentage; status comes from their SMART attributes".to_owned()
+                        } else {
+                            "This drive has no remaining-life attribute".to_owned()
+                        },
+                    );
+                }
+            }
+            Some(Err(reason)) => {
+                smart.unavailable_reason = Some(explain_native_error(reason, info))
+            }
+            None => {}
+        }
+        // A wear reading from Windows still gives NVMe/SSD life.
+        if smart.health_percent.is_none() && info.is_none_or(|info| info.media_type != 3) {
+            smart.health_percent = smart
+                .wear_percent
+                .map(|used| 100u8.saturating_sub(used.min(100)));
+        }
         smart
+    }
+
+    fn info_for(&self, index: u32) -> Option<&PhysicalInfo> {
+        self.info
+            .iter()
+            .find(|(i, _)| *i == index)
+            .map(|(_, info)| info)
+    }
+
+    /// The drive's model name, for volumes whose name is blank.
+    pub fn model_for(&self, index: u32) -> Option<&str> {
+        self.drives
+            .iter()
+            .find(|drive| drive.index == index)
+            .map(|drive| drive.model.trim())
+            .or_else(|| self.info_for(index).map(|info| info.name.trim()))
+            .filter(|name| !name.is_empty())
     }
 
     /// Health for a volume, plus the physical drive it lives on when known.
@@ -74,12 +154,29 @@ impl StorageMap {
                 None,
             );
         };
-        // SMART's own failure prediction wins, then the Windows storage stack.
-        if let Some((_, health)) = self.predict.iter().find(|(i, _)| *i == index) {
-            return (health.clone(), Some(index));
-        }
-        if let Some((_, health)) = self.physical.iter().find(|(i, _)| *i == index) {
-            return (health.clone(), Some(index));
+        // Every source that has a verdict votes; the worst one wins.
+        let native = self
+            .native
+            .iter()
+            .find(|(i, _)| *i == index)
+            .and_then(|(_, reading)| reading.as_ref().ok())
+            .and_then(|native| native.health.clone());
+        let predict = self
+            .predict
+            .iter()
+            .find(|(i, _)| *i == index)
+            .map(|(_, health)| health.clone());
+        let physical = self
+            .physical
+            .iter()
+            .find(|(i, _)| *i == index)
+            .map(|(_, health)| health.clone());
+        if let Some(worst) = [native, predict, physical]
+            .into_iter()
+            .flatten()
+            .max_by_key(severity)
+        {
+            return (worst, Some(index));
         }
         (
             DiskHealth::Unknown {
@@ -115,6 +212,27 @@ impl StorageMap {
     }
 }
 
+fn severity(health: &DiskHealth) -> u8 {
+    match health {
+        DiskHealth::Unknown { .. } => 0,
+        DiskHealth::Good => 1,
+        DiskHealth::Warning { .. } => 2,
+        DiskHealth::Critical { .. } => 3,
+    }
+}
+
+/// Turns a failed raw-SMART read into advice.
+fn explain_native_error(error: &str, info: Option<&PhysicalInfo>) -> String {
+    if info.is_some_and(|info| info.bus_type == 7) {
+        "USB enclosures usually don't pass SMART through, so the health percentage isn't available"
+            .to_owned()
+    } else if error.to_ascii_lowercase().contains("denied") {
+        "Run as administrator to read the drive's SMART data (health %, sectors)".to_owned()
+    } else {
+        format!("SMART unavailable: {error}")
+    }
+}
+
 /// Normalizes a mount point to a Windows volume root like `C:`.
 fn volume_root(mount: &str) -> Option<String> {
     let mut chars = mount.chars();
@@ -127,10 +245,11 @@ fn volume_root(mount: &str) -> Option<String> {
 
 /// Parses the drive index out of `\\.\PHYSICALDRIVE2`.
 fn physical_drive_index(instance: &str) -> Option<u32> {
-    instance
-        .to_ascii_uppercase()
-        .rsplit_once("PHYSICALDRIVE")
-        .and_then(|(_, n)| n.trim().parse().ok())
+    // WMI paths end in `PHYSICALDRIVE0"`: keep the digits only.
+    let upper = instance.to_ascii_uppercase();
+    let (_, rest) = upper.rsplit_once("PHYSICALDRIVE")?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
 }
 
 /// Parses `Disk #1, Partition #0` into `1`.
@@ -148,53 +267,53 @@ pub fn read_storage_map() -> StorageMap {
     #[derive(Deserialize)]
     #[serde(rename = "MSStorageDriver_FailurePredictStatus")]
     struct PredictRow {
-        #[serde(rename = "InstanceName", alias = "instancename")]
+        #[serde(rename = "InstanceName")]
         instance_name: String,
-        #[serde(rename = "PredictFailure", alias = "predictfailure")]
+        #[serde(rename = "PredictFailure")]
         predict_failure: bool,
     }
 
     #[derive(Deserialize)]
     #[serde(rename = "Win32_DiskDrive")]
     struct DriveRow {
-        #[serde(rename = "Index", alias = "index")]
+        #[serde(rename = "Index")]
         index: u32,
-        #[serde(rename = "Model", alias = "model", default)]
+        #[serde(rename = "Model", default)]
         model: String,
     }
 
     #[derive(Deserialize)]
     #[serde(rename = "Win32_DiskDriveToDiskPartition")]
     struct DrivePartitionRow {
-        #[serde(rename = "Antecedent", alias = "antecedent")]
+        #[serde(rename = "Antecedent")]
         antecedent: String,
-        #[serde(rename = "Dependent", alias = "dependent")]
+        #[serde(rename = "Dependent")]
         dependent: String,
     }
 
     #[derive(Deserialize)]
     #[serde(rename = "Win32_LogicalDiskToPartition")]
     struct PartitionVolumeRow {
-        #[serde(rename = "Antecedent", alias = "antecedent")]
+        #[serde(rename = "Antecedent")]
         antecedent: String,
-        #[serde(rename = "Dependent", alias = "dependent")]
+        #[serde(rename = "Dependent")]
         dependent: String,
     }
 
     #[derive(Deserialize)]
     #[serde(rename = "MSFT_StorageReliabilityCounter")]
     struct CounterRow {
-        #[serde(rename = "DeviceId", alias = "deviceid", default)]
+        #[serde(rename = "DeviceId", default)]
         device_id: Option<String>,
-        #[serde(rename = "Temperature", alias = "temperature", default)]
+        #[serde(rename = "Temperature", default)]
         temperature: Option<u8>,
-        #[serde(rename = "Wear", alias = "wear", default)]
+        #[serde(rename = "Wear", default)]
         wear: Option<u8>,
-        #[serde(rename = "PowerOnHours", alias = "poweronhours", default)]
+        #[serde(rename = "PowerOnHours", default)]
         power_on_hours: Option<u16>,
-        #[serde(rename = "ReadErrorsTotal", alias = "readerrorstotal", default)]
+        #[serde(rename = "ReadErrorsTotal", default)]
         read_errors: Option<u64>,
-        #[serde(rename = "WriteErrorsTotal", alias = "writeerrorstotal", default)]
+        #[serde(rename = "WriteErrorsTotal", default)]
         write_errors: Option<u64>,
     }
 
@@ -241,19 +360,35 @@ pub fn read_storage_map() -> StorageMap {
         #[derive(Deserialize)]
         #[serde(rename = "MSFT_PhysicalDisk")]
         struct PhysicalDiskRow {
-            #[serde(rename = "DeviceId", alias = "deviceid", default)]
+            #[serde(rename = "DeviceId", default)]
             device_id: Option<String>,
-            #[serde(rename = "HealthStatus", alias = "healthstatus", default)]
+            #[serde(rename = "HealthStatus", default)]
             health_status: Option<u16>,
+            #[serde(rename = "BusType", default)]
+            bus_type: Option<u16>,
+            #[serde(rename = "MediaType", default)]
+            media_type: Option<u16>,
+            #[serde(rename = "FriendlyName", default)]
+            friendly_name: Option<String>,
         }
 
         if let Ok(rows) = storage
-            .raw_query::<PhysicalDiskRow>("SELECT DeviceId, HealthStatus FROM MSFT_PhysicalDisk")
+            .raw_query::<PhysicalDiskRow>(
+                "SELECT DeviceId, HealthStatus, BusType, MediaType, FriendlyName FROM MSFT_PhysicalDisk",
+            )
         {
             map.physical = rows
                 .into_iter()
                 .filter_map(|row| {
                     let index: u32 = row.device_id.as_deref()?.trim().parse().ok()?;
+                    map.info.push((
+                        index,
+                        PhysicalInfo {
+                            bus_type: row.bus_type.unwrap_or(0),
+                            media_type: row.media_type.unwrap_or(0),
+                            name: row.friendly_name.clone().unwrap_or_default(),
+                        },
+                    ));
                     let health = match row.health_status? {
                         0 => DiskHealth::Good,
                         1 => DiskHealth::Warning {
@@ -283,6 +418,7 @@ pub fn read_storage_map() -> StorageMap {
                         read_errors: row.read_errors,
                         write_errors: row.write_errors,
                         predict_failure: None,
+                        ..DiskSmart::default()
                     };
                     Some((index, smart))
                 })
@@ -299,8 +435,11 @@ pub fn read_storage_map() -> StorageMap {
             // Antecedent is the drive (`\\.\PHYSICALDRIVEn`), Dependent the
             // partition (`Disk #n, Partition #m`); keep the partition path so
             // the volume association can join on it verbatim.
-            if let Some(drive) = physical_drive_index(&row.antecedent) {
-                partitions.push((drive, row.dependent));
+            if let (Some(drive), Some(partition)) = (
+                physical_drive_index(&row.antecedent),
+                quoted_device_id(&row.dependent),
+            ) {
+                partitions.push((drive, partition));
             }
         }
     }
@@ -321,12 +460,38 @@ pub fn read_storage_map() -> StorageMap {
         }
     }
 
+    // Raw SMART per physical drive. Each read is a couple of IOCTLs.
+    let indexes: std::collections::BTreeSet<u32> = map
+        .drives
+        .iter()
+        .map(|drive| drive.index)
+        .chain(map.info.iter().map(|(index, _)| *index))
+        .collect();
+    for index in indexes {
+        let info = map
+            .info
+            .iter()
+            .find(|(i, _)| *i == index)
+            .map(|(_, info)| info);
+        let nvme = info.is_some_and(|info| info.bus_type == 17);
+        let ssd = info.is_some_and(|info| info.media_type == 4) || nvme;
+        map.native
+            .push((index, smart_native::read(index, nvme, ssd)));
+    }
+
     map
 }
 
-/// Extracts the `DeviceID = "..."` value from a WMI association path.
+/// Extracts the DeviceID value from a WMI association path, written either
+/// `Win32_LogicalDisk.DeviceID="C:"` (what WMI returns) or
+/// `DeviceID = "C:"` (how PowerShell prints it).
 fn quoted_device_id(association: &str) -> Option<String> {
-    let (_, rest) = association.split_once("DeviceID = \"")?;
+    let (_, rest) = association.split_once("DeviceID")?;
+    let rest = rest
+        .trim_start()
+        .strip_prefix('=')?
+        .trim_start()
+        .strip_prefix('"')?;
     let (id, _) = rest.split_once('"')?;
     Some(id.to_owned())
 }
@@ -344,6 +509,12 @@ pub fn enrich(disks: &mut [DiskInfo]) {
         let (health, index) = map.health_for(disk);
         disk.health = health;
         disk.smart = index.map(|i| map.smart_for(i)).unwrap_or_default();
+        // Volumes without a label: show the drive model instead of nothing.
+        if disk.name.trim().is_empty()
+            && let Some(model) = index.and_then(|i| map.model_for(i))
+        {
+            disk.name = model.to_owned();
+        }
     }
 }
 
@@ -465,6 +636,23 @@ mod tests {
     fn parses_wmi_identifiers() {
         assert_eq!(physical_drive_index("\\\\.\\PHYSICALDRIVE2"), Some(2));
         assert_eq!(physical_drive_index("SCSI\\DISK&VEN_NVME\\5&4E31"), None);
+        // What WMI really returns for association endpoints.
+        assert_eq!(
+            physical_drive_index(
+                r#"\\PC\root\cimv2:Win32_DiskDrive.DeviceID="\\\\.\\PHYSICALDRIVE1""#
+            ),
+            Some(1)
+        );
+        assert_eq!(
+            quoted_device_id(r#"\\PC\root\cimv2:Win32_LogicalDisk.DeviceID="C:""#),
+            Some("C:".to_owned())
+        );
+        assert_eq!(
+            quoted_device_id(
+                r#"\\PC\root\cimv2:Win32_DiskPartition.DeviceID="Disk #1, Partition #0""#
+            ),
+            Some("Disk #1, Partition #0".to_owned())
+        );
         assert_eq!(partition_drive_index("Disk #1, Partition #3"), Some(1));
         assert_eq!(
             quoted_device_id("Win32_LogicalDisk (DeviceID = \"C:\")"),

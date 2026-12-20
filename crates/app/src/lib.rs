@@ -319,6 +319,9 @@ pub fn run() {
             ipc::system::power_plan_pin,
             ipc::system::power_plan_pinned,
             ipc::system::power_plan_add_ultimate,
+            ipc::system::power_plan_remove,
+            ipc::system::power_plans_removed,
+            ipc::system::power_plan_restore,
             ipc::system::app_is_elevated,
             ipc::system::app_restart_elevated,
         ])

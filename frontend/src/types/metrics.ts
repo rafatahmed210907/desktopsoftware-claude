@@ -64,6 +64,17 @@ export interface DiskSmart {
   readErrors: number | null;
   writeErrors: number | null;
   predictFailure: boolean | null;
+  /** Life remaining 0-100 (NVMe: 100 - Percentage Used; SATA SSD: vendor attribute). Never for HDDs. */
+  healthPercent?: number | null;
+  reallocatedSectors?: number | null;
+  pendingSectors?: number | null;
+  uncorrectableErrors?: number | null;
+  dataReadBytes?: number | null;
+  dataWrittenBytes?: number | null;
+  /** "NVMe health log", "ATA SMART" or "Windows storage". */
+  source?: string | null;
+  /** Why the health percentage or SMART couldn't be read. */
+  unavailableReason?: string | null;
 }
 
 export interface DiskInfo {

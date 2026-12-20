@@ -5,8 +5,11 @@
 
 use std::sync::{Arc, Mutex};
 
+use core_model::{AuditOutcome, Privilege};
 use core_system::{elevation, power_plans, visual_effects};
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
+
+use crate::audit::AuditService;
 
 /// The power plan pinned by the user; a watchdog in `lib.rs` keeps it active.
 pub struct PowerPlanState {
@@ -84,6 +87,87 @@ pub fn power_plan_pinned(state: State<'_, PowerPlanState>) -> Option<String> {
 #[tauri::command]
 pub fn power_plan_add_ultimate() -> Result<(), String> {
     power_plans::enable_ultimate_performance()
+}
+
+fn power_backup_dir(app: &AppHandle) -> std::path::PathBuf {
+    crate::data_dir(app).join("power-plan-backups")
+}
+
+fn audit_power(
+    app: &AppHandle,
+    operation: &str,
+    guid: &str,
+    result: &Result<(), String>,
+    detail: String,
+) {
+    let audit = app.state::<AuditService>();
+    audit.record(
+        operation,
+        "end",
+        Privilege::Standard,
+        if result.is_ok() {
+            AuditOutcome::Success
+        } else {
+            AuditOutcome::Failure
+        },
+        audit.hash_path(guid),
+        "medium",
+        result.clone().err().unwrap_or(detail),
+    );
+}
+
+/// Removes a power plan after exporting it, so it can be restored.
+#[tauri::command]
+pub async fn power_plan_remove(app: AppHandle, guid: String, name: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|elapsed| elapsed.as_millis() as i64)
+            .unwrap_or(0);
+        let result = power_plans::remove(&guid, &name, &power_backup_dir(&app), now).map(|_| ());
+        if result.is_ok() {
+            // A removed plan can't stay pinned.
+            let state = app.state::<PowerPlanState>();
+            let mut pinned = state.pinned.lock().unwrap();
+            if pinned.as_deref() == Some(guid.as_str()) {
+                *pinned = None;
+            }
+        }
+        audit_power(
+            &app,
+            "power.plan_remove",
+            &guid,
+            &result,
+            format!("Removed power plan {name} (backed up)"),
+        );
+        result
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Plans removed here that can be restored.
+#[tauri::command]
+pub fn power_plans_removed(app: AppHandle) -> Vec<power_plans::RemovedPlan> {
+    power_plans::removed(&power_backup_dir(&app))
+}
+
+/// Restores a removed plan from its backup.
+#[tauri::command]
+pub async fn power_plan_restore(app: AppHandle, guid: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = power_plans::restore(&guid, &power_backup_dir(&app));
+        audit_power(
+            &app,
+            "power.plan_restore",
+            &guid,
+            &result,
+            "Restored a removed power plan".to_owned(),
+        );
+        result
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 // -- Elevation -------------------------------------------------------------

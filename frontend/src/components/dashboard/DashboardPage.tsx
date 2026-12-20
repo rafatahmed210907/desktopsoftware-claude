@@ -458,7 +458,10 @@ function DrivesTile() {
                   <span className="truncate font-medium text-text">
                     {disk.mount} <span className="font-normal text-faint">{disk.name}</span>
                   </span>
-                  <StatusDot tone={tone}>{disk.health.status === 'good' ? 'Healthy' : disk.health.status === 'unknown' ? 'Unknown' : disk.health.status === 'warning' ? 'Warning' : 'Critical'}</StatusDot>
+                  <StatusDot tone={tone}>
+                    {disk.health.status === 'good' ? 'Healthy' : disk.health.status === 'unknown' ? 'Unknown' : disk.health.status === 'warning' ? 'Warning' : 'Critical'}
+                    {disk.smart?.healthPercent != null && <span className="tabular"> {disk.smart.healthPercent}%</span>}
+                  </StatusDot>
                 </div>
                 <ProgressBar value={used} label={`${disk.mount} used space`} />
               </div>

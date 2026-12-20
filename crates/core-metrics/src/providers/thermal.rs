@@ -77,14 +77,14 @@ mod windows_impl {
     #[derive(serde::Deserialize)]
     #[serde(rename = "MSAcpi_ThermalZoneTemperature")]
     struct AcpiRow {
-        #[serde(rename = "CurrentTemperature", alias = "currenttemperature")]
+        #[serde(rename = "CurrentTemperature")]
         current_temperature: u32,
     }
 
     #[derive(serde::Deserialize)]
     #[serde(rename = "Win32_PerfFormattedData_Counters_ThermalZoneInformation")]
     struct ThermalPerfRow {
-        #[serde(rename = "Temperature", alias = "temperature", default)]
+        #[serde(rename = "Temperature", default)]
         temperature: u32,
     }
 

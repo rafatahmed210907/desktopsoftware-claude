@@ -1,4 +1,5 @@
-import { CheckCircle2, CircleDashed, Download, Gamepad2, Info, RefreshCw } from 'lucide-react';
+import { Braces, CheckCircle2, CircleDashed, Cpu, Download, Gamepad2, Info, Layers, Package, RefreshCw } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke } from '../../lib/bridge';
 import { notify } from '../../stores/notificationStore';
@@ -8,7 +9,23 @@ import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Badge, EmptyState, Skeleton } from '../ui/Display';
 import { GlassCard } from '../ui/GlassCard';
 import { RingGauge } from '../ui/RingGauge';
+import { cn } from '../../lib/cn';
+import { staggerChildren } from '../../lib/motion';
+import { motion } from 'motion/react';
 import { useJobProgress } from './hooks';
+
+/**
+ * Bento placement per group. Visual C++ (a dozen runtimes) is the tall tile
+ * on the left; DirectX and .NET share the top right; Runtimes spans under
+ * them. `wide` tiles lay their items out in two columns.
+ */
+const GROUP_TILE: Record<string, { span: string; icon: LucideIcon; wide: boolean }> = {
+  'Visual C++': { span: 'xl:col-span-6 xl:row-span-2', icon: Braces, wide: true },
+  DirectX: { span: 'xl:col-span-3', icon: Layers, wide: false },
+  '.NET': { span: 'xl:col-span-3', icon: Cpu, wide: false },
+  Runtimes: { span: 'xl:col-span-6', icon: Package, wide: true },
+};
+const GROUP_ORDER = ['Visual C++', 'DirectX', '.NET', 'Runtimes'];
 
 /** Runtimes games depend on: detect what is missing, install from official packages. */
 export function GameComponentsPage() {
@@ -38,7 +55,8 @@ export function GameComponentsPage() {
   const groups = useMemo(() => {
     const map = new Map<string, GameComponent[]>();
     report?.components.forEach((component) => map.set(component.group, [...(map.get(component.group) ?? []), component]));
-    return [...map.entries()];
+    // Known groups in bento order, anything new after them.
+    return [...map.entries()].sort(([a], [b]) => (GROUP_ORDER.indexOf(a) + 1 || 99) - (GROUP_ORDER.indexOf(b) + 1 || 99));
   }, [report]);
 
   const runInstall = async (components: GameComponent[]) => {
@@ -116,37 +134,57 @@ export function GameComponentsPage() {
           <EmptyState icon={Gamepad2} title="No components to check" />
         </GlassCard>
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
-          {groups.map(([group, components]) => (
-            <GlassCard key={group} title={group} subtitle={`${components.filter((component) => component.installed).length} of ${components.length} installed`}>
-              <ul className="flex flex-col gap-2">
-                {components.map((component) => (
-                  <li key={component.id} className="flex items-center gap-3 rounded-[var(--r-md)] px-3.5 py-3" style={{ background: 'var(--surface-sunken)' }}>
-                    {component.installed ? <CheckCircle2 size={18} className="shrink-0 text-good" aria-hidden /> : <CircleDashed size={18} className="shrink-0 text-faint" aria-hidden />}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-[13px] font-semibold text-text">{component.name}</p>
-                      <p className="truncate text-[11.5px] text-muted">{component.description}</p>
-                    </div>
-                    {component.installed ? (
-                      <Badge tone="good">{component.version ?? 'Installed'}</Badge>
-                    ) : (
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        icon={Download}
-                        disabled={!report?.wingetAvailable || installing !== null}
-                        loading={installing?.includes(component.id) ?? false}
-                        onClick={() => setConfirm([component])}
-                      >
-                        Install
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </GlassCard>
-          ))}
-        </div>
+        <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+          {groups.map(([group, components]) => {
+            const tile = GROUP_TILE[group] ?? { span: 'xl:col-span-6', icon: Gamepad2, wide: true };
+            const Icon = tile.icon;
+            const done = components.filter((component) => component.installed).length;
+            return (
+              <GlassCard key={group} padded={false} aria-label={group} className={cn('relative overflow-hidden', tile.span)}>
+                <Icon size={140} strokeWidth={1.1} className="pointer-events-none absolute -bottom-8 -right-8 text-text opacity-[0.05]" aria-hidden />
+                <header className="relative flex items-center gap-3 px-4 pb-3 pt-4">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-accent" style={{ background: 'rgb(var(--accent-rgb) / 0.12)' }}>
+                    <Icon size={17} aria-hidden />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-display text-[15px] font-semibold leading-tight tracking-tight text-text">{group}</h2>
+                    <p className="tabular text-[11.5px] text-muted">
+                      {done} of {components.length} installed
+                    </p>
+                  </div>
+                  <span className={cn('tabular rounded-full px-2.5 py-1 text-[11px] font-semibold', done === components.length ? 'text-good' : 'text-muted')} style={{ background: 'var(--surface-sunken)' }}>
+                    {Math.round((done / Math.max(components.length, 1)) * 100)}%
+                  </span>
+                </header>
+                <ul className={cn('relative grid gap-2 px-3 pb-3', tile.wide && 'sm:grid-cols-2')}>
+                  {components.map((component) => (
+                    <li key={component.id} className="flex items-center gap-3 rounded-[12px] px-3 py-2.5" style={{ background: 'var(--surface-sunken)' }} title={component.description}>
+                      {component.installed ? <CheckCircle2 size={17} className="shrink-0 text-good" aria-hidden /> : <CircleDashed size={17} className="shrink-0 text-faint" aria-hidden />}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[12.5px] font-semibold text-text">{component.name}</p>
+                        <p className="line-clamp-2 text-[11px] leading-snug text-muted">{component.description}</p>
+                      </div>
+                      {component.installed ? (
+                        <Badge tone="good">{component.version ?? 'Installed'}</Badge>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          icon={Download}
+                          disabled={!report?.wingetAvailable || installing !== null}
+                          loading={installing?.includes(component.id) ?? false}
+                          onClick={() => setConfirm([component])}
+                        >
+                          Install
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </GlassCard>
+            );
+          })}
+        </motion.div>
       )}
 
       <ConfirmDialog
