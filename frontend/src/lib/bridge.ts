@@ -1,3 +1,5 @@
+// The preview shows the real version instead of a made-up one.
+import { version as appVersion } from '../../package.json';
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { mockEmit } from './events';
 
@@ -212,7 +214,7 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
         requiresAdmin: false,
       } as T;
     case 'updater_info':
-      return { currentVersion: '1.1.0', installKind: 'installed', signingConfigured: true, channel: 'stable', staged: null, updaterAvailable: true } as T;
+      return { currentVersion: appVersion, installKind: 'installed', signingConfigured: true, channel: 'stable', staged: null, updaterAvailable: true } as T;
     case 'updater_launch':
       return null as T;
     case 'updater_check':
