@@ -4,7 +4,7 @@ import { invoke } from '../../lib/bridge';
 import { notify } from '../../stores/notificationStore';
 import { START_TYPE_LABEL } from '../../types/monitor';
 import type { ServiceInfo, ServicesView, StartType } from '../../types/monitor';
-import { Button, IconButton } from '../ui/Button';
+import { IconButton } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { EmptyState, Skeleton, StatusDot } from '../ui/Display';
 import { GlassCard } from '../ui/GlassCard';
@@ -12,16 +12,19 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import type { Tone } from '../ui/tone';
 import { VirtualList } from '../ui/VirtualList';
 
-type Filter = 'all' | 'running' | 'changed';
+type Filter = 'all' | 'running' | 'stopped' | 'changed';
+
+/** One column template for the header and every row, so they line up. */
+const COLUMNS = 'grid grid-cols-[minmax(0,1fr)_104px_176px_112px] items-center gap-3';
 const EDITABLE: StartType[] = ['automatic', 'delayed', 'manual', 'disabled'];
 
 const STATE: Record<ServiceInfo['state'], { label: string; tone: Tone }> = {
   running: { label: 'Running', tone: 'good' },
-  stopped: { label: 'Stopped', tone: 'accent' },
+  stopped: { label: 'Stopped', tone: 'neutral' },
   startPending: { label: 'Starting', tone: 'warn' },
   stopPending: { label: 'Stopping', tone: 'warn' },
   paused: { label: 'Paused', tone: 'warn' },
-  other: { label: 'Unknown', tone: 'accent' },
+  other: { label: 'Unknown', tone: 'neutral' },
 };
 
 type Pending =
@@ -59,7 +62,12 @@ export function ServicesPage() {
     const needle = query.toLowerCase();
     return (view?.services ?? []).filter(
       (service) =>
-        (filter === 'all' || (filter === 'running' ? service.state === 'running' : service.name in (view?.changed ?? {}))) &&
+        (filter === 'all' ||
+          (filter === 'running'
+            ? service.state === 'running'
+            : filter === 'stopped'
+              ? service.state === 'stopped'
+              : service.name in (view?.changed ?? {}))) &&
         `${service.displayName} ${service.name} ${service.description}`.toLowerCase().includes(needle),
     );
   }, [view, query, filter]);
@@ -126,7 +134,8 @@ export function ServicesPage() {
             onChange={setFilter}
             options={[
               { value: 'all', label: `All (${view?.services.length ?? 0})` },
-              { value: 'running', label: 'Running' },
+              { value: 'running', label: `Running (${view?.services.filter((service) => service.state === 'running').length ?? 0})` },
+              { value: 'stopped', label: `Stopped (${view?.services.filter((service) => service.state === 'stopped').length ?? 0})` },
               { value: 'changed', label: `Changed by me (${changedCount})` },
             ]}
           />
@@ -141,6 +150,13 @@ export function ServicesPage() {
         ) : shown.length === 0 ? (
           <EmptyState icon={Search} title={filter === 'changed' ? "You haven't changed any services" : 'No services match'} description="Services you change here can be reverted from the Changed filter." />
         ) : (
+          <>
+          <div className={`${COLUMNS} border-b border-border px-6 py-2 text-[11px] font-semibold uppercase tracking-wide text-faint`} role="presentation">
+            <span>Service</span>
+            <span>Status</span>
+            <span>Start type</span>
+            <span className="text-right">Actions</span>
+          </div>
           <VirtualList
             className="h-[600px] px-3 py-2"
             label="Services"
@@ -153,7 +169,7 @@ export function ServicesPage() {
               const locked = service.protected || !EDITABLE.includes(service.startType);
               const working = busy === service.name;
               return (
-                <div className="grid h-[58px] grid-cols-[minmax(0,1fr)_110px_190px_auto] items-center gap-3 rounded-[12px] px-3 transition-colors hover:bg-[var(--hover)]">
+                <div className={`${COLUMNS} h-[58px] rounded-[12px] px-3 transition-colors hover:bg-[var(--hover)]`}>
                   <div className="min-w-0">
                     <p className="flex items-center gap-1.5 truncate text-[12.5px] font-semibold text-text">
                       {service.displayName}
@@ -184,9 +200,7 @@ export function ServicesPage() {
                   </select>
                   <div className="flex items-center justify-end gap-1">
                     {original && (
-                      <Button size="sm" variant="ghost" icon={RotateCcw} disabled={working} onClick={() => void revert(service)}>
-                        Revert to {START_TYPE_LABEL[original]}
-                      </Button>
+                      <IconButton icon={RotateCcw} label={`Revert to ${START_TYPE_LABEL[original]}`} className="h-7 w-7 text-accent" disabled={working} onClick={() => void revert(service)} />
                     )}
                     {service.state === 'running' ? (
                       <>
@@ -201,6 +215,7 @@ export function ServicesPage() {
               );
             }}
           />
+          </>
         )}
       </GlassCard>
 

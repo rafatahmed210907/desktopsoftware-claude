@@ -1,4 +1,4 @@
-import { AlertTriangle, LifeBuoy, PackageX, Search, Settings2, Sparkles, Timer, Wrench } from 'lucide-react';
+import { AlertTriangle, History, LifeBuoy, PackageX, Search, Settings2, Sparkles, Timer, Wrench } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke } from '../../lib/bridge';
@@ -14,6 +14,8 @@ import { Badge, EmptyState, Skeleton } from '../ui/Display';
 import { CategoryCard } from './CategoryCard';
 import { APP_ROWS, TWEAK_ROWS, bentoCells } from './layout';
 import { statusView, type DebloatStatus } from './status';
+import { MASONRY_GRID } from '../../lib/useMasonry';
+import { ChangesDialog } from './ChangesDialog';
 import { GlassCard } from '../ui/GlassCard';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { Switch } from '../ui/Switch';
@@ -55,6 +57,7 @@ export function DebloatPage() {
   const [restorePoint, setRestorePoint] = useState(true);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [reverting, setReverting] = useState<string | null>(null);
+  const [showChanges, setShowChanges] = useState(false);
   const refreshInsights = useInsights((s) => s.refresh);
 
   // A global-search result can pre-fill the filter.
@@ -71,7 +74,8 @@ export function DebloatPage() {
   // even for changes made outside this app.
   const loadApplied = useCallback(() => {
     invoke<DebloatStatus>('debloat_status')
-      .then(setStatus)
+      // Only a well-formed status: anything else shows no state rather than crashing.
+      .then((value) => setStatus(value && Array.isArray(value.active) && Array.isArray(value.revertible) ? value : null))
       .catch(() => {});
   }, []);
 
@@ -255,6 +259,11 @@ export function DebloatPage() {
             <input className="field w-full pl-9" placeholder="Search tweaks and apps, e.g. Copilot, telemetry, Xbox" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search tweaks and apps" />
           </label>
           {items && (
+            <Button size="sm" variant="secondary" icon={History} onClick={() => setShowChanges(true)}>
+              Show changes{status ? ` (${status.revertible.length + status.removed.length + status.failed.length})` : ''}
+            </Button>
+          )}
+          {items && (
             <p className="tabular text-[12px] text-muted">
               <span className="font-semibold text-text">{tweakTotal}</span> tweaks · <span className="font-semibold text-text">{appTotal}</span> removable apps
             </p>
@@ -281,7 +290,7 @@ export function DebloatPage() {
       ) : (
         <>
           {tweakCells.length > 0 && (
-            <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+            <motion.div variants={staggerChildren} initial="hidden" animate="show" className={cn(MASONRY_GRID, 'grid-cols-1 md:grid-cols-2 xl:grid-cols-12')}>
               {tweakCells.map((cell) => (
                 <CategoryCard key={cell.category} {...cell} noun="tweak" selected={selected}
                   status={view}
@@ -298,7 +307,7 @@ export function DebloatPage() {
                 <h2 className="font-display text-[17px] font-semibold tracking-tight text-text">Remove apps</h2>
                 <p className="text-[12px] text-muted">Removed apps don't come back with Revert. Reinstall them from the Microsoft Store if you change your mind.</p>
               </div>
-              <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+              <motion.div variants={staggerChildren} initial="hidden" animate="show" className={cn(MASONRY_GRID, 'grid-cols-1 md:grid-cols-2 xl:grid-cols-12')}>
                 {appCells.map((cell) => (
                   <CategoryCard key={cell.category} {...cell} noun="app" selected={selected}
                     status={view}
@@ -331,6 +340,15 @@ export function DebloatPage() {
           </Button>
         </motion.div>
       </AnimatePresence>
+
+      <ChangesDialog
+        open={showChanges}
+        onClose={() => setShowChanges(false)}
+        status={status}
+        items={items ?? []}
+        reverting={reverting}
+        onRevert={(item) => void revert(item)}
+      />
 
       <Dialog
         open={plan !== null}

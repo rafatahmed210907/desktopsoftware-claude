@@ -2,6 +2,8 @@ import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { cn } from '../../lib/cn';
 import { staggerChildren } from '../../lib/motion';
+import { MASONRY_GRID } from '../../lib/useMasonry';
+import { MasonryCell } from '../ui/MasonryCell';
 import type { DriverCategory } from '../../types/drivers';
 import { GlassCard } from '../ui/GlassCard';
 import { CATEGORY_META, CATEGORY_ORDER, type GroupedItem, packTiles } from './meta';
@@ -26,7 +28,7 @@ export function DeviceBento({ items, renderRow }: { items: GroupedItem[]; render
   const widths = packTiles(groups.map(([, entries]) => entries.length));
 
   return (
-    <motion.div variants={staggerChildren} initial="hidden" animate="show" className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-12">
+    <motion.div variants={staggerChildren} initial="hidden" animate="show" className={cn(MASONRY_GRID, 'grid-cols-1 md:grid-cols-2 xl:grid-cols-12')}>
       {groups.map(([key, entries], index) => {
         const meta = CATEGORY_META[key];
         const Icon = meta.icon;
@@ -36,7 +38,8 @@ export function DeviceBento({ items, renderRow }: { items: GroupedItem[]; render
         const attention = entries.filter(({ item }) => !item.ignored && item.status !== 'upToDate' && item.status !== 'unchecked').length;
         const unchecked = entries.some(({ item }) => item.status === 'unchecked');
         return (
-          <GlassCard key={key} padded={false} aria-label={meta.label} className={cn('relative overflow-hidden', tile.span)}>
+          <MasonryCell key={key} className={tile.span}>
+          <GlassCard padded={false} aria-label={meta.label} className="relative overflow-hidden">
             <Icon size={140} strokeWidth={1.1} className="pointer-events-none absolute -bottom-8 -right-8 text-text opacity-[0.05]" aria-hidden />
             <header className="relative flex items-center gap-3 px-4 pb-3 pt-4">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-accent" style={{ background: 'rgb(var(--accent-rgb) / 0.12)' }}>
@@ -62,6 +65,7 @@ export function DeviceBento({ items, renderRow }: { items: GroupedItem[]; render
               {entries.map(renderRow)}
             </ul>
           </GlassCard>
+          </MasonryCell>
         );
       })}
     </motion.div>

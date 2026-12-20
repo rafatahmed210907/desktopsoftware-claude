@@ -696,7 +696,9 @@ fn remove_app(package: &str) -> Result<(), DebloatError> {
              if (-not $p) {{ Write-Error 'package is not installed for this user'; exit 3 }}; \
              $p | Remove-AppxPackage -ErrorAction Stop"
         );
+        use std::os::windows::process::CommandExt;
         let output = std::process::Command::new("powershell")
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW: no console flash
             .args([
                 "-NoProfile",
                 "-NonInteractive",

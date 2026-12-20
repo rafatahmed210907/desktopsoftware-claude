@@ -4,6 +4,35 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Debloat: Show changes lists what was applied (with Revert), removed,
+  failed, and already set on this PC.
+- Services: a Stopped filter, and counts on the Running and Stopped filters.
+
+### Changed
+
+- Checkboxes fill with color instead of showing a tick. Debloat items that
+  are already done show a box filled green (active) or purple (removed).
+- Bento cards are as tall as their content, and fill the gaps around them.
+- Bundled apps that are on this PC are listed first.
+- The overlay settings page is laid out as cards.
+
+### Fixed
+
+- Turning the overlay on or opening its controls from the app froze the
+  whole program: those commands created windows on the main thread.
+- The CPU clock showed the base clock (3600 MHz); it now shows the live
+  speed. GPU clocks are read explicitly as the current ones.
+- "Always start as administrator" opened the app twice; it now restarts
+  elevated before any window appears.
+- Console windows flashed open (the power plan watchdog and the wallpaper
+  lookup): no command the app runs shows a window any more.
+- Services: columns now line up on every row, and stopped services no longer
+  show a green dot.
+
 ## [1.3.0] - 2026-12-20
 
 ### Added

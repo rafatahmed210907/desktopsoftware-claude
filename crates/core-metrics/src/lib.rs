@@ -40,6 +40,7 @@ pub struct Sampler {
     networks: Networks,
     disks: Disks,
     gpu: Box<dyn GpuProvider>,
+    cpu_clock: Option<providers::cpu_clock::CpuClock>,
     last_tick: Option<Instant>,
     last_rx: u64,
     last_tx: u64,
@@ -73,6 +74,7 @@ impl Sampler {
             networks,
             disks,
             gpu: default_gpu_provider(),
+            cpu_clock: providers::cpu_clock::CpuClock::open(),
             last_tick: None,
             last_rx: 0,
             last_tx: 0,
@@ -154,14 +156,21 @@ impl Sampler {
                     "CPU package power has no supported Windows API; requires hardware monitoring tools",
                 ),
                 per_core,
-                clock_mhz: self
-                    .system
-                    .cpus()
-                    .first()
-                    .map(|cpu| cpu.frequency() as u32)
-                    .filter(|mhz| *mhz > 0)
-                    .map(Metric::available)
-                    .unwrap_or_else(|| Metric::unavailable("CPU clock not reported")),
+                // sysinfo's frequency is the base clock; scale it by the live
+                // performance counter for the real current speed.
+                clock_mhz: {
+                    let base = self
+                        .system
+                        .cpus()
+                        .first()
+                        .map(|cpu| cpu.frequency())
+                        .unwrap_or(0);
+                    self.cpu_clock
+                        .as_mut()
+                        .and_then(|clock| clock.current_mhz(base))
+                        .map(Metric::available)
+                        .unwrap_or_else(|| Metric::unavailable("CPU clock not reported yet"))
+                },
             },
             gpu: self.gpu.sample(),
             memory: MemorySnapshot {

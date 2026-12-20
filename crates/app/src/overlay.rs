@@ -326,9 +326,13 @@ pub fn overlay_hotkeys() -> Vec<&'static str> {
     HOTKEYS.to_vec()
 }
 
+// Commands that open or close windows, or (un)register the shortcut, are
+// async on purpose: a synchronous command runs on the main thread, and on
+// Windows creating a webview window from there deadlocks the whole app.
+
 /// Saves settings, applies them and tells every overlay window.
 #[tauri::command]
-pub fn overlay_set(
+pub async fn overlay_set(
     app: AppHandle,
     store: tauri::State<'_, OverlayStore>,
     settings: OverlaySettings,
@@ -350,13 +354,13 @@ pub fn overlay_set(
 
 /// Opens or closes the control panel (same as the shortcut).
 #[tauri::command]
-pub fn overlay_panel_toggle(app: AppHandle) {
+pub async fn overlay_panel_toggle(app: AppHandle) {
     toggle_panel(&app);
 }
 
 /// Closes the panel right away (it calls this after its closing animation).
 #[tauri::command]
-pub fn overlay_panel_close(app: AppHandle) {
+pub async fn overlay_panel_close(app: AppHandle) {
     if let Some(window) = app.get_webview_window(PANEL_LABEL) {
         let _ = window.close();
     }
@@ -365,12 +369,17 @@ pub fn overlay_panel_close(app: AppHandle) {
 /// While the user records a new shortcut, the current one is paused so
 /// pressing it is recorded instead of toggling the panel.
 #[tauri::command]
-pub fn overlay_capture(app: AppHandle, store: tauri::State<'_, OverlayStore>, active: bool) {
+pub async fn overlay_capture(
+    app: AppHandle,
+    store: tauri::State<'_, OverlayStore>,
+    active: bool,
+) -> Result<(), String> {
     if active {
         let _ = app.global_shortcut().unregister_all();
     } else {
         let _ = register_hotkey(&app, &store.get().hotkey);
     }
+    Ok(())
 }
 
 #[cfg(test)]

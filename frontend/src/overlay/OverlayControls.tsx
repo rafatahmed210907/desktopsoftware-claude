@@ -1,6 +1,8 @@
 import { AlignVerticalSpaceAround, Rows3, StretchHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
+import { MASONRY_GRID } from '../lib/useMasonry';
+import { MasonryCell } from '../components/ui/MasonryCell';
 import { cn } from '../lib/cn';
 import type { SystemSnapshot } from '../types/metrics';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
@@ -34,9 +36,21 @@ const COLORS: { value: OverlayFontColor; label: string; swatch: string }[] = [
   { value: 'yellow', label: 'Yellow', swatch: 'var(--hud-yellow)' },
 ];
 
+/** Page = bento cards in a masonry grid; panel = stacked cards. */
+const Bento = createContext(false);
+
+/** One card: a masonry cell on the page, a plain stacked card in the panel. */
+function Cell({ span, children }: { span: string; children: ReactNode }) {
+  return useContext(Bento) ? <MasonryCell className={span}>{children}</MasonryCell> : <>{children}</>;
+}
+
 function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  const bento = useContext(Bento);
   return (
-    <section className="flex flex-col gap-2.5 rounded-[16px] border border-[var(--glass-border)] p-3.5" style={{ background: 'var(--surface-sunken)' }}>
+    <section
+      className={cn('flex flex-col gap-2.5 rounded-[16px] border border-[var(--glass-border)] p-3.5', bento && 'panel glass p-4')}
+      style={bento ? undefined : { background: 'var(--surface-sunken)' }}
+    >
       <div>
         <h3 className="text-[13px] font-semibold text-text">{title}</h3>
         {hint && <p className="text-[11.5px] text-muted">{hint}</p>}
@@ -74,33 +88,40 @@ export function OverlayControls({
   snapshot,
   hotkeys,
   sections = ['metrics', 'layout', 'position', 'style', 'shortcut'],
+  bento = false,
+  columns = 'md:grid-cols-2 2xl:grid-cols-3',
 }: {
   settings: OverlaySettings;
   update: (patch: Partial<OverlaySettings>) => Promise<string | null> | void;
   snapshot: SystemSnapshot | null;
   hotkeys: string[];
   sections?: ControlSection[];
+  /** Lay the cards out as a masonry bento (the Overlay page). */
+  bento?: boolean;
+  /** Column classes for the bento grid. */
+  columns?: string;
 }) {
   const show = (section: ControlSection) => sections.includes(section);
   const toggleMetric = (id: string) =>
     update({ metrics: settings.metrics.includes(id) ? settings.metrics.filter((item) => item !== id) : [...settings.metrics, id] });
 
   return (
-    <div className="flex flex-col gap-3">
-      {show('metrics') && (
-        <Block title="Statistics" hint="What the overlay shows. Values are live from this PC.">
-          {METRIC_GROUPS.map((group) => {
-            const metrics = OVERLAY_METRICS.filter((metric) => metric.group === group);
-            return (
-              <div key={group} className="flex flex-col">
-                <p className="mb-1 mt-1 text-[11px] font-semibold uppercase tracking-wide text-faint">{group}</p>
+    <Bento.Provider value={bento}>
+    <div className={bento ? cn(MASONRY_GRID, 'grid-cols-1', columns) : 'flex flex-col gap-3'}>
+      {show('metrics') &&
+        METRIC_GROUPS.map((group) => {
+          const metrics = OVERLAY_METRICS.filter((metric) => metric.group === group);
+          const on = metrics.filter((metric) => settings.metrics.includes(metric.id)).length;
+          return (
+            <Cell key={group} span="">
+              <Block title={group === 'FPS' ? 'Frame rate' : group} hint={`${on} of ${metrics.length} shown · live values from this PC`}>
                 <ul className="flex flex-col divide-y divide-[var(--border)]">
                   {metrics.map((metric) => {
                     const checked = settings.metrics.includes(metric.id);
                     const live = snapshot ? metric.read(snapshot) : null;
                     return (
                       <li key={metric.id}>
-                        <label className={cn('flex cursor-pointer items-start gap-2.5 rounded-[8px] px-1.5 py-2 transition-colors hover:bg-[var(--hover)]', checked && 'text-text')}>
+                        <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] px-1.5 py-2 transition-colors hover:bg-[var(--hover)]">
                           <input type="checkbox" className="mt-[2px] shrink-0" checked={checked} onChange={() => toggleMetric(metric.id)} aria-label={`Show ${metric.label}`} />
                           <span className="min-w-0 flex-1">
                             <span className="block text-[12.5px] font-medium text-text">
@@ -116,13 +137,13 @@ export function OverlayControls({
                     );
                   })}
                 </ul>
-              </div>
-            );
-          })}
-        </Block>
-      )}
+              </Block>
+            </Cell>
+          );
+        })}
 
       {show('layout') && (
+        <Cell span="">
         <Block title="Layout" hint="How the numbers are arranged.">
           <div className="grid grid-cols-3 gap-2">
             {LAYOUTS.map(({ value, label, hint, icon: Icon }) => {
@@ -146,9 +167,11 @@ export function OverlayControls({
             })}
           </div>
         </Block>
+        </Cell>
       )}
 
       {show('position') && (
+        <Cell span="">
         <Block title="Position" hint="Where it sits on the screen. Drag the sliders for any spot.">
           <div className="grid grid-cols-3 gap-1.5">
             {POSITIONS.map((spot) => {
@@ -172,9 +195,11 @@ export function OverlayControls({
           <Slider label="Horizontal" value={settings.x} onChange={(x) => update({ x })} />
           <Slider label="Vertical" value={settings.y} onChange={(y) => update({ y })} />
         </Block>
+        </Cell>
       )}
 
       {show('style') && (
+        <Cell span="">
         <Block title="Style">
           <Slider label="Background" value={settings.opacity} onChange={(opacity) => update({ opacity })} />
           <div className="flex items-center justify-between gap-3">
@@ -210,9 +235,11 @@ export function OverlayControls({
             </div>
           </div>
         </Block>
+        </Cell>
       )}
 
       {show('shortcut') && (
+        <Cell span="">
         <Block title="Shortcut" hint="Opens and closes these controls from anywhere.">
           <ShortcutRecorder hotkey={settings.hotkey} onSave={async (hotkey) => (await update({ hotkey })) ?? null} />
           <p className="text-[11px] font-medium text-faint">Or pick one</p>
@@ -233,7 +260,9 @@ export function OverlayControls({
             ))}
           </div>
         </Block>
+        </Cell>
       )}
     </div>
+    </Bento.Provider>
   );
 }

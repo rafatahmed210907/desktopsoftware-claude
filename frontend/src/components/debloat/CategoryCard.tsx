@@ -1,5 +1,6 @@
 import { Minus, Plus, RotateCcw, ShieldAlert, Shapes } from 'lucide-react';
 import { cn } from '../../lib/cn';
+import { useMasonrySpan } from '../../lib/useMasonry';
 import type { DebloatItem } from '../../types/maintenance';
 import { IconButton } from '../ui/Button';
 import { Badge } from '../ui/Display';
@@ -37,9 +38,12 @@ export function CategoryCard({ category, items, span, noun, selected, status, re
   const count = (state: ItemState) => items.filter((item) => status.stateOf(item.id) === state).length;
   const done = count('active') + count('removed');
   const failed = count('failed');
+  const cell = useMasonrySpan<HTMLDivElement>();
 
   return (
-    <GlassCard padded={false} aria-label={title} className={cn('relative overflow-hidden', span)}>
+    // The wrapper takes the grid placement and spans the card's own height.
+    <div ref={cell} className={span}>
+    <GlassCard padded={false} aria-label={title} className="relative overflow-hidden">
       <Icon size={132} strokeWidth={1.1} className="pointer-events-none absolute -bottom-8 -right-8 text-text opacity-[0.05]" aria-hidden />
       <header className="relative flex items-center gap-3 px-4 pb-2.5 pt-4">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] text-accent" style={{ background: 'rgb(var(--accent-rgb) / 0.12)' }}>
@@ -65,7 +69,7 @@ export function CategoryCard({ category, items, span, noun, selected, status, re
         )}
       </header>
       <ul className="relative flex max-h-[340px] flex-col divide-y divide-[var(--border)] overflow-y-auto px-2 pb-2 [&>li]:shrink-0">
-        {items.map((item) => (
+        {ordered(items, noun, status).map((item) => (
           <ItemRow
             key={item.id}
             item={item}
@@ -80,7 +84,15 @@ export function CategoryCard({ category, items, span, noun, selected, status, re
         ))}
       </ul>
     </GlassCard>
+    </div>
   );
+}
+
+/** Apps: installed ones first, then removed, then the ones not on this PC. */
+const APP_RANK: Record<string, number> = { none: 0, failed: 0, active: 1, removed: 1, absent: 2 };
+function ordered(items: DebloatItem[], noun: 'tweak' | 'app', status: StatusView): DebloatItem[] {
+  if (noun !== 'app') return items;
+  return [...items].sort((a, b) => (APP_RANK[status.stateOf(a.id) ?? 'none'] ?? 0) - (APP_RANK[status.stateOf(b.id) ?? 'none'] ?? 0));
 }
 
 function ItemRow({
@@ -103,22 +115,32 @@ function ItemRow({
   onRevert: () => void;
 }) {
   const meta = state ? STATE_META[state] : null;
-  // Nothing to select when the app isn't on this PC.
-  const disabled = state === 'absent';
+  // Nothing to select when the app isn't on this PC, or it's already done.
+  const done = state === 'active' || state === 'removed';
+  const disabled = state === 'absent' || done;
   return (
     <li>
       <label
         title={failure ? `Last attempt failed: ${failure}` : item.description}
         className={cn(
           'relative flex items-start gap-2.5 rounded-[10px] px-2 py-2 transition-colors',
-          disabled ? 'cursor-default opacity-55' : 'cursor-pointer',
+          state === 'absent' ? 'cursor-default opacity-55' : disabled ? 'cursor-default' : 'cursor-pointer',
           checked ? 'bg-[rgb(var(--accent-rgb)/0.1)]' : !disabled && 'hover:bg-[var(--hover)]',
         )}
-        style={meta && !checked && !disabled ? { background: `rgb(${meta.rgb} / 0.09)` } : undefined}
+        style={meta && !checked && state !== 'absent' ? { background: `rgb(${meta.rgb} / 0.09)` } : undefined}
       >
         {/* A colored edge plus a labeled chip: the state never relies on color alone. */}
-        {meta && !disabled && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full" style={{ background: meta.color }} aria-hidden />}
-        <input type="checkbox" className="mt-[3px] shrink-0" checked={checked} disabled={disabled} onChange={onToggle} aria-label={`Select ${item.name}`} />
+        {meta && state !== 'absent' && <span className="absolute inset-y-1.5 left-0 w-[3px] rounded-full" style={{ background: meta.color }} aria-hidden />}
+        {/* Done items show a box filled in their state color. */}
+        <input
+          type="checkbox"
+          className={cn('mt-[3px] shrink-0', done && 'check-state')}
+          checked={checked || done}
+          disabled={disabled}
+          onChange={onToggle}
+          aria-label={done ? `${item.name}: ${meta?.label}` : `Select ${item.name}`}
+          style={done && meta ? ({ '--check-color': meta.color } as React.CSSProperties) : undefined}
+        />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-start gap-1.5">
             <span className="min-w-0 text-[12.5px] font-semibold leading-snug text-text">{item.name}</span>

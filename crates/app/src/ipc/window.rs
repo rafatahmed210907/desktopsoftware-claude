@@ -125,23 +125,10 @@ fn image_mime(bytes: &[u8]) -> Option<&'static str> {
     }
 }
 
-#[cfg(windows)]
+/// Reads a desktop setting from the registry in-process (no reg.exe, so no
+/// console window flashes when the app starts).
 fn desktop_value(key: &str, name: &str) -> Option<String> {
-    let output = std::process::Command::new("reg")
-        .args(["query", &format!(r"HKCU\{key}"), "/v", name])
-        .output()
-        .ok()?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    let line = text
-        .lines()
-        .find(|line| line.trim_start().starts_with(name))?;
-    let (_, value) = line.split_once("REG_SZ")?;
-    Some(value.trim().to_owned()).filter(|value| !value.is_empty())
-}
-
-#[cfg(not(windows))]
-fn desktop_value(_key: &str, _name: &str) -> Option<String> {
-    None
+    os::current_user_string(key, name)
 }
 
 /// Re-applies the backdrop. `resolved_mode` is the frontend's resolved

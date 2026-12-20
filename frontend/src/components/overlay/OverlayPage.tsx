@@ -50,14 +50,16 @@ export function OverlayPage() {
         </div>
       </GlassCard>
 
-      <div className="xl:col-span-7">
-        <OverlayControls settings={settings} update={(patch) => void update(patch)} snapshot={snapshot} hotkeys={hotkeys} sections={['metrics', 'layout', 'position']} />
-      </div>
-      <div className="flex flex-col gap-4 xl:col-span-5">
-        <GlassCard title="Preview" subtitle="Exactly where and how it shows on your screen." className="xl:sticky xl:top-0">
+      <div className="grid grid-cols-1 items-start gap-4 xl:col-span-12 xl:grid-cols-12">
+        <GlassCard title="Preview" subtitle="Exactly where and how it shows on your screen." className="xl:col-span-5">
           <OverlayPreview settings={settings} snapshot={snapshot} />
         </GlassCard>
-        <OverlayControls settings={settings} update={(patch) => void update(patch)} snapshot={snapshot} hotkeys={hotkeys} sections={['style', 'shortcut']} />
+        <div className="xl:col-span-7">
+          <OverlayControls bento settings={settings} update={update} snapshot={snapshot} hotkeys={hotkeys} sections={['layout', 'position', 'style', 'shortcut']} columns="md:grid-cols-2" />
+        </div>
+      </div>
+      <div className="xl:col-span-12">
+        <OverlayControls bento settings={settings} update={update} snapshot={snapshot} hotkeys={hotkeys} sections={['metrics']} />
         <p className="flex items-start gap-2 px-1 text-[11.5px] text-muted">
           <Keyboard size={13} className="mt-0.5 shrink-0" aria-hidden />
           The overlay shows over windowed and borderless games. Exclusive fullscreen games draw over everything, including it.

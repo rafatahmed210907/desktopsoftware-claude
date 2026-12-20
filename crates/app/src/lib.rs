@@ -110,11 +110,29 @@ fn apply_staged_update() {
     }
 }
 
+/// "Always start as administrator": decided before Tauri creates any window,
+/// so the app doesn't flash up once unelevated and then again elevated.
+/// Skipped at sign-in, where the UAC prompt can't be answered yet.
+fn relaunch_elevated_if_wanted() {
+    if core_system::elevation::is_elevated()
+        || std::env::args().any(|arg| arg == core_system::autostart::AUTOSTART_ARG)
+        || !settings::always_start_as_admin_saved()
+    {
+        return;
+    }
+    match core_system::elevation::relaunch_elevated() {
+        Ok(()) => std::process::exit(0),
+        // UAC declined or failed: carry on unelevated.
+        Err(error) => eprintln!("could not restart elevated: {error}"),
+    }
+}
+
 /// Runs the desktop application.
 pub fn run() {
     // Started by our own elevated relaunch: let the old copy exit first so
     // the single-instance check doesn't mistake it for a running instance.
     core_system::elevation::wait_for_relauncher(5_000);
+    relaunch_elevated_if_wanted();
     apply_staged_update();
     let guard = logging::init();
 
@@ -153,21 +171,8 @@ pub fn run() {
             let autostarted =
                 std::env::args().any(|arg| arg == core_system::autostart::AUTOSTART_ARG);
 
-            // "Always start as administrator": relaunch elevated, then exit.
-            // Not at sign-in: the UAC prompt can't be answered there yet and
-            // fails with "access denied", so start normally instead.
-            if store.get().always_start_as_admin && !core_system::elevation::is_elevated() {
-                if autostarted {
-                    tracing::info!("started at sign-in; skipping the elevated relaunch");
-                } else {
-                    match core_system::elevation::relaunch_elevated() {
-                        Ok(()) => std::process::exit(0),
-                        Err(error) => {
-                            tracing::warn!(%error, "could not restart elevated");
-                        }
-                    }
-                }
-            }
+            // "Always start as administrator" is handled before the window
+            // exists (relaunch_elevated_if_wanted in run()).
 
             // Keep "Start with Windows" in step with the Run key, which the
             // installer's finish page may have set.

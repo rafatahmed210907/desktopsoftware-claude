@@ -236,6 +236,28 @@ pub enum SettingsError {
     Invalid { field: &'static str, value: String },
 }
 
+/// Whether the saved settings ask to always start elevated. Read straight
+/// from the file before Tauri starts (no AppHandle yet), using the same path:
+/// `data\settings.json` when portable, else `%APPDATA%\<identifier>`.
+pub fn always_start_as_admin_saved() -> bool {
+    let path = match crate::portable_root() {
+        Some(root) => root.join("data").join("settings.json"),
+        None => match std::env::var_os("APPDATA") {
+            Some(appdata) => PathBuf::from(appdata)
+                .join(IDENTIFIER)
+                .join("settings.json"),
+            None => return false,
+        },
+    };
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str::<AppSettings>(&text).ok())
+        .is_some_and(|settings| settings.always_start_as_admin)
+}
+
+/// The bundle identifier (tauri.conf.json); Tauri's config dir is named after it.
+const IDENTIFIER: &str = "com.rafatahmed210907.windowsallinoneutility";
+
 fn settings_path(app: &tauri::AppHandle) -> PathBuf {
     if let Some(root) = crate::portable_root() {
         return root.join("data").join("settings.json");

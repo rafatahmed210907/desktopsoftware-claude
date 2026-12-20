@@ -9,7 +9,7 @@
 mod nvml {
     use core_model::{GpuSnapshot, Metric};
     use nvml_wrapper::Nvml;
-    use nvml_wrapper::enum_wrappers::device::{Clock, TemperatureSensor};
+    use nvml_wrapper::enum_wrappers::device::{Clock, ClockId, TemperatureSensor};
 
     use super::super::GpuProvider;
 
@@ -60,8 +60,9 @@ mod nvml {
             };
 
             let clock = |kind: Clock| {
+                // Explicitly the current clock (not the default or boost one).
                 device
-                    .clock_info(kind)
+                    .clock(kind, ClockId::Current)
                     .map(Metric::available)
                     .unwrap_or_else(|_| Metric::unavailable("NVML clock unavailable"))
             };

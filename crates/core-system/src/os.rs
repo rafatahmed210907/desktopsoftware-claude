@@ -31,6 +31,38 @@ pub fn windows_build() -> Option<u32> {
     None
 }
 
+/// A `Command` that never opens a console window. The app is a GUI program,
+/// so every console tool it starts (powercfg, reg, schtasks...) would
+/// otherwise flash a terminal on screen.
+pub fn hidden_command(program: impl AsRef<std::ffi::OsStr>) -> std::process::Command {
+    #[allow(unused_mut)]
+    let mut command = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    command
+}
+
+/// A string value under HKEY_CURRENT_USER, read in-process (no reg.exe).
+#[cfg(windows)]
+pub fn current_user_string(key: &str, name: &str) -> Option<String> {
+    use winreg::RegKey;
+    use winreg::enums::HKEY_CURRENT_USER;
+    let value: String = RegKey::predef(HKEY_CURRENT_USER)
+        .open_subkey(key)
+        .ok()?
+        .get_value(name)
+        .ok()?;
+    Some(value.trim().to_owned()).filter(|value| !value.is_empty())
+}
+
+#[cfg(not(windows))]
+pub fn current_user_string(_key: &str, _name: &str) -> Option<String> {
+    None
+}
+
 /// Which native backdrop can actually be shown for a requested one.
 ///
 /// Mica falls back to acrylic before Windows 11; acrylic falls back to none
