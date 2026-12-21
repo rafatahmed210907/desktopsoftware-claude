@@ -278,27 +278,45 @@
  * Acrylic is denser (calm, readable), Glass is clearer (more color through).
  * Cards stay a little denser than the window so text reads on any wallpaper.
  */
+/*
+ * The tint adapts to the wallpaper (WallpaperLayer measures it): darker or
+ * busier images get a denser tint in light mode, brighter or busier ones a
+ * denser tint in dark mode. Cards never drop below a readable opacity, and
+ * secondary text is a step stronger than on a plain backdrop.
+ */
 :root[data-backdrop='wallpaper'] {
   --wall-blur: 64px;
-  --wall-tint: rgb(246 247 251 / 0.62);
+  --wall-tint: rgb(246 247 251 / clamp(0.58, calc(0.6 + (0.72 - var(--wall-lo, 0.4)) * 0.5 + var(--wall-busy, 0.15) * 0.9), 0.9));
   --glass-border: rgb(255 255 255 / 0.6);
+  --glass-a1: 0.76;
+  --glass-a2: 0.88;
+  --muted: #41464e;
+  --faint: #50555d;
 }
 :root[data-backdrop='wallpaper'][data-material='glass'] {
   --wall-blur: 48px;
-  /* Dense enough that muted text keeps its contrast on bright wallpapers. */
-  --wall-tint: rgb(250 251 253 / 0.46);
-  --glass-a1: 0.58;
-  --glass-a2: 0.76;
+  --wall-tint: rgb(250 251 253 / clamp(0.46, calc(0.48 + (0.72 - var(--wall-lo, 0.4)) * 0.5 + var(--wall-busy, 0.15) * 0.9), 0.86));
+  --glass-a1: 0.7;
+  --glass-a2: 0.84;
 }
 :root[data-mode='dark'][data-backdrop='wallpaper'] {
-  --wall-tint: rgb(12 12 18 / 0.64);
+  --wall-tint: rgb(12 12 18 / clamp(0.55, calc(0.56 + (var(--wall-hi, 0.5) - 0.3) * 0.6 + var(--wall-busy, 0.15) * 0.8), 0.9));
   --glass-rgb: 20 20 28;
   --glass-border: rgb(255 255 255 / 0.13);
   --glass-sheen: linear-gradient(180deg, rgb(255 255 255 / 0.08), rgb(255 255 255 / 0) 45%);
   --surface-sunken: rgb(0 0 0 / 0.2);
+  --glass-a1: 0.66;
+  --glass-a2: 0.82;
+  --muted: #b6bcc5;
+  --faint: #a3a9b2;
 }
 :root[data-mode='dark'][data-backdrop='wallpaper'][data-material='glass'] {
-  --wall-tint: rgb(8 8 14 / 0.4);
-  --glass-a1: 0.5;
-  --glass-a2: 0.7;
+  --wall-tint: rgb(8 8 14 / clamp(0.42, calc(0.42 + (var(--wall-hi, 0.5) - 0.3) * 0.9 + var(--wall-busy, 0.15) * 0.8), 0.86));
+  --glass-a1: 0.6;
+  --glass-a2: 0.76;
+}
+/* Glass intensity Off still means solid cards. */
+:root[data-backdrop='wallpaper'][data-glass='off'] {
+  --glass-a1: 1;
+  --glass-a2: 1;
 }

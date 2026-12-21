@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Text on Acrylic and Glass now stays readable on any wallpaper. The app
+  measures your wallpaper's darkest and brightest parts and how busy it is,
+  then sets a denser tint where needed. Cards stay readable even on Vivid,
+  and grey secondary text is darker in light mode and brighter in dark mode.
+
 ## [1.3.1] - 2026-12-20
 
 ### Added
