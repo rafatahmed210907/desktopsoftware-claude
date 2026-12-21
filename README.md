@@ -44,7 +44,9 @@ and a driver updater. It has two modes, switched at the top of the sidebar:
   days** instead of being deleted.
 - **Debloat**: Light, Balanced and Aggressive presets or single tweaks for
   telemetry, Copilot, Recall, ads and widgets, plus 159 removable Store apps.
-  Each tweak saves the exact original value and can be reverted.
+  Each item shows its live state on this PC (active, removed or failed, with
+  the reason), and each tweak saves the exact original value so it can be
+  reverted.
 - **Space analyzer and duplicates**: a parallel Rust scanner with list and
   treemap views, the Windows right-click menu, and a BLAKE3 duplicate finder.
   Deleting always uses the Recycle Bin.
@@ -52,6 +54,12 @@ and a driver updater. It has two modes, switched at the top of the sidebar:
   stop services with exact revert, and control what launches at sign-in.
 - **Performance**: per-core CPU, memory, GPU, disk activity and network, with
   history kept on your PC.
+- **Overlay**: live GPU and CPU names, usage, temperatures, clocks, power,
+  fan, VRAM, RAM, disk and network on top of games and apps, click-through.
+  Stacked, linear or double layout anywhere on screen. Press **Alt+W** (or
+  any shortcut you record) to open its controls from the left edge.
+- **Disk health**: SMART read straight from each drive, with a health
+  percentage for SSDs, temperature, power-on hours and bad sectors.
 
 **Driver Booster** keeps hardware working.
 
@@ -71,8 +79,12 @@ and a driver updater. It has two modes, switched at the top of the sidebar:
     <td width="50%"><img src="assets/screenshots/cleaner-light.webp" alt="Cleaner with sizes per category"></td>
   </tr>
   <tr>
-    <td><img src="assets/screenshots/debloat-dark.webp" alt="Debloat presets and reversible tweaks in dark mode"></td>
+    <td><img src="assets/screenshots/debloat-dark.webp" alt="Debloat categories with live status: active, failed and removed items"></td>
     <td><img src="assets/screenshots/driver-tools-dark.webp" alt="Driver Booster fix tools in dark mode"></td>
+  </tr>
+  <tr>
+    <td><img src="assets/screenshots/overlay-dark.webp" alt="Overlay settings with a live preview, layouts, position, style and shortcut"></td>
+    <td><img src="assets/screenshots/disks-light.webp" alt="Disk health with the SMART health percentage"></td>
   </tr>
   <tr>
     <td><img src="assets/screenshots/analyzer-light.webp" alt="Space analyzer treemap"></td>
