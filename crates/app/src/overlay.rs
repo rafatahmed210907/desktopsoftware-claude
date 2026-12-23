@@ -195,6 +195,12 @@ impl OverlayStore {
         self.current.lock().unwrap().clone()
     }
 
+    /// Whether the overlay is on and shows this metric.
+    pub fn shows(&self, metric: &str) -> bool {
+        let settings = self.current.lock().unwrap();
+        settings.enabled && settings.metrics.iter().any(|id| id == metric)
+    }
+
     fn set(&self, settings: OverlaySettings) -> Result<(), String> {
         settings.validate()?;
         let text = serde_json::to_string_pretty(&settings).map_err(|error| error.to_string())?;

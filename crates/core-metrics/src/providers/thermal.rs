@@ -104,7 +104,7 @@ mod windows_impl {
     }
 }
 
-/// CPU temperature for the snapshot: ACPI zone first, then thermal performance
+/// CPU temperature from Windows itself: ACPI zone first, then thermal performance
 /// counters, or an honest `Unavailable` with the reason.
 pub fn cpu_temperature() -> Metric<f32> {
     // Re-probe every tick: a sensor can appear after a driver finishes loading.
@@ -117,7 +117,7 @@ pub fn cpu_temperature() -> Metric<f32> {
         Metric::Unavailable { .. } => {}
     }
     Metric::unavailable(
-        "No CPU temperature source is exposed: neither an ACPI thermal zone nor thermal counters are available (a hardware monitor is required on many desktops)",
+        "This PC doesn't share its CPU temperature with Windows. Run MSI Afterburner in the background and it shows here",
     )
 }
 

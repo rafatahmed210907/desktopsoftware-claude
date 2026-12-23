@@ -66,6 +66,7 @@ function startMockMetrics() {
       network: { interfaceName: 'Ethernet', rxBytesPerSec: rx, txBytesPerSec: tx, totalRxBytes: totalRx, totalTxBytes: totalTx },
       disk: { readBytesPerSec: Math.max(0, wave(8e6, 9e6, 0.4)), writeBytesPerSec: Math.max(0, wave(3e6, 4e6, 0.31)) },
       uptimeSeconds: 86_400 + t,
+      frameRate: { state: 'available', value: wave(118, 14, 0.3) },
     });
   };
   // Pre-fill a minute of history so charts aren't empty on first paint.

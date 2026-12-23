@@ -119,6 +119,7 @@ export function OverlayControls({
                   {metrics.map((metric) => {
                     const checked = settings.metrics.includes(metric.id);
                     const live = snapshot ? metric.read(snapshot) : null;
+                    const reason = snapshot && live === null ? metric.reason?.(snapshot) : null;
                     return (
                       <li key={metric.id}>
                         <label className="flex cursor-pointer items-start gap-2.5 rounded-[8px] px-1.5 py-2 transition-colors hover:bg-[var(--hover)]">
@@ -127,7 +128,7 @@ export function OverlayControls({
                             <span className="block text-[12.5px] font-medium text-text">
                               {metric.label} <span className="text-faint">({metric.short})</span>
                             </span>
-                            {metric.note && <span className="block text-[11px] leading-snug text-muted">{metric.note}</span>}
+                            {reason && <span className="block text-[11px] leading-snug text-muted">{reason}.</span>}
                           </span>
                           <span className="tabular shrink-0 truncate text-right text-[12px] font-semibold text-muted" style={{ maxWidth: 140 }}>
                             {live ?? 'N/A'}

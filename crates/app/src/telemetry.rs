@@ -17,7 +17,9 @@ use std::time::Duration;
 use core_metrics::{Sampler, unix_ms_now};
 use core_model::{MetricSample, SystemSnapshot};
 use core_storage::TelemetryStore;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
+
+use crate::overlay::OverlayStore;
 
 /// Event name carrying each live snapshot to the frontend.
 pub const SNAPSHOT_EVENT: &str = "metrics://snapshot";
@@ -69,6 +71,10 @@ impl Drop for Telemetry {
 fn sampler_loop(app: AppHandle, tx: Sender<MetricSample>, interval_ms: u64, stop: Arc<AtomicBool>) {
     let mut sampler = Sampler::new();
     while !stop.load(Ordering::Relaxed) {
+        sampler.set_frame_counting(
+            app.try_state::<OverlayStore>()
+                .is_some_and(|overlay| overlay.shows("fps")),
+        );
         let snapshot: SystemSnapshot = sampler.sample();
         // History is best-effort: a disconnected writer (e.g. DB error) must
         // not stop live metrics, so the send result is intentionally ignored.

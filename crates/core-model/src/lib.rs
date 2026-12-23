@@ -70,6 +70,9 @@ pub struct SystemSnapshot {
     #[serde(default)]
     pub disk: DiskIoSnapshot,
     pub uptime_seconds: u64,
+    /// Frames per second of the app in front.
+    #[serde(default = "not_sampled")]
+    pub frame_rate: Metric<f32>,
 }
 
 /// Read/write rates summed over all local disks.
@@ -769,6 +772,7 @@ mod tests {
             },
             disk: DiskIoSnapshot::default(),
             uptime_seconds: 123,
+            frame_rate: Metric::unavailable("no sensor"),
         };
         let sample = MetricSample::from_snapshot(&snapshot);
         assert_eq!(sample.cpu_percent, 12.5);

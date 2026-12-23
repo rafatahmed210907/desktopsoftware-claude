@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- The overlay shows the real frame rate (FPS) of the game or app in front.
+  Frames are counted from Windows' own events: nothing is injected into the
+  game. Windows requires administrator rights for this, and the Overlay page
+  offers a restart when they are missing.
+- CPU temperature and CPU power, read from MSI Afterburner while it runs, on
+  PCs that don't share them with Windows.
+
+### Changed
+
+- A value that shows N/A now says why on the Overlay page.
+
 ## [1.3.2] - 2026-12-21
 
 ### Fixed

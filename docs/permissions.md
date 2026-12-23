@@ -12,6 +12,8 @@ Privilege levels:
 | Read network adapter counters | L0 | n/a | PDH / `GetIfTable2` |
 | GPU telemetry (NVIDIA) | L0 | n/a | NVML, needs NVIDIA driver |
 | Read CPU temperature (ACPI zone) | L0 | n/a | Best-effort system zone, not a CPU-package sensor; often absent on desktops |
+| Read CPU temperature and power from MSI Afterburner | L0 | n/a | Reads the sensor values Afterburner shares while it runs; no driver is installed |
+| Count a game's frames (overlay FPS) | L1 | n/a | Listens to Windows' own DirectX and graphics-kernel events (ETW), which Windows limits to administrators; never opens or injects into the game |
 | Read disk predictive-failure flag | L0 | n/a | WMI `MSStorageDriver_FailurePredictStatus`; not a wear percentage |
 | Read full SMART attributes | L1 | n/a | Requires admin/vendor tooling; not implemented |
 | Clean user `%TEMP%` | L0 | Quarantine | Preview + confirm |

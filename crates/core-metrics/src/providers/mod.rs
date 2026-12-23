@@ -7,8 +7,10 @@
 //! provider either returns a value or an explicit "unavailable" reason, so
 //! the UI never has to guess whether `0` means "idle" or "no sensor".
 
+pub mod afterburner;
 pub mod cpu_clock;
 pub mod disk;
+pub mod frames;
 pub mod gpu;
 pub mod smart;
 pub mod smart_native;

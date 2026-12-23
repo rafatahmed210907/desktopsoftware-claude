@@ -12,4 +12,7 @@ smart_native.rs  Raw SMART from the drive, like CrystalDiskInfo: the NVMe
           percentage (NVMe: 100 - Percentage Used; SATA SSD: vendor life
           attribute; HDD: none, status from attributes only).
 gpu.rs    NVML for NVIDIA (others report why they are unsupported).
+frames.rs Frame rate of the app in front, counted from Windows' present events
+          (ETW). Needs administrator rights; never touches the game.
+afterburner.rs  CPU temperature and power shared by MSI Afterburner.
 thermal.rs Best-effort ACPI thermal zone (a system zone, not CPU package).

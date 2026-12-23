@@ -51,6 +51,8 @@ export interface SystemSnapshot {
   network: NetworkSnapshot;
   disk?: { readBytesPerSec: number; writeBytesPerSec: number };
   uptimeSeconds: number;
+  /** Frames per second of the app in front. */
+  frameRate?: Metric<number>;
 }
 
 export type DiskKind = 'ssd' | 'hdd' | 'removable' | 'unknown';

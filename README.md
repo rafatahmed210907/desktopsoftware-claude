@@ -54,8 +54,10 @@ and a driver updater. It has two modes, switched at the top of the sidebar:
   stop services with exact revert, and control what launches at sign-in.
 - **Performance**: per-core CPU, memory, GPU, disk activity and network, with
   history kept on your PC.
-- **Overlay**: live GPU and CPU names, usage, temperatures, clocks, power,
-  fan, VRAM, RAM, disk and network on top of games and apps, click-through.
+- **Overlay**: live FPS, GPU and CPU names, usage, temperatures, clocks,
+  power, fan, VRAM, RAM, disk and network on top of games and apps,
+  click-through. FPS needs administrator rights and never touches the game;
+  CPU temperature comes from MSI Afterburner where Windows doesn't have it.
   Stacked, linear or double layout anywhere on screen. Press **Alt+W** (or
   any shortcut you record) to open its controls from the left edge.
 - **Disk health**: SMART read straight from each drive, with a health

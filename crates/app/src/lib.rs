@@ -350,6 +350,7 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<AppState>().shutdown();
+                core_metrics::providers::frames::stop_session();
             }
         });
 

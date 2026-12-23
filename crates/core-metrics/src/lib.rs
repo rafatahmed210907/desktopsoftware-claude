@@ -41,6 +41,7 @@ pub struct Sampler {
     disks: Disks,
     gpu: Box<dyn GpuProvider>,
     cpu_clock: Option<providers::cpu_clock::CpuClock>,
+    frames: providers::frames::FrameCounter,
     last_tick: Option<Instant>,
     last_rx: u64,
     last_tx: u64,
@@ -75,11 +76,17 @@ impl Sampler {
             disks,
             gpu: default_gpu_provider(),
             cpu_clock: providers::cpu_clock::CpuClock::open(),
+            frames: providers::frames::FrameCounter::default(),
             last_tick: None,
             last_rx: 0,
             last_tx: 0,
             interface,
         }
+    }
+
+    /// Turns frame counting on or off (it only runs while something shows it).
+    pub fn set_frame_counting(&mut self, enabled: bool) {
+        self.frames.set_enabled(enabled);
     }
 
     /// Samples everything once. Call at the UI cadence (e.g. 1 Hz).
@@ -142,6 +149,13 @@ impl Sampler {
             .filter(|b| !b.is_empty())
             .unwrap_or_else(|| "CPU".to_owned());
 
+        // A real CPU sensor when Afterburner runs, else Windows' own zones.
+        let shared = providers::afterburner::read();
+        let frame_rate = match (self.frames.sample(), shared.frame_rate) {
+            (Metric::Unavailable { .. }, Some(value)) => Metric::available(value),
+            (counted, _) => counted,
+        };
+
         let memory_total = self.system.total_memory();
         let memory_used = self.system.used_memory();
 
@@ -151,9 +165,16 @@ impl Sampler {
                 name: cpu_name,
                 usage_percent: cpu,
                 cores: self.system.cpus().len(),
-                temperature_c: thermal::cpu_temperature(),
-                package_watts: Metric::unavailable(
-                    "CPU package power has no supported Windows API; requires hardware monitoring tools",
+                temperature_c: shared
+                    .cpu_temperature_c
+                    .map_or_else(thermal::cpu_temperature, Metric::available),
+                package_watts: shared.cpu_power_watts.map_or_else(
+                    || {
+                        Metric::unavailable(
+                            "Windows doesn't report CPU power. Run MSI Afterburner in the background and it shows here",
+                        )
+                    },
+                    Metric::available,
                 ),
                 per_core,
                 // sysinfo's frequency is the base clock; scale it by the live
@@ -196,6 +217,7 @@ impl Sampler {
                 write_bytes_per_sec: per_second(written),
             },
             uptime_seconds: System::uptime().unwrap_or_default(),
+            frame_rate,
         }
     }
 }
@@ -232,6 +254,9 @@ mod tests {
         assert!(snapshot.cpu.usage_percent >= 0.0);
         assert!(snapshot.memory.total_mb > 0);
         // Unsupported metrics must carry a reason, not a fake zero.
-        assert!(!snapshot.cpu.package_watts.is_available());
+        // Only known while Afterburner shares it; never a made-up number.
+        if let Metric::Available { value } = snapshot.cpu.package_watts {
+            assert!((0.1..=1000.0).contains(&value));
+        }
     }
 }

@@ -45,9 +45,12 @@ No missing sensor is ever rendered as `0`:
 
 - **GPU:** NVML provides utilisation, temperature, power and VRAM on NVIDIA hardware.
   Other vendors report the specific reason they are unsupported by stock Windows.
-- **CPU temperature:** best-effort ACPI thermal zone, labelled as a *system* zone —
+- **Frame rate:** present events (ETW) counted per process for the app in front,
+  only while the overlay shows FPS; needs administrator rights.
+- **CPU temperature:** MSI Afterburner's shared readings when it runs, else a best-effort ACPI thermal zone, labelled as a *system* zone —
   not a CPU-package sensor. Absent or implausible readings are `Unavailable`.
-- **CPU package watts:** always `Unavailable`; stock Windows has no supported API.
+- **CPU package watts:** from MSI Afterburner when it runs, else `Unavailable`;
+  stock Windows has no supported API.
 - **Disk health:** SMART data where the driver exposes it. Health is shown as
   Good/Warning/Critical/Unknown with the reason; unknown disks are never shown as
   healthy.
