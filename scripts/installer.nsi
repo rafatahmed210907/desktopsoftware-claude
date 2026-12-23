@@ -36,6 +36,10 @@ SetCompressor /SOLID lzma
 ; Shared with the app (core_system::autostart): same value name and flag.
 !define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
 !define RUN_VALUE "WindowsAllInOneUtility"
+; Shared with core_system::elevated_start: the protected copy that starts as
+; administrator at sign-in, and the file that says a user's task is on.
+!define ELEVATED_DIR "$PROGRAMFILES64\WindowsAllInOneUtility"
+!define ELEVATED_REMOVE "--remove-elevated-start"
 
 Name "${APP_NAME}"
 OutFile "${OUT_FILE}"
@@ -202,9 +206,31 @@ Function FinishShow
   ${If} $0 != ""
     ${NSD_Check} $AutoStartBox
   ${EndIf}
+  ; Already starting as administrator: only the app can change that.
+  Call ElevatedStartIsOn
+  Pop $0
+  ${If} $0 == "1"
+    ${NSD_Check} $AutoStartBox
+    EnableWindow $AutoStartBox 0
+  ${EndIf}
+FunctionEnd
+
+; Pushes "1" when this user's elevated sign-in task is on.
+Function ElevatedStartIsOn
+  ReadEnvStr $0 USERNAME
+  ${If} ${FileExists} "${ELEVATED_DIR}\$0.task.xml"
+    Push "1"
+  ${Else}
+    Push "0"
+  ${EndIf}
 FunctionEnd
 
 Function FinishLeave
+  Call ElevatedStartIsOn
+  Pop $0
+  ${If} $0 == "1"
+    Return
+  ${EndIf}
   ${NSD_GetState} $AutoStartBox $AutoStart
   ${If} $AutoStart == ${BST_CHECKED}
     WriteRegStr HKCU "${RUN_KEY}" "${RUN_VALUE}" '"$INSTDIR\${APP_EXE}" --autostart'
@@ -220,6 +246,19 @@ Function un.onInit
 FunctionEnd
 
 Section "Uninstall"
+  ; The administrator sign-in task and its copy in Program Files need
+  ; elevation to remove (one UAC prompt, only when they exist).
+  ReadEnvStr $0 USERNAME
+  ${If} ${FileExists} "${ELEVATED_DIR}\$0.task.xml"
+  ${OrIf} ${FileExists} "${ELEVATED_DIR}\$0.home.txt"
+    ClearErrors
+    ExecShellWait "runas" "$INSTDIR\${APP_EXE}" "${ELEVATED_REMOVE}" SW_HIDE
+    ${If} ${FileExists} "${ELEVATED_DIR}\$0.task.xml"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "The administrator sign-in start wasn't removed, so uninstalling stopped. Run it again and choose Yes when Windows asks for permission." /SD IDOK
+      Abort
+    ${EndIf}
+  ${EndIf}
+
   Delete "$INSTDIR\${APP_EXE}"
   Delete "$INSTDIR\windows-all-in-one-utility.update.exe"
   Delete "$INSTDIR\windows-all-in-one-utility.old.exe"

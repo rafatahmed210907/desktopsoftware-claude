@@ -112,6 +112,10 @@ pub fn updater_launch(app: AppHandle) -> Result<(), String> {
         "--channel".to_owned(),
         if beta { "beta" } else { "stable" }.to_owned(),
     ]);
+    // The elevated sign-in copy updates the installation it came from.
+    if let Some(home) = crate::signin::home_dir() {
+        command.arg("--app-dir").arg(home);
+    }
     command
         .spawn()
         .map_err(|error| format!("Couldn't start Utility Updater: {error}"))?;

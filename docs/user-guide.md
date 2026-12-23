@@ -28,6 +28,10 @@ The left navigation collapses to a narrow rail and expands when you hover over i
 - **Reduce motion:** disables animations.
 - **Glass blur effects:** toggles translucent panels.
 - **Start with Windows:** adds the app to your login startup (off by default).
+- **Always start as administrator:** asks for permission when you open the app.
+  Together with *Start with Windows*, the app also starts as administrator at
+  sign-in, without a prompt. This is set up the next time the app runs as
+  administrator, and works in the installed version (not the portable one).
 
 ## Privacy
 

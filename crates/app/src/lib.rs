@@ -13,6 +13,7 @@ pub mod jobs;
 pub mod logging;
 pub mod overlay;
 pub mod settings;
+pub mod signin;
 pub mod telemetry;
 pub mod tray;
 
@@ -48,10 +49,7 @@ pub fn install_kind() -> InstallKind {
     if portable_root().is_some() {
         return InstallKind::Portable;
     }
-    let installed = std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join("uninstall.exe").is_file()))
-        .unwrap_or(false);
+    let installed = signin::home_dir().is_some_and(|dir| dir.join("uninstall.exe").is_file());
     if installed {
         InstallKind::Installed
     } else {
@@ -127,17 +125,46 @@ fn relaunch_elevated_if_wanted() {
     }
 }
 
+/// WebView2 can be pointed at another browser, or opened for remote control,
+/// through environment variables any program of the user can set. Harmless
+/// normally, but it would hand over an elevated app, so they are dropped then.
+fn ignore_webview_overrides() {
+    if !core_system::elevation::is_elevated() {
+        return;
+    }
+    for name in [
+        "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+        "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER",
+        "WEBVIEW2_USER_DATA_FOLDER",
+        "WEBVIEW2_RELEASE_CHANNEL_PREFERENCE",
+        "WEBVIEW2_CHANNEL_SEARCH_KIND",
+        "WEBVIEW2_RELEASE_CHANNELS",
+    ] {
+        // Safe: called first thing in run(), before any other thread exists.
+        unsafe { std::env::remove_var(name) };
+    }
+}
+
 /// Runs the desktop application.
 pub fn run() {
     // Started by our own elevated relaunch: let the old copy exit first so
     // the single-instance check doesn't mistake it for a running instance.
     core_system::elevation::wait_for_relauncher(5_000);
+    ignore_webview_overrides();
+    signin::before_start();
     relaunch_elevated_if_wanted();
     apply_staged_update();
     let guard = logging::init();
 
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // Windows starting it a second time at sign-in opens nothing.
+            if argv
+                .iter()
+                .any(|arg| arg == core_system::autostart::AUTOSTART_ARG)
+            {
+                return;
+            }
             // A second launch (e.g. from the Start menu) brings back the
             // running copy, even when it is hidden in the tray.
             tray::show_main_window(app);
@@ -175,14 +202,15 @@ pub fn run() {
             // exists (relaunch_elevated_if_wanted in run()).
 
             // Keep "Start with Windows" in step with the Run key, which the
-            // installer's finish page may have set.
-            let registered = core_system::autostart::is_enabled();
+            // installer's finish page may have set, and the elevated task.
+            let registered = signin::is_enabled();
             if registered != store.get().start_with_windows {
                 let _ = store.update(settings::SettingsPatch {
                     start_with_windows: Some(registered),
                     ..Default::default()
                 });
             }
+            signin::reconcile(&handle);
             // Launched at sign-in with "Start minimized": stay out of the way.
             if autostarted
                 && store.get().start_minimized

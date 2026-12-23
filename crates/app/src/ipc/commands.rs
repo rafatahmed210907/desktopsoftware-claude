@@ -16,6 +16,7 @@ use core_storage::{HistoryPoint, TelemetryStore};
 use serde::Serialize;
 use tauri::State;
 
+use crate::audit::AuditService;
 use crate::settings::{AppSettings, SettingsPatch, SettingsStore};
 
 #[derive(Debug, Serialize)]
@@ -42,15 +43,22 @@ pub fn get_settings(store: State<'_, SettingsStore>) -> AppSettings {
 
 /// Applies a partial settings update and returns the merged settings.
 #[tauri::command]
-pub fn update_settings(
+pub async fn update_settings(
     store: State<'_, SettingsStore>,
+    audit: State<'_, AuditService>,
     patch: SettingsPatch,
 ) -> Result<AppSettings, String> {
-    // "Start with Windows" is a real Run-key entry, not just a preference.
-    if let Some(enabled) = patch.start_with_windows {
-        let exe = std::env::current_exe().map_err(|error| error.to_string())?;
-        core_system::autostart::set(enabled, &exe)
-            .map_err(|error| format!("Couldn't change Start with Windows: {error}"))?;
+    // These two change what Windows does at sign-in, not just a preference.
+    if patch.start_with_windows.is_some() || patch.always_start_as_admin.is_some() {
+        let saved = store.get();
+        crate::signin::apply(
+            &audit,
+            patch.start_with_windows.unwrap_or(saved.start_with_windows),
+            patch
+                .always_start_as_admin
+                .unwrap_or(saved.always_start_as_admin),
+        )
+        .map_err(|error| format!("Couldn't change how the app starts at sign-in: {error}"))?;
     }
     store.update(patch).map_err(|error| error.to_string())
 }

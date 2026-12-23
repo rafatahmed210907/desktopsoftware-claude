@@ -7,6 +7,7 @@
 //! to an explicit error (never a silent success) when the OS refuses.
 
 pub mod autostart;
+pub mod elevated_start;
 pub mod elevation;
 pub mod os;
 pub mod power_plans;

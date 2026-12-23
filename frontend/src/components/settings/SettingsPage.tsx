@@ -342,7 +342,7 @@ export function SettingsPage() {
         </Row>
         <Row
           title="Always start as administrator"
-          description="The app relaunches elevated the next time it opens"
+          description="Asks for permission when you open the app. With Start with Windows on, it also starts as administrator at sign-in without asking, once the app has run as administrator"
         >
           <Switch
             checked={bool('Always start as administrator', settings.alwaysStartAsAdmin)}

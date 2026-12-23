@@ -25,6 +25,7 @@
 | Compromised release pipeline | Code-signing cert, protected release environment, review |
 | Privilege escalation via UI input | No scripting layer; service functions validate paths, plans and confirmations |
 | Silent destructive change | Preview + tiered confirmation + audit + backups |
+| Elevated sign-in task runs a file malware replaced | The task runs a copy in Program Files, writable by administrators only; paths come from Windows, not environment variables; WebView2 override variables are ignored when elevated |
 | Data exfiltration | No telemetry; logs local; no network except update check |
 
 ## Non-goals
