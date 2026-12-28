@@ -38,7 +38,7 @@ core-process = { path = "../core-process" }
 core-drivers = { path = "../core-drivers" }
 core-widgets = { path = "../core-widgets" }
 sha2 = "0.11"
-base64 = "0.22"
+base64 = "0.23"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -50,4 +50,4 @@ directories.workspace = true
 [target.'cfg(windows)'.dependencies]
 # The versions Tauri uses, for settings of the browser engine it has no API for.
 webview2-com = "0.39"
-windows = { version = "0.62", features = ["Win32_Foundation"] }
+windows = { version = "0.101", features = ["Win32_Foundation"] }

@@ -16,7 +16,7 @@ serde = { version = "1", features = ["derive"] }
 [target.'cfg(windows)'.dependencies]
 nvml-wrapper = { version = "0.13", optional = true }
 wmi = "0.18"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Storage_FileSystem",
@@ -30,7 +30,7 @@ windows = { version = "0.62", features = [
 
 # The live frame-rate test draws real DirectX frames.
 [target.'cfg(windows)'.dev-dependencies]
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Win32_Graphics_Direct3D",
     "Win32_Graphics_Direct3D11",
     "Win32_Graphics_Dxgi",
