@@ -1258,9 +1258,10 @@ impl App {
             Ev::Press(h, b, x, y) if ours(h) => self.notch_press(*h, *b, *x, *y),
             Ev::Release(h, b, x, y) if ours(h) => self.notch_release(*h, *b, *x, *y),
             Ev::Wheel(h, d, ..) if ours(h) => {
-                self.turned += d;
-                let steps = self.turned / 60;
-                self.turned -= steps * 60;
+                if !self.st.cfg.bar.wheel_volume {
+                    return true;
+                }
+                let steps = self.st.cfg.bar.wheel_steps(&mut self.turned, *d);
                 if steps != 0 {
                     self.volume(steps);
                 }

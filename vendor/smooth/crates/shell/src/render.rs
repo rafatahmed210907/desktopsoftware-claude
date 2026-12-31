@@ -539,6 +539,35 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.displays = if name == "displays" { (Some(os::displays::Show::Extend), 2) } else { (Some(os::displays::Show::First), 1) };
             What::Quick(Quick::Displays)
         }
+        // Utility: what Windows says without the permission for the location; the tiles in another order, and their page.
+        "wifi-blocked" => {
+            let w = |ssid: &str, connected| os::net::Wifi { ssid: ssid.into(), signal: 100, known: true, connected, ..Default::default() };
+            (st.net.blocked, st.net.networks) = (true, vec![w("Home", true), w("Office", false), w("Cafe", false), w("Phone", false)]);
+            What::Quick(Quick::Wifi)
+        }
+        "microphone" | "microphone-muted" => {
+            st.sound.quiet = Some(name != "microphone");
+            st.in_use.microphone = if name == "microphone" { vec!["MSEdge".into(), "Microsoft.Windows.Explorer".into()] } else { vec![] };
+            What::Quick(Quick::Microphone)
+        }
+        "keyboard" | "quick-tiles" | "quick-moved" | "quick-add" => {
+            let k = os::keyboards::Keyboard::example;
+            st.keyboards = (vec![k("ENG", "English (India)", "English (India)"), k("ENG", "English (United States)", "US"), k("URD", "Urdu (Pakistan)", "Phonetic"), k("HIN", "Hindi", "Hindi Traditional")], Some(0));
+            st.displays = (Some(os::displays::Show::Extend), 2);
+            if name == "quick-moved" {
+                st.cfg.bar.enlarge_tile(smooth_core::config::Tile::Displays, &[]);
+            }
+            What::Quick(match name {
+                "keyboard" => Quick::Keyboard,
+                "quick-tiles" => Quick::Tiles,
+                "quick-add" => {
+                    use smooth_core::config::Tile::*;
+                    st.cfg.bar.tiles_off = vec![Focus, Picker, Accessibility];
+                    Quick::AddTile
+                }
+                _ => Quick::Main,
+            })
+        }
         "tray-folded" => {
             tray(st);
             st.cfg.bar.tray_folded = true;
@@ -1120,10 +1149,11 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
                 sprites.push(serde_json::json!({ "key": s.key, "at": four(s.r), "file": name }));
             }
             let view = serde_json::json!({
-                "file": file(""), "at": four(r), "radius": views::radius(&what, r.h), "sprites": sprites,
+                "file": file(""), "at": four(r), "radius": views::rounding(&st, &what, r.h), "sprites": sprites,
                 "ring": out.ring.map(|(r, q)| serde_json::json!([r.x, r.y, r.w, r.h, q])),
                 "wave": out.wave.map(|(r, c)| serde_json::json!({ "at": four(r), "colour": hex(c) })),
                 "caret": out.caret.map(four),
+                "cuts": out.cuts,
                 "windows": out.thumbs.iter().map(|(h, r)| serde_json::json!({ "id": h, "at": four(*r) })).collect::<Vec<_>>(),
                 "spots": out.spots.iter().map(|s| serde_json::json!({ "name": s.label, "at": four(s.r) })).collect::<Vec<_>>(),
             });
@@ -1249,13 +1279,13 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
                 for (i, r) in all {
                     let r = r.offset(0.0, h - ctx.h);
                     let what = What::Island(i);
-                    glass(p, st, r, views::radius(&what, r.h));
+                    glass(p, st, r, views::rounding(st, &what, r.h));
                     view(p, st, ctx, &what, r);
                 }
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(x, r.h));
+                glass(p, st, r, views::rounding(st, x, r.h));
                 view(p, st, ctx, x, r);
             }
         }

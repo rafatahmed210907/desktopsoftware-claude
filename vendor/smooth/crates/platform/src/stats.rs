@@ -95,13 +95,17 @@ fn cpu_times() -> (u64, u64) {
     (ft(i), ft(k) + ft(u))
 }
 
-/// How much the processor got done, compared with its normal clock. That is what the Task Manager showed before Windows
-/// 11 24H2, and with a clock above the normal one it is more than the time it was at work.
+/// How much the processor got done, compared with its normal clock. That is what the Task Manager shows on Windows 10. With a
+/// clock above the normal one it is far more than the time it was at work: 39 % instead of 15 % on a laptop. Windows 11 shows
+/// the time since 2025, also in 23H2, and then the programs in the list add up to the number above them.
 struct Utility {
     counters: Counters,
     was: (u64, u64),
 }
-static BY_UTILITY: LazyLock<bool> = LazyLock::new(|| crate::util::build() < 26100);
+static BY_UTILITY: LazyLock<bool> = LazyLock::new(|| by_utility(crate::util::build()));
+fn by_utility(build: u32) -> bool {
+    build < 22000
+}
 impl Utility {
     fn new() -> Option<Utility> {
         const PROCESSOR: GUID = GUID::from_u128(0xb4fc721a_0378_476f_89ba_a5a79f810b36);
@@ -381,6 +385,11 @@ mod tests {
         for gone in ["no adapter", "00000000-0000-0000-0000-000000000001"] {
             assert_eq!(traffic(gone), (None, String::new()), "never another one instead");
         }
+    }
+    /// Utility: a user of Windows 11 23H2 read 39 % here and 15 % in the Task Manager.
+    #[test]
+    fn windows_11_counts_the_time() {
+        assert_eq!([19045, 22000, 22631, 26100].map(by_utility), [true, false, false, false]);
     }
     #[test]
     fn this_process_is_found_with_what_it_uses() {

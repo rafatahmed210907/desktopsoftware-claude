@@ -1,3 +1,4 @@
+import { told } from '../../lang/say';
 import { Braces, CheckCircle2, CircleDashed, Cpu, Download, Gamepad2, Info, Layers, Package, RefreshCw } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -148,7 +149,7 @@ export function GameComponentsPage() {
                     <Icon size={17} aria-hidden />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <h2 className="font-display text-[15px] font-semibold leading-tight tracking-tight text-text">{group}</h2>
+                    <h2 className="font-display text-[15px] font-semibold leading-tight tracking-tight text-text">{told(group)}</h2>
                     <p className="tabular text-[11.5px] text-muted">
                       {done} of {components.length} installed
                     </p>

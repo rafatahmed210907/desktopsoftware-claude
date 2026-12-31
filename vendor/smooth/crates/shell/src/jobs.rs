@@ -45,6 +45,8 @@ pub enum Msg {
     Ringing(Option<os::calls::Ringing>),
     /// Utility: what the screens show, and how many are connected.
     Displays((Option<os::displays::Show>, usize)),
+    /// Utility: the keyboards, and the one in use.
+    Keyboards((Vec<os::keyboards::Keyboard>, Option<usize>)),
     Screens(Vec<os::power::Screen>),
     Schemes((Option<os::power::Mode>, Vec<os::power::Plan>)),
     InUse(os::privacy::InUse),

@@ -115,3 +115,28 @@ li > .new-spot::before {
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
 }
+
+/* A widget in the picture of the bar that can be clicked to change its look. */
+.bar-choice {
+  position: relative;
+  display: block;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.bar-choice::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  content: '';
+  pointer-events: none;
+  transition: box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.bar-choice:hover::after {
+  background: rgb(var(--accent-rgb) / 0.12);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.6);
+}
+.bar-choice-on::after,
+.bar-choice:focus-visible::after {
+  background: rgb(var(--accent-rgb) / 0.12);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}

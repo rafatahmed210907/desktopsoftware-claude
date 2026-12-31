@@ -142,6 +142,15 @@ impl Presses {
         self.on = input.on.into_iter().collect();
     }
 
+    /// Lets time pass, and says whether the keys look different now. That
+    /// includes the moment a key has gone out: on a busy PC the picture before
+    /// can be one of a key that is still fully lit, and it would stay.
+    fn pass(&mut self, now: Instant) -> (Option<Duration>, bool) {
+        let before = !self.out.is_empty();
+        let next = self.settle(now);
+        (next, before || !self.out.is_empty())
+    }
+
     /// Lets time pass. When to look again, if anything still changes.
     fn settle(&mut self, now: Instant) -> Option<Duration> {
         let over: Vec<u16> = self
@@ -493,8 +502,8 @@ impl Hud {
 
     /// Draws what has changed. When to come back, if anything moves.
     fn draw(&mut self, now: Instant) -> Result<Option<Duration>> {
-        let mut next = self.presses.settle(now);
-        if next == Some(FRAME) {
+        let (mut next, changed) = self.presses.pass(now);
+        if changed {
             self.stale(|what| what != What::Statistics);
         }
         let palette = self.palette();
@@ -696,6 +705,36 @@ mod tests {
         assert!(!half.down && (0.4..0.6).contains(&half.fading), "{half:?}");
         assert_eq!(keys.settle(after(191)), None);
         assert_eq!(keys.lit(30, after(191)), Lit::default());
+    }
+
+    /// A user saw keys that stayed lit until the next one was pressed.
+    #[test]
+    fn a_key_that_has_gone_out_is_drawn_once_more() {
+        let start = Instant::now();
+        let after = |ms| start + Duration::from_millis(ms);
+        let mut keys = Presses::default();
+        keys.apply(input(&[42], &[42]), start);
+        keys.apply(input(&[], &[]), after(5));
+        assert_eq!(
+            keys.pass(after(5)),
+            (Some(Duration::from_millis(65)), false)
+        );
+        // It begins to go out, and is drawn at its full strength.
+        assert_eq!(keys.pass(after(71)), (Some(FRAME), true));
+        assert_eq!(keys.lit(42, after(71)).fading, 1.0);
+        // The PC is busy, and the next look comes when all is over.
+        assert_eq!(keys.pass(after(400)), (None, true));
+        assert_eq!(keys.lit(42, after(400)), Lit::default());
+        // Then there is nothing more to do.
+        assert_eq!(keys.pass(after(500)), (None, false));
+        // The same while another key waits for its end.
+        keys.apply(input(&[], &[42]), after(600));
+        keys.pass(after(671));
+        keys.apply(input(&[], &[30]), after(780));
+        assert_eq!(
+            keys.pass(after(800)),
+            (Some(Duration::from_millis(50)), true)
+        );
     }
 
     #[test]

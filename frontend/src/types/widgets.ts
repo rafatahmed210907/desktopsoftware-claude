@@ -2,6 +2,18 @@
 
 export type WidgetSupport = 'full' | 'windows10' | 'arm' | 'none';
 
+/** How a widget of the bar differs from the others. */
+export interface WidgetForm {
+  /** 0.75 to 1.3; the greeting up to 1.15. */
+  scale: number;
+  /** More room at both ends, -4 to 24. */
+  padding: number;
+  /** More room between the things in it, -4 to 16. */
+  spacing: number;
+  /** How round it is, 0 to 1. */
+  corners: number;
+}
+
 export interface WidgetOptions {
   theme: 'auto' | 'dark' | 'light';
   glass: 'live' | 'wallpaper' | 'solid';
@@ -81,12 +93,24 @@ export interface WidgetOptions {
   showWeather: boolean;
   showQuick: boolean;
   showClock: boolean;
+  /** The clock on the bar counts the seconds, too. */
+  clockSeconds: boolean;
   /** Tray icons come to the bar by themselves. */
   trayAuto: boolean;
   /** Quick settings show only how many programs run in the background. */
   trayFolded: boolean;
   /** The bars of the task manager widget, in their order: `cpu`, `memory`, `disk`, `gpu`. */
   gauges: string[];
+  /** The tiles of quick settings in their order, the first four of them large, and those that are switched off. */
+  quickTiles: string[];
+  quickTilesOff: string[];
+  /** The mouse wheel changes the volume over the whole bar, by so many percent a notch, and only with Ctrl. */
+  wheelVolume: boolean;
+  wheelEverywhere: boolean;
+  /** A middle click on the volume icon beside the clock mutes. */
+  middleMutes: boolean;
+  wheelStep: number;
+  wheelCtrl: boolean;
   allScreens: boolean;
   /** Of all screens, those without the bar, by `WidgetScreen.key`. They keep the Windows taskbar. */
   screensOff: string[];
@@ -98,6 +122,8 @@ export interface WidgetOptions {
   combine: boolean;
   /** Which ones, for each such pill. */
   groups: string[][];
+  /** The widgets that don't look like the others, by name. */
+  forms: Record<string, WidgetForm>;
   music: boolean;
   timer: boolean;
   stash: boolean;

@@ -1,3 +1,4 @@
+import { within } from '../lang/say';
 import { useEffect } from 'react';
 import { Switch } from '../components/ui/Switch';
 import { useWidgetsStore } from '../stores/widgetsStore';
@@ -19,7 +20,7 @@ function useIdleAfter(): number {
 export function IdleSwitch({ what, checked, disabled = false, onChange }: { what: 'keys' | 'statistics'; checked: boolean; disabled?: boolean; onChange: (checked: boolean) => void }) {
   const after = useIdleAfter();
   const apply = useWidgetsStore((s) => s.apply);
-  const label = `Hide the ${what} when idle`;
+  const label = `Hide the ${within(what === 'keys' ? 'Keys' : 'Statistics')} when idle`;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-3">

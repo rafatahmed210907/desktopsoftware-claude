@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '../../lib/bridge';
 import { WIDGET_DEFAULTS } from '../../lib/widgetDefaults';
+import { useBarEditor } from '../../stores/barEditor';
 import { useControlLevel } from '../../stores/controlLevel';
 import { useUiStore } from '../../stores/uiStore';
 import { useWidgetsStore } from '../../stores/widgetsStore';
@@ -130,11 +131,31 @@ describe('the pages of Advanced control', () => {
 
   it('move only what can move on the bar', () => {
     open('widgetBar');
-    const bar = screen.getByRole('list', { name: 'On the bar' });
+    const bar = screen.getByRole('list', { name: 'Widgets on the bar' });
     // The button for the desktop keeps its corner, so nothing goes past it.
     expect(within(bar).getByRole('button', { name: 'Move Steam right' })).toBeDisabled();
     expect(within(bar).getByRole('button', { name: 'Move Disks left' })).toBeDisabled();
     fireEvent.click(within(bar).getByRole('button', { name: 'Move Disks right' }));
     expect(pending().islands?.slice(0, 2)).toEqual(['memory', 'disk']);
+  });
+
+  it('change the look of one widget, and nothing on the desktop before Save', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    open('widgetBar');
+    fireEvent.click(screen.getByRole('button', { name: 'Change the look of Apps' }));
+    const slide = (name: string, value: number) => fireEvent.change(screen.getByRole('slider', { name }), { target: { value: String(value) } });
+    slide('Spacing', 8);
+    slide('Corner radius', 0.4);
+    expect(pending().forms).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(pending().forms).toEqual({ apps: { scale: 1, padding: 0, spacing: 8, corners: 0.4 } });
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    slide('Spacing', 2);
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    expect(screen.getByRole('slider', { name: 'Spacing' })).toHaveValue('8');
+    // Another widget has sliders of its own.
+    fireEvent.click(screen.getByRole('button', { name: 'Change the look of Memory' }));
+    expect(screen.getByRole('slider', { name: 'Spacing' })).toHaveValue('0');
+    useBarEditor.setState({ chosen: null, draft: null });
   });
 });

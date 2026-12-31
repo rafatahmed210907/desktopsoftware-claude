@@ -203,6 +203,8 @@ pub struct Overlay {
     pub m: Monitor,
     pub scale: f32,
     pub ctx: Ctx,
+    /// Utility: how high the taskbar of Windows is that stays below our bar, in pixels; 0 where it is hidden.
+    foot: i32,
     pub show: isize,
     pub input: isize,
     pub input_bounds: (i32, i32, i32, i32),
@@ -335,7 +337,7 @@ pub fn scale_of(st: &State, m: &Monitor) -> f32 {
     // Without Steam there is no island for it.
     let order: Vec<Island> = bar.order.iter().copied().filter(|i| (*i != Island::Steam || st.steam.is_some()) && !bar.hides(*i)).collect();
     // Utility: a full bar takes everything down with it, or the panels would not match what they grow out of.
-    scale * if bar.shrink { smooth_core::layout::bar_fit(&order, bar.tray_room(), bar.apps_in_middle, m.w as f32 / scale, &|a, b| bar.together(a, b)) } else { 1.0 }
+    scale * if bar.shrink { smooth_core::layout::bar_fit(&order, &smooth_core::layout::widths(bar.tray_room(), &bar.forms), bar.apps_in_middle, m.w as f32 / scale, &|a, b| bar.together(a, b)) } else { 1.0 }
 }
 
 /// Utility: the glass behind the sections of one group, and the outline around the open one.
@@ -382,6 +384,7 @@ impl Overlay {
             shelf_on: 0.0,
             beside: Beside::default(),
             ctx: Ctx { apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale },
+            foot: 0,
             m: m.clone(),
             scale,
             show,
@@ -435,6 +438,23 @@ impl Overlay {
         own * if st.pal.dark { 1.0 } else { 0.55 }
     }
     /// Pixels of the window as units of the interface.
+    /// Utility: stand on a taskbar of Windows that stays. At the edge the two would lie on top of each other, and the one that
+    /// was clicked last would hide the other. `true` if everything has to be laid out anew.
+    pub fn stand(&mut self, st: &State, foot: i32) -> bool {
+        // A taskbar is never a third of the screen; whatever says so is something else.
+        let foot = if foot * 3 > self.m.h { 0 } else { foot.max(0) };
+        if std::mem::replace(&mut self.foot, foot) == foot {
+            return false;
+        }
+        self.ctx.h = (self.m.h - foot) as f32 / self.scale;
+        if let Some(g) = &self.shelf {
+            let _ = g.move_to(Shape { rect: self.shelf_place(st), radius: 0.0 }, None);
+        }
+        true
+    }
+    fn shelf_place(&self, st: &State) -> Rect {
+        shelf_rect((self.m.w as f32, (self.m.h - self.foot) as f32), layout::STRIP * self.scale, st.cfg.bar.edge)
+    }
     pub fn point(&self, x: i32, y: i32) -> (f32, f32) {
         (x as f32 / self.scale, y as f32 / self.scale)
     }
@@ -540,7 +560,7 @@ impl Overlay {
             let size = (self.m.w as f32, self.m.h as f32);
             let g = Glass::new(&self.gfx, size)?;
             g.style(&self.style, &st.pal)?;
-            g.move_to(Shape { rect: shelf_rect(size, layout::STRIP * self.scale, st.cfg.bar.edge), radius: 0.0 }, None)?;
+            g.move_to(Shape { rect: self.shelf_place(st), radius: 0.0 }, None)?;
             self.under.Children()?.InsertAtTop(&g.root)?;
             self.shelf = Some(g);
         }
@@ -623,7 +643,7 @@ impl Overlay {
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
         let (m, h) = (&self.m, ((layout::STRIP + 4.0 - layout::MARGIN) * self.scale).round() as i32);
         match st.cfg.bar.edge {
-            Edge::Bottom => (m.x, m.y + m.h - h, m.x + m.w, m.y + m.h),
+            Edge::Bottom => (m.x, m.y + m.h - self.foot - h, m.x + m.w, m.y + m.h - self.foot),
             Edge::Top => (m.x, m.y, m.x + m.w, m.y + h),
         }
     }
@@ -772,7 +792,7 @@ impl Overlay {
         }
         let marked = around.as_ref().and_then(|a| section_of(st, &a.0)).and_then(|i| places.iter().find(|p| p.0 == i));
         for (g, r) in &groups {
-            let shape = Shape { rect: px(*r, self.scale), radius: views::radius(&What::Island(Island::Pill), r.h) * self.scale };
+            let shape = Shape { rect: px(*r, self.scale), radius: st.cfg.bar.group_radius(*g, r.h) * self.scale };
             let at = match self.joined.iter().position(|j| j.group == *g && !j.leaving) {
                 Some(at) => {
                     let j = &self.joined[at];
@@ -1144,7 +1164,7 @@ impl Overlay {
         }
         for s in self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet, &self.menu, &self.note].into_iter().flatten()) {
             let r = px(s.rect, k);
-            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::radius(&s.what, s.rect.h) * k) as i32));
+            v.push((r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (views::rounding(st, &s.what, s.rect.h) * k) as i32));
         }
         if self.staged() {
             v = vec![(0, 0, self.m.w, self.m.h, 0)];
@@ -1423,13 +1443,13 @@ impl Overlay {
         let time = motion.flight();
         let k = self.scale;
         let pill = self.surface(Slot::Bar(Island::Pill)).filter(|s| !time.is_zero() && self.side.shows(Island::Pill) && matches!(s.what, What::Island(_)))?.rect;
-        let to = px(views::bar::shot_place(st)?.offset(pill.x, pill.y), k);
+        let to = px(views::bar::shot_on_pill(st)?.offset(pill.x, pill.y), k);
         // As large as the pointer can hold, and all of it on the screen.
         let w = (f.width * k).min(self.m.w as f32 / 3.0);
         let h = w * to.h / to.w;
         let on = |at: i32, size: f32, all: i32| (at as f32 - size / 2.0).clamp(12.0 * k, (all as f32 - size - 12.0 * k).max(12.0 * k));
         let from = rect(on(at.0 - self.m.x, w, self.m.w), on(at.1 - self.m.y, h, self.m.h), w, h);
-        let v = smooth_compose::play::fly(&self.gfx, b, (k, Self::shadow(st)), from, to, views::bar::SHOT_ROUND * k, f.fresh, time).ok()?;
+        let v = smooth_compose::play::fly(&self.gfx, b, (k, Self::shadow(st)), from, to, views::bar::SHOT_ROUND * st.cfg.bar.form(Island::Pill).scale * k, f.fresh, time).ok()?;
         self.panels.Children().and_then(|c| c.InsertAtTop(&v)).ok()?;
         self.shot_flight = Some(v);
         Some(time)
@@ -1733,6 +1753,246 @@ mod tests {
             o.refresh(&st, motion, &open(Memory), 0).unwrap();
             hidden::rest(Duration::from_millis(900), |now| o.tick(now));
             assert!(o.joined.is_empty() && o.leaving.is_empty() && o.pop.as_ref().unwrap().whole.is_none());
+        });
+    }
+
+    /// Utility: tried beside the taskbar, or with the taskbar left as it is, the bar stands on it and not in the same place.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn the_bar_stands_on_a_taskbar_that_stays() {
+        crate::hidden::there(w!("SmoothFootTest"), || {
+            use crate::hidden;
+            let gfx = Gfx::new().unwrap();
+            let st = crate::render::demo(true, None, None);
+            let (m, motion) = (hidden::screen(), Motion::default());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            let lowest = |o: &mut Overlay| {
+                o.refresh(&st, motion, &Shown::default(), crate::views::topic::ALL).unwrap();
+                hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+                o.bar.iter().map(|b| (b.1.rect.bottom() * o.scale).round() as i32).max().unwrap()
+            };
+            let usual = lowest(&mut o);
+            assert!(usual > m.h - 20);
+            assert!(o.stand(&st, 48) && !o.stand(&st, 48), "only a new height is news");
+            assert_eq!(lowest(&mut o), usual - 48);
+            assert_eq!(o.area(&st).3, m.y + m.h - 48);
+            assert!(o.region.iter().all(|r| r.3 <= m.h - 48), "the taskbar gets its clicks");
+            // Hidden again, or something that can't be a taskbar.
+            assert!(o.stand(&st, 0) && !o.stand(&st, m.h));
+            assert_eq!(lowest(&mut o), usual);
+        });
+    }
+    /// Utility: a tile is taken by the pointer, another one makes room for it, and both arrive.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn a_tile_is_dragged_onto_another() {
+        crate::hidden::there(w!("SmoothTilesTest"), || {
+            use crate::hidden;
+            use crate::views::quick::tile_key;
+            use smooth_core::config::Tile;
+            let gfx = Gfx::new().unwrap();
+            let mut st = crate::render::demo(true, None, None);
+            let (m, motion) = (hidden::screen(), Motion::default());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            let shown = Shown { panel: Some(Panel { what: What::Quick(Quick::Tiles), monitor: m.id, from: rect(0.0, 0.0, 1.0, 1.0) }), ..Default::default() };
+            let mut shots = 0;
+            let mut film = |o: &mut Overlay, ms: u64| {
+                hidden::rest(Duration::from_millis(ms), |now| o.tick(now));
+                {
+                    let at = o.surface(Slot::Pop).or(o.surface(Slot::Bar(Island::Status))).map_or(0, |s| s.rect.x as i32 - 40);
+                    hidden::picture(o.show, (at.clamp(0, m.w - 480), m.h - 620, 480, 620), &format!("tiles-{shots}"));
+                };
+                shots += 1;
+            };
+            o.refresh(&st, motion, &shown, crate::views::topic::ALL).unwrap();
+            film(&mut o, 900);
+            let key = tile_key(Tile::Displays);
+            let slot = [Slot::Pop, Slot::Bar(Island::Status)].into_iter().find(|s| o.surface(*s).is_some_and(|s| !s.page.out.tile_cells.is_empty())).unwrap();
+            let to = o.surface(slot).unwrap().page.out.tile_cells[0].1;
+            st.tile_drag = Some((Tile::Displays, st.cfg.bar.tiles.clone()));
+            o.with(&st, motion, slot, |_, s| {
+                s.page.held = Some(key.clone());
+                s.page.raise(&key)?;
+                s.page.carry_to(&key, to.cx() + 30.0, to.cy() + 20.0, 1.0)
+            });
+            film(&mut o, 60);
+            st.tile_drag = Some((Tile::Displays, st.cfg.bar.tiles_switched(Tile::Displays, 0)));
+            o.refresh(&st, motion, &shown, crate::views::topic::VIEW).unwrap();
+            film(&mut o, 90);
+            film(&mut o, 700);
+            let s = o.surface(slot).unwrap();
+            assert_eq!((s.page.out.tile_cells[0].0, s.page.out.tile_cells[10].0), (Tile::Displays, Tile::Wifi));
+            st.cfg.bar.tiles = st.tile_drag.take().unwrap().1;
+            o.with(&st, motion, slot, |_, s| {
+                s.page.held = None;
+                Ok::<(), windows::core::Error>(())
+            });
+            o.refresh(&st, motion, &shown, crate::views::topic::VIEW).unwrap();
+            film(&mut o, 700);
+        });
+    }
+
+    /// Utility: the islands take another form while the bar is there, the glass with them, and nothing of the old ones stays.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn islands_change_their_form_at_once() {
+        crate::hidden::there(w!("SmoothFormTest"), || {
+            use crate::hidden;
+            use smooth_core::config::Form;
+            use windows::Win32::System::{ProcessStatus::*, Threading::*};
+            let memory = || unsafe {
+                let mut m = PROCESS_MEMORY_COUNTERS_EX { cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32, ..Default::default() };
+                GetProcessMemoryInfo(GetCurrentProcess(), &mut m as *mut _ as _, m.cb).unwrap();
+                m.PrivateUsage as f64 / 1048576.0
+            };
+            let gfx = Gfx::new().unwrap();
+            let mut st = crate::render::demo(true, None, None);
+            st.cfg.bar.combine = true;
+            let (m, motion, none) = (hidden::screen(), Motion::default(), Shown::default());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            let k = o.scale;
+            let shape = |o: &Overlay, i: Island| o.surface(Slot::Bar(i)).unwrap().glass.target();
+            o.refresh(&st, motion, &none, crate::views::topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+            hidden::picture(o.show, (0, m.h - 90, m.w, 90), "form-0");
+            let plain = shape(&o, Island::Apps);
+            // As the app does it: a new config, and all is styled anew.
+            let mut change = |o: &mut Overlay, forms: &[(Island, Form)], rest: u64| {
+                st.cfg.bar.forms = forms.iter().copied().collect();
+                let began = Instant::now();
+                o.restyle(&st, motion, true, None).unwrap();
+                o.refresh(&st, motion, &none, crate::views::topic::ALL).unwrap();
+                let took = began.elapsed();
+                hidden::rest(Duration::from_millis(rest), |now| o.tick(now));
+                took
+            };
+            let new = [
+                (Island::Apps, Form { spacing: 10.0, padding: 8.0, corners: 0.4, ..Default::default() }),
+                (Island::Status, Form { scale: 1.25, corners: 0.5, ..Default::default() }),
+                (Island::Cpu, Form { scale: 0.8, spacing: 6.0, corners: 0.3, ..Default::default() }),
+            ];
+            let took = change(&mut o, &new, 900);
+            println!("a new form: {:.1} ms", took.as_secs_f32() * 1000.0);
+            hidden::picture(o.show, (0, m.h - 90, m.w, 90), "form-1");
+            let now = shape(&o, Island::Apps);
+            assert!(now.rect.w > plain.rect.w + 16.0 * k && (now.radius - now.rect.h / 2.0 * 0.4).abs() < 1.0, "{} {}", now.rect.w, now.radius);
+            assert!((shape(&o, Island::Status).rect.h - 50.0 * k).abs() <= 1.0);
+            let mut both = |o: &mut Overlay, rest: u64| {
+                change(o, &[], rest);
+                change(o, &new, rest);
+            };
+            (0..6).for_each(|_| both(&mut o, 120));
+            hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+            let before = memory();
+            (0..30).for_each(|_| both(&mut o, 60));
+            hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+            let after = memory();
+            println!("memory: {before:.1} MB, after 60 new forms {after:.1} MB");
+            assert!(after - before < 4.0, "something stays: {before:.1} -> {after:.1} MB");
+            change(&mut o, &[], 900);
+            assert!((shape(&o, Island::Apps).rect.w - plain.rect.w).abs() < 0.5, "and back again");
+        });
+    }
+
+    /// Utility: what arranging the tiles costs, and that nothing of it stays. The pages follow each other as somebody goes through them.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn arranging_tiles_costs_little() {
+        crate::hidden::there(w!("SmoothCostTest"), || {
+            use crate::hidden;
+            use crate::views::quick::tile_key;
+            use smooth_core::config::Tile;
+            use windows::Win32::Foundation::FILETIME;
+            use windows::Win32::System::{ProcessStatus::*, Threading::*};
+            let used = || unsafe {
+                let (mut a, mut b, mut k, mut u) = (FILETIME::default(), FILETIME::default(), FILETIME::default(), FILETIME::default());
+                GetProcessTimes(GetCurrentProcess(), &mut a, &mut b, &mut k, &mut u).unwrap();
+                let ms = |t: FILETIME| ((t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64) as f64 / 10_000.0;
+                ms(k) + ms(u)
+            };
+            let memory = || unsafe {
+                let mut m = PROCESS_MEMORY_COUNTERS_EX { cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32, ..Default::default() };
+                GetProcessMemoryInfo(GetCurrentProcess(), &mut m as *mut _ as _, m.cb).unwrap();
+                m.PrivateUsage as f64 / 1048576.0
+            };
+            let gfx = Gfx::new().unwrap();
+            let mut st = crate::render::demo(true, None, None);
+            let (m, motion) = (hidden::screen(), Motion::default());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            let shown = |q| Shown { panel: Some(Panel { what: What::Quick(q), monitor: m.id, from: rect(0.0, 0.0, 1.0, 1.0) }), ..Default::default() };
+            let slot = Slot::Bar(Island::Status);
+            let slot = |o: &Overlay| if o.surface(Slot::Pop).is_some() { Slot::Pop } else { slot };
+            let share = |name: &str, since: (Instant, f64)| println!("{name}: {:.1} % of one core", (used() - since.1) / since.0.elapsed().as_millis() as f64 * 100.0);
+            o.refresh(&st, motion, &shown(Quick::Main), crate::views::topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(1500), |now| o.tick(now));
+            for q in [Quick::Main, Quick::Tiles] {
+                o.refresh(&st, motion, &shown(q), 0).unwrap();
+                hidden::rest(Duration::from_millis(1500), |now| o.tick(now));
+                let since = (Instant::now(), used());
+                hidden::rest(Duration::from_millis(3000), |now| o.tick(now));
+                share(&format!("{q:?} is open"), since);
+            }
+            // The clock on the bar with its seconds, for ten of them.
+            st.cfg.bar.clock_seconds = true;
+            let none = Shown::default();
+            o.refresh(&st, motion, &none, crate::views::topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(1500), |now| o.tick(now));
+            let since = (Instant::now(), used());
+            for _ in 0..10 {
+                st.now += 1;
+                o.refresh(&st, motion, &none, crate::views::topic::SECONDS).unwrap();
+                hidden::rest(Duration::from_millis(1000), |now| o.tick(now));
+            }
+            share("the clock with seconds", since);
+            o.refresh(&st, motion, &shown(Quick::Tiles), 0).unwrap();
+            hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+            // A hand that never rests: the pointer 125 times a second, and a new place four times a second.
+            let key = tile_key(Tile::Displays);
+            st.tile_drag = Some((Tile::Displays, st.cfg.bar.tiles.clone()));
+            let at = slot(&o);
+            o.with(&st, motion, at, |_, s| {
+                s.page.held = Some(key.clone());
+                s.page.raise(&key)
+            });
+            let since = (Instant::now(), used());
+            let mut slowest = Duration::ZERO;
+            for i in 0..400 {
+                let began = Instant::now();
+                o.surface(at).unwrap().page.carry_to(&key, 60.0 + (i % 300) as f32, 120.0 + (i % 200) as f32, 1.0).unwrap();
+                if i % 31 == 0 {
+                    st.tile_drag.as_mut().unwrap().1 = st.cfg.bar.tiles_switched(Tile::Displays, i / 31 % 12);
+                    o.refresh(&st, motion, &shown(Quick::Tiles), crate::views::topic::VIEW).unwrap();
+                }
+                slowest = slowest.max(began.elapsed());
+                hidden::rest(Duration::from_millis(8), |now| o.tick(now));
+            }
+            share("dragging", since);
+            println!("slowest step: {:.1} ms", slowest.as_secs_f32() * 1000.0);
+            st.tile_drag = None;
+            o.with(&st, motion, at, |_, s| {
+                s.page.held = None;
+                Ok::<(), windows::core::Error>(())
+            });
+            // Again and again through all pages, with a tile taken away and brought back.
+            let mut round = |o: &mut Overlay| {
+                for q in [Quick::Main, Quick::Tiles, Quick::AddTile, Quick::Tiles, Quick::Main] {
+                    st.cfg.bar.toggle_tile(Tile::Focus);
+                    o.refresh(&st, motion, &shown(q), crate::views::topic::VIEW).unwrap();
+                    hidden::rest(Duration::from_millis(120), |now| o.tick(now));
+                }
+                st.cfg.bar.toggle_tile(Tile::Focus);
+            };
+            (0..8).for_each(|_| round(&mut o));
+            hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+            let before = memory();
+            (0..30).for_each(|_| round(&mut o));
+            hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+            let after = memory();
+            println!("memory: {before:.1} MB, after 150 changes of the page {after:.1} MB");
+            assert!(after - before < 6.0, "something stays: {before:.1} -> {after:.1} MB");
+            let t = Instant::now();
+            let _ = smooth_platform::displays::now();
+            println!("asking for the screens: {:.2} ms", t.elapsed().as_secs_f32() * 1000.0);
         });
     }
 

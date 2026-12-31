@@ -3,6 +3,7 @@ import { version as appVersion } from '../../package.json';
 import { invoke as tauriInvoke } from '@tauri-apps/api/core';
 import { mockEmit } from './events';
 import { mockKeyboard } from './keyboardMocks';
+import { language, told } from '../lang/say';
 
 const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 const useMock = typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('mockBridge');
@@ -34,6 +35,25 @@ export class BridgeError extends Error {
   }
 }
 
+/** Commands whose answers have texts to read, and where in them. Names of files and programs stay as they are. */
+const WITH_TEXTS = /^(debloat_(list|presets|plan|status|applied|apply|revert)|visual_effects_get|drivers_(fix|history|backups|scan|last_scan|install|display_status|backup_restore|rollback)|repair_system|drive_check|game_components(_install)?|programs_(check|last|update)|updater_\w+|memory_integrity|transfer_open|widgets_status|clean_execute)$/;
+const TEXT_FIELDS = /^(name|title|label|description|hint|detail|details|message|error|reason|summary|note|warning|problem|risk)$/;
+
+function translated<T>(command: string, answer: T): T {
+  if (language() === 'en' || !WITH_TEXTS.test(command)) return answer;
+  const walk = (value: unknown, field: string): unknown => {
+    if (typeof value === 'string') {
+      // “Light” is also the name of a colour mode.
+      if (command === 'debloat_presets' && field === 'label' && value === 'Light') return told('Light (preset)');
+      return TEXT_FIELDS.test(field) ? told(value) : value;
+    }
+    if (Array.isArray(value)) return value.map((item) => walk(item, field));
+    if (value === null || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, walk(item, key)]));
+  };
+  return walk(answer, '') as T;
+}
+
 let answersDue = 0;
 
 /** Whether a backend call has not answered yet (a scan, an installation, ...). */
@@ -47,14 +67,14 @@ export function callsAreRunning(): boolean {
  */
 export async function invoke<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   if (useMock) {
-    return mockInvoke<T>(command, args);
+    return translated(command, await mockInvoke<T>(command, args));
   }
   if (!isTauri) {
     throw new BridgeError('E_NO_BRIDGE', 'The application bridge is unavailable outside the desktop app.');
   }
   answersDue += 1;
   try {
-    return await tauriInvoke<T>(command, args);
+    return translated(command, await tauriInvoke<T>(command, args));
   } catch (error) {
     throw new BridgeError('E_INVOKE', typeof error === 'string' ? error : String(error));
   } finally {
@@ -230,6 +250,39 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
       return null as T;
     case 'quarantine_purge_count':
       return 0 as T;
+    case 'repair_system':
+      await new Promise((done) => setTimeout(done, 800));
+      return [
+        { label: 'Windows component store', outcome: 'fine', detail: 'Nothing is damaged.' },
+        { label: 'System files', outcome: 'repaired', detail: 'Damaged files were found and replaced.' },
+      ] as T;
+    case 'drive_check':
+      return { label: 'Drive C:', outcome: 'fine', detail: 'No errors were found.' } as T;
+    case 'drive_optimize':
+    case 'drive_repair_later':
+    case 'memory_test_open':
+    case 'windows_security_open':
+    case 'firewall_restore':
+    case 'wake_task_set':
+    case 'transfer_save':
+    case 'transfer_open':
+    case 'firewall_backup':
+      return null as T;
+    case 'memory_integrity':
+      return true as T;
+    case 'hibernation_get':
+    case 'hibernation_set':
+    case 'hibernation_menu':
+      return { supported: true, on: true, fileBytes: 6.8 * 1024 ** 3, fastStartup: true, inMenu: false } as T;
+    case 'wake_tasks':
+      return [
+        { path: '\\Backup\\Nightly backup', name: 'Nightly backup', wakes: true, enabled: true },
+        { path: '\\Microsoft\\Windows\\Media Center\\Recording', name: 'Recording', wakes: false, enabled: true },
+      ] as T;
+    case 'battery_health':
+      return [{ name: 'SMP DELL 1VX1H93', design: 56000, full: 47230, cycles: 212 }] as T;
+    case 'battery_report':
+      return 'battery-report.html' as T;
     case 'app_is_elevated':
       return false as T;
     case 'power_plan_pinned':
@@ -395,6 +448,7 @@ function mockSettings() {  return {
     startWithWindows: false,
     alwaysStartAsAdmin: false,
     logLevel: 'info' as const,
+    language: new URLSearchParams(window.location.search).get('language') ?? 'en',
   };
 }
 

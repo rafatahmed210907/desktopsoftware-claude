@@ -48,6 +48,9 @@ pub struct AppSettings {
     pub start_with_windows: bool,
     pub always_start_as_admin: bool,
     pub log_level: String,
+    /// Code of the app's language, such as `fr`. Empty: somebody new, who is
+    /// asked first. Whoever has a file without it goes on in English.
+    pub language: String,
 }
 
 impl Default for AppSettings {
@@ -73,6 +76,7 @@ impl Default for AppSettings {
             start_with_windows: false,
             always_start_as_admin: false,
             log_level: "info".to_owned(),
+            language: "en".to_owned(),
         }
     }
 }
@@ -103,7 +107,11 @@ impl SettingsStore {
     /// Loads settings from disk, falling back to defaults if missing or invalid.
     pub fn load(app: &tauri::AppHandle) -> Result<Self, Box<dyn std::error::Error>> {
         let path = settings_path(app);
-        let settings = crate::store::read_settings::<AppSettings>(&path).migrated();
+        let new_here = !path.exists();
+        let mut settings = crate::store::read_settings::<AppSettings>(&path).migrated();
+        if new_here {
+            settings.language = String::new();
+        }
         Ok(Self {
             path,
             inner: Mutex::new(settings),
@@ -155,6 +163,7 @@ pub struct SettingsPatch {
     pub start_with_windows: Option<bool>,
     pub always_start_as_admin: Option<bool>,
     pub log_level: Option<String>,
+    pub language: Option<String>,
 }
 
 const THEMES: &[&str] = &[
@@ -165,6 +174,7 @@ const GLASS: &[&str] = &["off", "subtle", "normal", "vivid"];
 const MOTION: &[&str] = &["full", "reduced", "off"];
 const BACKDROPS: &[&str] = &["mica", "acrylic", "glass", "none"];
 const CHANNELS: &[&str] = &["stable", "beta", "off"];
+pub const LANGUAGES: &[&str] = &["en", "fr", "es", "de", "it", "pt", "ja", "ko", "zh-CN"];
 
 impl SettingsPatch {
     /// Rejects values the frontend could never offer, so a bad patch can't
@@ -189,6 +199,7 @@ impl SettingsPatch {
         check("motionLevel", self.motion_level.as_ref(), MOTION)?;
         check("backdrop", self.backdrop.as_ref(), BACKDROPS)?;
         check("updateChannel", self.update_channel.as_ref(), CHANNELS)?;
+        check("language", self.language.as_ref(), LANGUAGES)?;
         Ok(())
     }
 
@@ -218,6 +229,7 @@ impl SettingsPatch {
         set!(start_with_windows);
         set!(always_start_as_admin);
         set!(log_level);
+        set!(language);
     }
 }
 

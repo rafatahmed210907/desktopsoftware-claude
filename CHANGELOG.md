@@ -6,6 +6,55 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Your language**: the whole app in English, French, Spanish, German, Italian, Portuguese, Japanese, Korean or Chinese. It asks on the
+  very first start, and Settings > Language changes it at any time. The changelog, the setup, the updater and the uninstaller are still in
+  English. A word that sounds wrong? Please [tell us](https://github.com/rafatahmed210907/desktopsoftware-claude/issues).
+- **An editor for the widgets on the bar** (Widgets > Bar): click a widget and set its size, padding, spacing and corner radius with
+  sliders. The picture shows it while you slide, and your desktop changes when you save. Thanks to Soumesh-Kundu for the idea.
+- **Arrange quick settings** as on a phone: the pencil in the panel, or a right click on a tile, opens the edit mode. Drag a tile onto
+  another one to switch their places, take one away with the minus, make it large with its corner, and bring it back with *Add a tile*.
+  The app has the same list under Widgets > Bar. Thanks to jzzzb for the idea.
+- **Keyboard language** in quick settings, when Windows has more than one. Thanks to jzzzb.
+- **Scroll anywhere on the bar to change the volume**, with your own step and, if you like, only while Ctrl is held. A middle click on the
+  volume icon mutes. Each has its own switch under Widgets > Bar. Thanks to New-President for the idea.
+- **Repair Windows** (Driver Updater > Fix tools): DISM and SFC as one step, with its progress and a plain result. *Fix network failure* can
+  also reset the proxy of Windows and the firewall rules, which are backed up first. Thanks to New-President for all of this group.
+- **Check a drive for errors and optimize it** (Disks & health): CHKDSK while you work, a repair at the next restart if it finds something, and
+  TRIM or defragmentation, whichever fits the drive. The memory test of Windows and the state of memory integrity are there, too.
+- **Hibernation, tasks that wake the PC, and battery health** on the page of the power plans.
+- **More tweaks**: seconds on the taskbar clock, Aero Shake, Num Lock at sign-in, Game Mode and GPU scheduling, each with Revert.
+- **Seconds for the clock on the bar.**
+- **Move to another PC** (Settings): your tweaks, widget settings and power plan in one file, with a preview before anything changes. Your
+  name, accounts, calendars, notes and pictures are not in it.
+- **Quiet hours**: between two times of the day new notifications wait by themselves. By Cozmorry.
+- **Tips on the icons beside the clock**: the name of the network, the volume, the battery. By Cozmorry.
+- **Every icon beside the clock opens its own page**: network, sound, power, and a new one for the microphone, which says who is
+  listening and mutes all microphones with one switch.
+- **The panel of the performance overlay (Alt + W) has two tabs**, *Performance* and *Keyboard & mouse*, each with its own switch. The new
+  one sets size and place of the keys and the mouse, right over your game.
+- **Lyrics in the motion island** have their own switch on its page.
+
+### Changed
+
+- **The list of the widgets on the bar keeps its order** when you switch one on or off (Widgets > Bar), and the switches stand closer to
+  what they belong to.
+- A release can only be made from the branch `main`. Work on the next version, also that of contributors, comes together on a branch of
+  its own first.
+
+### Fixed
+
+- **Keys on the screen that stayed lit** after they were let go, above all while the PC was busy. They go out every time now.
+- **The processor load in the widgets was too high** on Windows 11 23H2, above all on laptops: 39 % where Windows says 15 %. It is measured
+  as the Task Manager does it now. Thanks to renzherebro.
+- **The bar no longer lies on the Windows taskbar** when you try the widgets beside it or don't let them replace it: it stands above it now.
+  A taskbar that comes back by itself is hidden again. Thanks to reasealf.
+- Wi-Fi without the location: Windows hides the networks around you then, but your saved ones are now there and can be joined, and
+  one click opens the full list of Windows.
+- The volume in the motion island is that of the player or browser that plays, also for Firefox and the media player of Windows, and
+  when it plays on another output.
+
 ## [1.6.2] - 2026-12-31
 
 Hotfix for 1.6.1, and a huge debloat of the app itself: it is much more lightweight now, with lots of fixes for its use of memory

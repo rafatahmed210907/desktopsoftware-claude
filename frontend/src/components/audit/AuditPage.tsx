@@ -1,3 +1,4 @@
+import { locale, decimal } from '../../lang/say';
 import { useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
 import { messageOf } from '../../lib/errors';
@@ -37,7 +38,7 @@ function humanBytes(value: number): string {
     size /= 1024;
     unit += 1;
   }
-  return unit === 0 ? `${size} B` : `${size.toFixed(1)} ${units[unit]}`;
+  return unit === 0 ? `${size} B` : `${decimal(size, 1)} ${units[unit]}`;
 }
 
 function humanizeDetail(detail: string): string {
@@ -118,7 +119,7 @@ export function AuditPage() {
               )}
               {entries?.map((entry) => (
                 <tr key={entry.id} className="whitespace-nowrap border-b border-border hover:bg-[var(--hover)]">
-                  <td className="p-3 text-muted">{new Date(entry.atMs).toLocaleString()}</td>
+                  <td className="p-3 text-muted">{new Date(entry.atMs).toLocaleString(locale())}</td>
                   <td className="p-3 font-mono">{entry.operation}</td>
                   <td className="p-3 text-muted">{entry.phase}</td>
                   <td className="p-3 text-muted">{entry.privilege}</td>

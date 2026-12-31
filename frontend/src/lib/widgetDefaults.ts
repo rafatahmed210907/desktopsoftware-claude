@@ -7,10 +7,12 @@ const card = (kind: DeskKind, lock: boolean, anchor: DeskAnchor, x: number, y: n
 /** What the widgets start with; the same as in core_widgets (options.rs). For the browser preview and tests. */
 export const WIDGET_DEFAULTS: WidgetOptions = {
   theme: 'auto', glass: 'live', accent: '', glassApps: ['explorer', 'settings', 'menus', 'notepad', 'calculator', 'terminal'], glassMotion: false, glassBehind: 'wallpaper', shadow: true, shadowStrength: 1, noteIsland: false, noteIslandSize: 'auto', noteIslandOn: 'active', noteIslandSpeed: 'smooth', glassText: 'balanced', motion: 'springy', size: 'normal',
-  showPill: true, showWeather: true, showQuick: true, showClock: true,
-  edge: 'bottom', startAt: 'apps', hide: 'never', iconSize: 26, barGlass: 'maximised', barGlassStrength: 1, barColour: 'app', startIcon: '', windowsStart: false, barColourStrength: 1, appsInMiddle: true, atEdges: false, shrink: false, trayAuto: true, trayFolded: false, gauges: ['cpu', 'memory', 'disk'], allScreens: true, screensOff: [], floatingPanels: false, magnify: true,
+  showPill: true, showWeather: true, showQuick: true, showClock: true, clockSeconds: false,
+  edge: 'bottom', startAt: 'apps', hide: 'never', iconSize: 26, barGlass: 'maximised', barGlassStrength: 1, barColour: 'app', startIcon: '', windowsStart: false, barColourStrength: 1, appsInMiddle: true, atEdges: false, shrink: false, trayAuto: true, trayFolded: false, gauges: ['cpu', 'memory', 'disk'],
+  quickTiles: ['wifi', 'bluetooth', 'sound', 'power', 'quiet', 'focus', 'theme', 'screenshot', 'picker', 'night-light', 'displays', 'accessibility', 'keyboard'], quickTilesOff: [], wheelVolume: true, middleMutes: true, wheelEverywhere: true, wheelStep: 2, wheelCtrl: false,
+  allScreens: true, screensOff: [], floatingPanels: false, magnify: true,
   islands: ['disk', 'memory', 'search', 'pill', 'apps', 'cpu', 'downloads', 'voice', 'tray', 'status', 'ai', 'steam', 'show-desktop'],
-  combine: false, groups: [['disk', 'memory', 'cpu']],
+  combine: false, groups: [['disk', 'memory', 'cpu']], forms: {},
   music: true, timer: true, stash: true, todo: true, notifications: true, calendar: true,
   replaceTaskbar: true, winKey: true, altTab: true, switcherStyle: 'grid', switcherReflections: true, clipboardKey: true, clipboardHistory: true, skipSecrets: true,
   glassExcept: [], glassAlso: [], language: 'auto', name: '', clock: 'auto', weekStartsMonday: true, volumeKeys: true, stepAside: true, tint: 0.62, font: '', speed: 'normal',

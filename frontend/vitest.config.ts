@@ -1,8 +1,9 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { texts } from './lang/texts.mjs';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [texts(import.meta.dirname), react()],
   // The in-app changelog imports the repository's CHANGELOG.md (../).
   server: { fs: { allow: ['..'] } },
   test: {

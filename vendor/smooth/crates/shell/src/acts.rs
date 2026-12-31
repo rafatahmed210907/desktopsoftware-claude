@@ -453,6 +453,20 @@ impl App {
             Act::Device(id, connect) => {
                 let _ = self.to.net.send(net::Cmd::Ask(id, connect));
             }
+            Act::MuteMicrophones(on) => {
+                self.st.sound.quiet = Some(on);
+                let _ = self.to.audio.send(smooth_platform::audio::Cmd::MuteMicrophones(on));
+                self.dirty |= topic::SOUND;
+            }
+            Act::Keyboard(n) => {
+                if let Some(k) = self.st.keyboards.0.get(n).cloned() {
+                    self.st.keyboards.1 = Some(n);
+                    self.dirty |= topic::VIEW;
+                    if !self.run.hands_off {
+                        smooth_platform::keyboards::choose(k, vec![self.before(), smooth_platform::wins::foreground()]);
+                    }
+                }
+            }
             Act::Display(show) => {
                 self.st.displays.0 = Some(show);
                 self.dirty |= topic::VIEW;

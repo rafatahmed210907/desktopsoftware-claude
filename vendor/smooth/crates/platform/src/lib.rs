@@ -27,6 +27,7 @@ mod headset;
 pub mod hotspot;
 pub mod idle;
 pub mod image;
+pub mod keyboards;
 pub mod keys;
 pub mod livewall;
 pub mod lockscreen;

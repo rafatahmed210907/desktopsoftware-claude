@@ -1,3 +1,4 @@
+import { decimal } from '../lang/say';
 import type { Tone } from '../components/ui/tone';
 import type { DiskInfo } from '../types/metrics';
 import type { ViewId } from '../types/models';
@@ -55,7 +56,7 @@ function gradeFor(score: number): HealthGrade {
 }
 
 function formatGb(bytes: number): string {
-  return bytes >= GB ? `${(bytes / GB).toFixed(1)} GB` : `${Math.round(bytes / MB)} MB`;
+  return bytes >= GB ? `${decimal(bytes / GB, 1)} GB` : `${Math.round(bytes / MB)} MB`;
 }
 
 /**

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ViewId } from '../../types/models';
 import { PLACES } from './places';
 
-const sources = import.meta.glob<string>(['../drivers/*.tsx', '../widgets/*.{ts,tsx}', '../settings/*.tsx', '../displaycolor/*.{ts,tsx}', '../keyboard/*.tsx', '../../keyboard/*.tsx', '../../../../crates/core-drivers/src/components.rs'], {
+const sources = import.meta.glob<string>(['../drivers/*.tsx', '../widgets/*.{ts,tsx}', '../settings/*.tsx', '../disks/*.tsx', '../power/*.tsx', '../displaycolor/*.{ts,tsx}', '../keyboard/*.tsx', '../../keyboard/*.tsx', '../../../../crates/core-drivers/src/components.rs'], {
   query: '?raw',
   import: 'default',
   eager: true,
@@ -12,7 +12,9 @@ const sources = import.meta.glob<string>(['../drivers/*.tsx', '../widgets/*.{ts,
 const FILES: Partial<Record<ViewId, string[]>> = {
   driverScan: ['DriverScanPage.tsx', 'HardwareOverview.tsx', 'MakerUpdates.tsx'],
   programs: ['ProgramsPage.tsx', 'GearCard.tsx'],
-  driverTools: ['DriverToolsPage.tsx'],
+  driverTools: ['DriverToolsPage.tsx', 'RepairWindowsCard.tsx'],
+  disks: ['DriveTools.tsx', 'WindowsChecks.tsx'],
+  power: ['SleepCards.tsx'],
   driverBackup: ['DriverBackupPage.tsx'],
   driverHistory: ['DriverHistoryPage.tsx'],
   driverComponents: ['components.rs'],
@@ -20,7 +22,7 @@ const FILES: Partial<Record<ViewId, string[]>> = {
   widgetInside: ['features.ts'],
   displayColor: ['controls.ts', 'DisplayColorPage.tsx', 'Presets.tsx', 'Preview.tsx', 'MonitorPicker.tsx'],
   keyboard: ['KeyboardPage.tsx', 'KeyPicker.tsx'],
-  settings: ['SettingsPage.tsx'],
+  settings: ['SettingsPage.tsx', 'TransferRows.tsx'],
 };
 
 describe('places the search knows', () => {

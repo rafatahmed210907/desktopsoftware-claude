@@ -50,7 +50,7 @@ export function StartupPage() {
     setError(null);
     try {
       await invoke('startup_set', { id: entry.id, enabled: !entry.enabled });
-      notify('medium', `${entry.name} ${entry.enabled ? 'no longer starts' : 'starts'} with Windows`);
+      notify('medium', entry.enabled ? `${entry.name} no longer starts with Windows` : `${entry.name} starts with Windows`);
       refresh();
     } catch (err) {
       setError(messageOf(err));

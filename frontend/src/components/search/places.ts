@@ -23,7 +23,8 @@ const DRIVERS: Place[] = [
   ]),
   ...on('driverTools', [
     ['Fix no sound', 'audio speaker headphones muted driver'],
-    ['Fix network failure', 'internet wifi ethernet dns winsock tcp ip reset'],
+    ['Fix network failure', 'internet wifi ethernet dns winsock tcp ip reset proxy firewall rules'],
+    ['Repair system files', 'dism sfc scannow restorehealth corrupt damaged windows repair crash'],
     ['Fix device errors', 'problem code unknown device restart'],
     ['Fix bad resolution', 'display monitor screen graphics blurry'],
     ['Clean invalid device data', 'ghost disconnected old devices remove'],
@@ -106,7 +107,22 @@ const SETTINGS: Place[] = on('settings', [
   ['Start with Windows', 'autostart sign in boot launch'],
   ['Desktop notifications', 'toast alerts'],
   ...(STORE ? [] : ADMIN),
+  ['Export settings', 'move another pc save file backup tweaks widgets'],
+  ['Import settings', 'move another pc open file restore tweaks widgets'],
   ['Credits', 'fursonek smooth raphire thanks license'],
 ]);
 
-export const PLACES: Place[] = [...DRIVERS, ...COMPONENTS, ...WIDGETS, ...COLOURS, ...KEYS, ...SETTINGS].filter((place) => isHere(place.view));
+/** What Windows does on the pages for drives and power. */
+const CARE: Place[] = [
+  ...on('disks', [
+    ['Memory test', 'ram diagnostic mdsched faulty memory crash blue screen'],
+    ['Memory integrity', 'hvci vbs core isolation virtualization security games'],
+    ...(STORE ? [] : ([['Check for errors', 'chkdsk scan repair file system drive'], ['Optimize', 'trim defrag defragment ssd hdd drive']] as [string, string][])),
+  ]),
+  ...on('power', [
+    ...(STORE ? [] : ([['Hibernation', 'hiberfil.sys hibernate fast startup space'], ['Tasks that wake the PC', 'wake timer sleep scheduled turns on by itself night']] as [string, string][])),
+    ['Battery health', 'laptop capacity charge cycles wear report'],
+  ]),
+];
+
+export const PLACES: Place[] = [...DRIVERS, ...CARE, ...COMPONENTS, ...WIDGETS, ...COLOURS, ...KEYS, ...SETTINGS].filter((place) => isHere(place.view));

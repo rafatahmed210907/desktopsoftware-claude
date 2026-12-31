@@ -800,7 +800,12 @@ fn record_fix(app: &AppHandle, report: &FixReport) {
 
 /// Runs a hot fix: "sound", "network" or "rescan".
 #[tauri::command]
-pub async fn drivers_fix(app: AppHandle, tool: String) -> Result<FixReport, String> {
+pub async fn drivers_fix(
+    app: AppHandle,
+    tool: String,
+    proxy: Option<bool>,
+    firewall: Option<bool>,
+) -> Result<FixReport, String> {
     require_admin("This fix")?;
     jobs::blocking(move || {
         let job = app
@@ -810,7 +815,14 @@ pub async fn drivers_fix(app: AppHandle, tool: String) -> Result<FixReport, Stri
         let devices = inventory::list_devices().unwrap_or_default();
         let report = match tool.as_str() {
             "sound" => fixes::fix_no_sound(&devices),
-            "network" => fixes::fix_network(&devices),
+            "network" => {
+                let firewall = firewall
+                    .unwrap_or(false)
+                    .then(|| super::care::new_firewall_backup(&app))
+                    .transpose()?;
+                let proxy = proxy.unwrap_or(false);
+                fixes::fix_network(&devices, &fixes::NetworkExtras { proxy, firewall })
+            }
             "rescan" => fixes::rescan_devices(),
             _ => return Err("Unknown fix.".into()),
         };

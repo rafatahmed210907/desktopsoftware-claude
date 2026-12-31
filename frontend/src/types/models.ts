@@ -5,6 +5,8 @@ export type MotionLevel = 'full' | 'reduced' | 'off';
 export type BackdropKind = 'mica' | 'acrylic' | 'glass' | 'none';
 
 export interface AppSettings {
+  /** Code of the language; empty until somebody new has chosen one. */
+  language: string;
   theme: ThemeName;
   mode: ColorMode;
   glassIntensity: GlassIntensity;

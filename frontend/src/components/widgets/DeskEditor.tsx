@@ -1,3 +1,4 @@
+import { locale } from '../../lang/say';
 import { ExternalLink, FolderOpen, LockKeyhole, Monitor, Move, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent, ReactNode } from 'react';
@@ -86,8 +87,8 @@ function WindowsClock() {
   const now = new Date();
   return (
     <div className="pointer-events-none absolute left-1/2 top-[9%] -translate-x-1/2 rounded-[1cqw] border border-dashed px-[2.5cqw] py-[0.8cqw] text-center" style={{ borderColor: 'var(--hud-white)', color: 'var(--hud-white)', textShadow: 'var(--elev-1)' }}>
-      <p className="font-display font-semibold leading-none" style={{ fontSize: '7cqw' }}>{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</p>
-      <p className="mt-[0.6cqw]" style={{ fontSize: '1.5cqw' }}>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+      <p className="font-display font-semibold leading-none" style={{ fontSize: '7cqw' }}>{now.toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}</p>
+      <p className="mt-[0.6cqw]" style={{ fontSize: '1.5cqw' }}>{now.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       <p style={{ fontSize: '1.05cqw' }}>This clock belongs to Windows</p>
     </div>
   );
@@ -349,7 +350,7 @@ export function DeskEditor({ options }: { options: WidgetOptions }) {
       </div>
       <ConfirmDialog
         open={asking !== null}
-        title={`Remove this ${asking === null ? 'card' : kindInfo(items[asking]?.kind ?? 'note').label.toLowerCase()}?`}
+        title={asking === null ? 'Remove this card?' : `Remove “${kindInfo(items[asking]?.kind ?? 'note').label}”?`}
         body="What is written on it goes, too. “Undo last change” brings it back until you close the app."
         confirmLabel="Remove" tone="danger"
         onCancel={() => setAsking(null)}

@@ -10,6 +10,7 @@ import type { WidgetOptions } from '../../types/widgets';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Display';
 import { GlassCard } from '../ui/GlassCard';
+import { BarEditor } from './BarEditor';
 import { DesktopPreview } from './DesktopPreview';
 import { NotchPreview } from './NotchPreview';
 import { useRendering } from './rendering';
@@ -22,9 +23,12 @@ import { WidgetTile } from './WidgetTile';
 function GroupCard({ group, options, blocked = false, className }: { group: SettingGroup; options: WidgetOptions; blocked?: boolean; className?: string }) {
   return (
     <GlassCard title={group.title} {...(group.hint ? { subtitle: group.hint } : {})} className={cn(className)}>
-      <div className="flex flex-col divide-y divide-[var(--border)]">
-        {group.settings.map((setting) => (
-          <SettingRow key={setting.title} setting={setting} options={options} blocked={blocked} />
+      {/* Across the whole page a switch would stand far from its text, so there are two columns then. */}
+      <div className={group.wide ? 'grid grid-cols-1 gap-x-12 xl:grid-cols-2' : 'flex flex-col'}>
+        {group.settings.map((setting, index) => (
+          <div key={setting.title} className={cn('border-[var(--border)]', index > 0 && 'border-t', group.wide && index === 1 && !setting.wide && 'xl:border-t-0', group.wide && setting.wide && 'xl:col-span-2')}>
+            <SettingRow setting={setting} options={options} blocked={blocked} />
+          </div>
         ))}
       </div>
     </GlassCard>
@@ -57,7 +61,6 @@ function HomePreview({ options }: { options: WidgetOptions }) {
 
 /** What the page changes, as it looks: across the page, or beside the options. */
 const PREVIEWS: Partial<Record<ViewId, { beside: boolean; show: (options: WidgetOptions) => ReactNode }>> = {
-  widgetBar: { beside: false, show: (options) => <DesktopPreview options={options} panels={false} /> },
   widgetLook: { beside: true, show: (options) => <DesktopPreview options={options} /> },
   widgetPanels: { beside: true, show: (options) => <HomePreview options={options} /> },
   widgetNotch: { beside: true, show: (options) => <NotchPreview options={options} /> },
@@ -69,7 +72,7 @@ function Page({ view, options }: { view: ViewId; options: WidgetOptions }) {
   const block = view === 'widgetWindows' ? glassBlock : null;
   const groups = SETTING_PAGES.find((page) => page.view === view)?.groups ?? [];
   const preview = PREVIEWS[view];
-  const picture = preview && (
+  const picture = view === 'widgetBar' ? <BarEditor options={options} /> : preview && (
     <GlassCard padded={false} className={cn('p-2.5', preview.beside && 'xl:sticky xl:top-[60px] xl:col-span-5')}>
       {preview.show(options)}
       <p className="px-2 pb-0.5 pt-2 text-[11.5px] text-muted">{running ? 'Your desktop changes right away, too.' : 'Used when you turn the widgets on.'}</p>

@@ -7,13 +7,16 @@
 //! to an explicit error (never a silent success) when the OS refuses.
 
 pub mod autostart;
+pub mod dialog;
 pub mod displays;
 pub mod elevated_start;
 pub mod elevation;
 pub mod os;
 pub mod package;
 pub mod power_plans;
+pub mod repair;
 pub mod restore_point;
+pub mod sleep;
 pub mod startup;
 pub mod tray_visibility;
 pub mod user_process;

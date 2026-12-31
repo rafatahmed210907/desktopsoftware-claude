@@ -29,6 +29,8 @@ enum Kind {
     Islands,
     /// Lists of islands, each in one of them at most.
     Groups,
+    /// How an island differs from the others: its size, the room in it and its corners. None does by default.
+    Forms,
     GlassApps,
     /// Who is watched for downloads; all of them by default.
     DownloadSources,
@@ -36,6 +38,10 @@ enum Kind {
     Activities,
     /// The bars of the task manager widget, in their order; without the graphics card by default.
     Gauges,
+    /// The tiles of quick settings, in their order. What is missing follows behind.
+    Tiles,
+    /// Some of them, none by default.
+    TilesOff,
     /// Free text of at most so many characters; empty by default.
     Text(usize),
     /// Default, smallest and largest value.
@@ -182,6 +188,19 @@ const FIELDS: &[Field] = &[
     // Ours: only their number in quick settings; the bars of the task manager.
     field("trayFolded", "bar", "tray_folded", Kind::Switch(false)),
     field("gauges", "bar", "gauges", Kind::Gauges),
+    // Ours: the tiles of quick settings, the first four of them large.
+    field("wheelVolume", "bar", "wheel_volume", Kind::Switch(true)),
+    field("middleMutes", "bar", "middle_mutes", Kind::Switch(true)),
+    field(
+        "wheelEverywhere",
+        "bar",
+        "wheel_everywhere",
+        Kind::Switch(true),
+    ),
+    field("wheelStep", "bar", "wheel_step", Kind::Whole(2, 1, 10)),
+    field("wheelCtrl", "bar", "wheel_ctrl", Kind::Switch(false)),
+    field("quickTiles", "bar", "tiles", Kind::Tiles),
+    field("quickTilesOff", "bar", "tiles_off", Kind::TilesOff),
     field("allScreens", "bar", "all_screens", Kind::Switch(true)),
     // Ours: of all screens, those that keep the taskbar of Windows.
     field(
@@ -203,9 +222,11 @@ const FIELDS: &[Field] = &[
     field("showWeather", "bar", "show_weather", Kind::Switch(true)),
     field("showQuick", "bar", "show_quick", Kind::Switch(true)),
     field("showClock", "bar", "show_clock", Kind::Switch(true)),
+    field("clockSeconds", "bar", "clock_seconds", Kind::Switch(false)),
     // Ours: several islands in one.
     field("combine", "bar", "combine", Kind::Switch(false)),
     field("groups", "bar", "groups", Kind::Groups),
+    field("forms", "bar", "forms", Kind::Forms),
     field("music", "home", "media", Kind::Switch(true)),
     field("lyrics", "home", "lyrics", Kind::Switch(false)),
     field("timer", "home", "timer", Kind::Switch(true)),
@@ -543,8 +564,23 @@ const ISLANDS: &[&str] = &[
     "music",
     "gpu",
 ];
-/// What the motion island can show.
 const GAUGES: &[&str] = &["cpu", "memory", "disk", "gpu"];
+const TILES: &[&str] = &[
+    "wifi",
+    "bluetooth",
+    "sound",
+    "power",
+    "quiet",
+    "focus",
+    "theme",
+    "screenshot",
+    "picker",
+    "night-light",
+    "displays",
+    "accessibility",
+    "keyboard",
+];
+/// What the motion island can show.
 const ACTIVITIES: &[&str] = &[
     "calls",
     "voice",
@@ -609,6 +645,22 @@ const DEFAULT_ISLANDS: &[&str] = &[
 /// The first pill that is combined.
 const DEFAULT_GROUP: &[&str] = &["disk", "memory", "cpu"];
 const GROUPS_MAX: usize = 4;
+/// What the form of an island is made of: its name, the default, the least and
+/// the most. The same limits as in the widgets (`smooth_core::config::Form`).
+const FORM: &[(&str, f64, f64, f64)] = &[
+    ("scale", 1.0, 0.75, 1.3),
+    ("padding", 0.0, -4.0, 24.0),
+    ("spacing", 0.0, -4.0, 16.0),
+    ("corners", 1.0, 0.0, 1.0),
+];
+
+/// The pill is higher than the others to begin with, so it grows less.
+fn form_most(island: &str, part: &str, most: f64) -> f64 {
+    match (island, part) {
+        ("pill", "scale") => 1.15,
+        _ => most,
+    }
+}
 /// Smooth puts these back by itself when they are missing.
 const FIXED_ISLANDS: &[&str] = &["status", "pill", "apps"];
 
@@ -641,10 +693,13 @@ impl Kind {
             Kind::IconSize => json!(DEFAULT_ICON_SIZE),
             Kind::Islands => json!(DEFAULT_ISLANDS),
             Kind::Groups => json!([DEFAULT_GROUP]),
+            Kind::Forms => json!({}),
             Kind::GlassApps => json!(DEFAULT_GLASS),
             Kind::DownloadSources => json!(DOWNLOAD_SOURCES),
             Kind::Activities => json!(ACTIVITIES),
             Kind::Gauges => json!(GAUGES[..3]),
+            Kind::Tiles => json!(TILES),
+            Kind::TilesOff => json!([]),
             Kind::Text(_) => json!(""),
             Kind::Whole(default, ..) => json!(default),
             Kind::Share(default, ..) => json!(default),
@@ -711,12 +766,31 @@ impl Kind {
                 })
                 .collect::<Option<Vec<_>>>()
                 .map(Json::from),
+            Kind::Forms => {
+                let islands = item.as_table_like()?.iter();
+                let form = |island: &str, form: &Item| -> Map<String, Json> {
+                    let of = |(name, own, least, most): &(&str, f64, f64, f64)| {
+                        let said = form.get(name).and_then(number).unwrap_or(*own);
+                        let said = (said.clamp(*least, form_most(island, name, *most)) * 100.0)
+                            .round()
+                            / 100.0;
+                        ((*name).to_owned(), json!(said))
+                    };
+                    FORM.iter().map(of).collect()
+                };
+                let all = islands
+                    .filter(|(name, _)| ISLANDS.contains(name))
+                    .map(|(name, item)| (name.to_owned(), Json::from(form(name, item))));
+                Some(Json::from(all.collect::<Map<_, _>>()))
+            }
             // What a newer version added is passed on as it is.
             Kind::Islands
             | Kind::GlassApps
             | Kind::DownloadSources
             | Kind::Activities
             | Kind::Gauges
+            | Kind::Tiles
+            | Kind::TilesOff
             | Kind::List(_) => item
                 .as_array()?
                 .iter()
@@ -820,14 +894,47 @@ impl Kind {
                 }
                 value(all)
             }
+            Kind::Forms => {
+                let mut all = Table::new();
+                for (island, form) in new.as_object()? {
+                    let mut own = Table::new();
+                    let known = |name: &String| FORM.iter().any(|part| part.0 == name);
+                    if !ISLANDS.contains(&island.as_str()) || !form.as_object()?.keys().all(known) {
+                        return None;
+                    }
+                    for (name, default, least, most) in FORM {
+                        let most = form_most(island, name, *most);
+                        let Some(said) = form.get(name) else { continue };
+                        let said = said.as_f64().filter(|n| (*least..=most).contains(n))?;
+                        if said != *default {
+                            own.insert(name, value(said));
+                        }
+                    }
+                    // One that looks like all the others needs no word.
+                    if !own.is_empty() {
+                        all.insert(island, Item::Table(own));
+                    }
+                }
+                all.set_implicit(true);
+                Item::Table(all)
+            }
             Kind::GlassApps => names(new, GLASS_APPS)?,
             Kind::DownloadSources => names(new, DOWNLOAD_SOURCES)?,
             Kind::Activities => names(new, ACTIVITIES)?,
             // Without any of them there would be nothing to click on.
             Kind::Gauges if new.as_array()?.is_empty() => return None,
             Kind::Gauges => names(new, GAUGES)?,
+            Kind::Tiles | Kind::TilesOff => names(new, TILES)?,
         })
     }
+}
+
+/// A number, however it is written.
+fn number(item: &Item) -> Option<f64> {
+    let whole = item.as_integer().map(|number| number as f64);
+    item.as_float()
+        .or(whole)
+        .filter(|number| number.is_finite())
 }
 
 /// A list of known names, each once.
@@ -874,6 +981,9 @@ pub fn same(now: Option<&Json>, given: &Json) -> bool {
             // The widgets keep some of them with less precision.
             let near = |(a, b): (f64, f64)| (a - b).abs() < 0.005;
             a.as_f64().zip(b.as_f64()).is_some_and(near)
+        }
+        (Some(Json::Object(a)), Json::Object(b)) => {
+            a.len() == b.len() && b.iter().all(|(name, value)| same(a.get(name), value))
         }
         (now, given) => now == Some(given),
     }
@@ -1004,6 +1114,38 @@ pub fn write(path: &Path, patch: &Map<String, Json>) -> Result<(), WidgetError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_widget_has_a_form_of_its_own() {
+        let text = "[bar]\nicon_size = 30.0\n\n[bar.forms.pill]\nscale = 1.3\n\n[bar.forms.moon]\nscale = 1.1\n";
+        let scratch = Scratch::new("forms", Some(text));
+        let forms = || read(&scratch.file()).unwrap()["forms"].clone();
+        let whole = |scale: f64, padding: f64, spacing: f64, corners: f64| json!({ "scale": scale, "padding": padding, "spacing": spacing, "corners": corners });
+        assert_eq!(forms(), json!({ "pill": whole(1.15, 0.0, 0.0, 1.0) }));
+        let new = json!({ "cpu": whole(0.9, 6.0, -2.0, 0.4), "apps": whole(1.0, 0.0, 0.0, 1.0) });
+        write(&scratch.file(), &patch(json!({ "forms": new }))).unwrap();
+        assert_eq!(forms(), json!({ "cpu": whole(0.9, 6.0, -2.0, 0.4) }));
+        let file = std::fs::read_to_string(scratch.file()).unwrap();
+        assert!(
+            file.contains("[bar.forms.cpu]") && file.contains("icon_size = 30.0"),
+            "{file}"
+        );
+        for wrong in [
+            json!({ "cpu": { "scale": 2.0 } }),
+            json!({ "pill": { "scale": 1.2 } }),
+            json!({ "cpu": { "colour": 1.0 } }),
+            json!({ "moon": {} }),
+            json!([]),
+        ] {
+            assert!(write(&scratch.file(), &patch(json!({ "forms": wrong }))).is_err());
+        }
+        write(&scratch.file(), &patch(json!({ "forms": {} }))).unwrap();
+        assert!(
+            !std::fs::read_to_string(scratch.file())
+                .unwrap()
+                .contains("forms")
+        );
+    }
 
     struct Scratch(std::path::PathBuf);
 
@@ -1245,6 +1387,14 @@ mod tests {
         assert!(!same(Some(&json!(26.0)), &json!(24)));
         assert!(same(Some(&json!(["cpu"])), &json!(["cpu"])));
         assert!(!same(None, &json!(true)));
+        let form =
+            |scale: f64, spacing: Json| json!({ "cpu": { "scale": scale, "spacing": spacing } });
+        assert!(same(
+            Some(&form(1.1, json!(4.0))),
+            &form(1.1000000238, json!(4))
+        ));
+        assert!(!same(Some(&form(1.1, json!(4.0))), &form(1.2, json!(4))));
+        assert!(!same(Some(&json!({})), &form(1.1, json!(4))));
         assert!(same(Some(&json!(0.62)), &json!(0.6200000047683716)));
         assert!(!same(Some(&json!(0.62)), &json!(0.7)));
     }

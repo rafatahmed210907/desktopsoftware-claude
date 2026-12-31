@@ -1283,9 +1283,17 @@ fn day_tall(ui: &mut Ui, mut a: Rect) {
 }
 
 /// Utility: what the player is allowed to be as loud as. Without a sound of its own to be found it is that of the PC.
+/// Some players tell a name that says nothing; then the window with that name says which program it is, or it is the only
+/// one that can be heard.
 fn sound_of<'a>(st: &'a State, app: &str) -> Option<&'a smooth_platform::audio::Session> {
-    let mut own = st.sound.sessions.iter().filter(|s| s.is_of(app));
-    own.clone().find(|s| s.playing).or_else(|| own.next())
+    let all = || st.sound.sessions.iter().filter(|s| !s.exe.is_empty());
+    let exe = st.wins.iter().find(|w| !app.is_empty() && w.aumid == app).map(|w| w.exe.as_str());
+    let own = || all().filter(|s| s.is_of(app) || exe.is_some_and(|e| e.eq_ignore_ascii_case(&s.exe)));
+    if let Some(s) = own().find(|s| s.playing).or_else(|| own().next()) {
+        return Some(s);
+    }
+    let mut heard = all().filter(|s| s.playing);
+    heard.next().filter(|_| heard.next().is_none() && track(st).is_some_and(|t| t.playing))
 }
 /// How loud the player is, with a button to mute it.
 pub fn loud(ui: &mut Ui, a: Rect, app: &str, tint: Color) {

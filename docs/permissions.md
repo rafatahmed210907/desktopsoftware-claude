@@ -30,6 +30,13 @@ Privilege levels:
 | Remove provisioned Appx | L1 | Often reinstall | Typed confirmation |
 | HKCU customization tweaks | L0 | Yes | Hive backup |
 | HKLM tweaks / services | L1 | Yes | Hive backup, typed confirmation |
+| Repair Windows (DISM, SFC) | L1 | No | The tools of Windows, with fixed arguments; Windows may load files from Windows Update |
+| Check a drive (CHKDSK) | L1 | No | Reads only while you work; a repair waits for the next restart and only after you confirm it |
+| Optimize a drive (TRIM, defragmentation) | L1 | n/a | Whichever Windows has for the kind of drive |
+| Reset the proxy and the firewall rules (Fix network failure) | L1 | Firewall: yes | Only if you tick it; the rules are exported to a file first |
+| Hibernation, tasks that wake the PC | L1 | Yes | `powercfg` and the Task Scheduler |
+| Battery health | L0 | n/a | The battery report of Windows, read and deleted |
+| Move settings to another PC | L0/L1 | Yes | One file you save yourself; a preview first, and each tweak goes through the same backup as in Debloat |
 | Disable Defender / security policy | **L2** | — | **Never implemented** |
 
 > This table is maintained by hand today and will be generated from operation IDs

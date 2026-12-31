@@ -1,12 +1,12 @@
 import { Keyboard } from 'lucide-react';
-import { useCallback, useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect } from 'react';
 import { KeyPicker } from '../../keyboard/KeyPicker';
 import { KeyboardLive } from '../../keyboard/KeyboardLive';
 import { KeyboardPreview } from '../../keyboard/KeyboardPreview';
 import { PRESSED } from '../../keyboard/looks';
 import { areaOf, pixelsOf, targets, WHOLE } from '../../keyboard/monitors';
 import { ScreensPicker } from '../../keyboard/ScreensPicker';
-import { SIZE_MAX, SIZE_MIN } from '../../keyboard/size';
+import { Row, SizeAndPlace } from '../../keyboard/SizeAndPlace';
 import type { KeyboardMonitor, KeyboardSettings, PressedColor } from '../../keyboard/types';
 import { useKeyboardSettings } from '../../keyboard/useKeyboardSettings';
 import { usePresses } from '../../keyboard/usePresses';
@@ -29,52 +29,6 @@ const COLOURS: { value: PressedColor; label: string }[] = [
   { value: 'cyan', label: 'Cyan' },
   { value: 'yellow', label: 'Yellow' },
 ];
-
-const POSITIONS: { label: string; x: number; y: number }[] = [
-  { label: 'Top left', x: 2, y: 4 },
-  { label: 'Top center', x: 50, y: 4 },
-  { label: 'Top right', x: 98, y: 4 },
-  { label: 'Bottom left', x: 2, y: 96 },
-  { label: 'Bottom center', x: 50, y: 96 },
-  { label: 'Bottom right', x: 98, y: 96 },
-];
-
-function Row({ label, hint, children }: { label: string; hint?: string | undefined; children: ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <span className="text-[12.5px] text-muted">
-        {label}
-        {hint && <span className="block text-[11px] text-faint">{hint}</span>}
-      </span>
-      {children}
-    </div>
-  );
-}
-
-/** The corner or edge buttons of one piece. */
-function Spots({ x, y, onPick }: { x: number; y: number; onPick: (x: number, y: number) => void }) {
-  return (
-    <div className="grid grid-cols-3 gap-1.5">
-      {POSITIONS.map((spot) => {
-        const active = x === spot.x && y === spot.y;
-        return (
-          <button
-            key={spot.label}
-            type="button"
-            aria-pressed={active}
-            onClick={() => onPick(spot.x, spot.y)}
-            className={cn(
-              'rounded-full border px-2 py-1 text-[11.5px] font-medium transition-colors',
-              active ? 'border-transparent bg-accent text-[var(--on-accent)]' : 'border-[var(--border)] text-muted hover:text-text',
-            )}
-          >
-            {spot.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 /** Tells the shell while this page can be seen, so the preview lights up. */
 function useWatching() {
@@ -117,21 +71,6 @@ export function KeyboardPage() {
   const on = targets(settings.monitors, monitors);
   const shownOn = monitors.find((monitor) => on.includes(monitor.key));
   const screen = shownOn ? pixelsOf(shownOn) : { width: window.screen.width || 1920, height: window.screen.height || 1080 };
-  const apart = settings.separate && settings.mouse;
-  const slider = (label: string, key: 'size' | 'mouseSize' | 'x' | 'y' | 'mouseX' | 'mouseY' | 'opacity') => {
-    const size = key === 'size' || key === 'mouseSize';
-    return (
-      <Slider
-        label={label}
-        value={settings[key]}
-        min={size ? SIZE_MIN : 0}
-        max={size ? SIZE_MAX : 100}
-        suffix={size ? '%' : ''}
-        onSlide={(value) => preview({ [key]: value })}
-        onCommit={commit}
-      />
-    );
-  };
   const switchRow = (label: string, key: 'mouse' | 'sideButtons' | 'wheel', hint?: string) => (
     <Row label={label} hint={hint}>
       <Switch label={label} checked={settings[key]} disabled={key !== 'mouse' && !settings.mouse} onChange={() => set({ [key]: !settings[key] })} />
@@ -180,7 +119,7 @@ export function KeyboardPage() {
               ]}
             />
           </Row>
-          {slider('Glass', 'opacity')}
+          <Slider label="Glass" value={settings.opacity} min={0} max={100} onSlide={(opacity) => preview({ opacity })} onCommit={commit} />
           <Row label="Pressed key">
             <div className="flex gap-1.5">
               {COLOURS.map((colour) => (
@@ -233,32 +172,7 @@ export function KeyboardPage() {
       </GlassCard>
       <GlassCard title="Size and position" subtitle="X goes from left to right, Y from top to bottom." className="xl:col-span-5">
         <div className="flex flex-col gap-3">
-          {settings.mouse && (
-            <Row label="Same size for both" hint="Keys and mouse">
-              <Switch
-                label="Same size for both"
-                checked={settings.sameSize}
-                // The mouse starts from the size it has.
-                onChange={() => set(settings.sameSize ? { sameSize: false, mouseSize: settings.size } : { sameSize: true })}
-              />
-            </Row>
-          )}
-          {slider(settings.sameSize || !settings.mouse ? 'Size' : 'Key size', 'size')}
-          {settings.mouse && !settings.sameSize && slider('Mouse size', 'mouseSize')}
-          <hr className="border-[var(--border)]" />
-          {apart && <span className="text-[12px] font-semibold text-text">Keys</span>}
-          <Spots x={settings.x} y={settings.y} onPick={(x, y) => set({ x, y })} />
-          {slider(apart ? 'Keys X' : 'X', 'x')}
-          {slider(apart ? 'Keys Y' : 'Y', 'y')}
-          {apart && (
-            <>
-              <hr className="border-[var(--border)]" />
-              <span className="text-[12px] font-semibold text-text">Mouse</span>
-              <Spots x={settings.mouseX} y={settings.mouseY} onPick={(mouseX, mouseY) => set({ mouseX, mouseY })} />
-              {slider('Mouse X', 'mouseX')}
-              {slider('Mouse Y', 'mouseY')}
-            </>
-          )}
+          <SizeAndPlace settings={settings} update={update} preview={preview} commit={commit} />
         </div>
       </GlassCard>
 

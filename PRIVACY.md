@@ -8,6 +8,7 @@ one of its programs contacts another computer, and what is sent.
 |---|---|---|
 | The app starts, or you look for updates (can be switched off) | GitHub (`api.github.com`, `github.com`) | A request for the newest release |
 | You scan or update in Driver Updater | Microsoft, NVIDIA, AMD and Intel, and the makers of mice, keyboards and controllers that are connected | The numbers of the devices a driver is looked for |
+| You repair Windows (Driver Updater > Fix tools) | Microsoft (Windows Update), by Windows itself | Which system files have to be replaced |
 | You look for program updates | Microsoft's list for winget (`cdn.winget.microsoft.com`) | A request for the whole list; which programs you have is compared on the PC |
 | Weather in the widgets, once you have chosen a town | Open-Meteo | The name you search for, then the coordinates of the town |
 | Calendars, once you have added an address | The address you entered | A request for that calendar |

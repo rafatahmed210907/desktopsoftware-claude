@@ -460,12 +460,22 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Islands"));
             l.toggle(tr("Make room for all of them"), tr("Everything gets a little smaller when the bar is full"), cfg.bar.shrink, |c| c.bar.shrink ^= true);
             l.note(tr("Drag islands along the bar to arrange them."));
+            l.toggle(tr("Change the volume with the mouse wheel"), "", cfg.bar.wheel_volume, |c| c.bar.wheel_volume ^= true);
+            if cfg.bar.wheel_volume {
+                l.toggle(tr("Scroll anywhere on the bar for the volume"), tr("Otherwise only over the pill and the clock"), cfg.bar.wheel_everywhere, |c| c.bar.wheel_everywhere ^= true);
+                l.toggle(tr("Only while Ctrl is held"), "", cfg.bar.wheel_ctrl, |c| c.bar.wheel_ctrl ^= true);
+            }
+            l.toggle(tr("Middle click on the volume icon mutes"), "", cfg.bar.middle_mutes, |c| c.bar.middle_mutes ^= true);
             l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
             l.toggle(tr("Show new tray icons by themselves"), tr("Those you switch off stay off"), cfg.bar.tray_auto, |c| c.bar.tray_auto ^= true);
             l.toggle(tr("Pill"), tr("Without it, it still comes out for notifications, screenshots, the timer and the volume"), cfg.bar.show_pill, |c| c.bar.show_pill ^= true);
             l.toggle(tr("Weather"), "", cfg.bar.show_weather, |c| c.bar.show_weather ^= true);
             l.toggle(tr("Quick settings"), "", cfg.bar.show_quick, |c| c.bar.show_quick ^= true);
+            l.button(tr("Tiles of quick settings"), "", tr("Arrange"), Act::Open(What::Quick(Quick::Tiles)));
             l.toggle(tr("Date and time"), "", cfg.bar.show_clock, |c| c.bar.show_clock ^= true);
+            if cfg.bar.show_clock {
+                l.toggle(tr("Show seconds"), "", cfg.bar.clock_seconds, |c| c.bar.clock_seconds ^= true);
+            }
             for i in Island::ALL.iter().copied().filter(|i| !i.fixed() && *i != Island::Tray) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.put(i) })));
@@ -536,6 +546,7 @@ fn rows(l: &mut List, p: Page) {
                 for a in Activity::ALL.iter().copied() {
                     l.switch(super::notch::name(a), "", cfg.notch.show.contains(&a), Act::Set(Rc::new(move |c| c.notch.toggle(a))));
                 }
+                l.toggle(tr("Lyrics"), tr("The line that is sung now. They come from lrclib.net, which is told the title and the artist."), cfg.home.lyrics, |c| c.home.lyrics ^= true);
                 l.toggle(tr("Keep it all on the bar, too"), tr("Otherwise it moves up from the bar and the pill"), cfg.notch.bar_too, |c| c.notch.bar_too ^= true);
                 l.section(tr("Where and when"));
                 l.pick(tr("Show it on"), "", picks!(cfg.notch.screens, notch.screens; tr("Main screen") => Screens::Main, tr("Screen in use") => Screens::Active, tr("Every screen") => Screens::Every));

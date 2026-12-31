@@ -4,3 +4,6 @@ area (SettingsPages), all made from the list in settings.ts, which has every
 option once. The pages share widgetsStore; a choice reaches running widgets at
 once and can be undone. rendering.ts and RealWidgets.tsx show the pictures the
 widgets program paints of itself. See docs/widgets.md.
+BarEditor sets size, padding, spacing and corners of one bar widget (forms.ts);
+QuickTiles arranges quick settings (tiles.ts); steadyOrder.ts keeps the rows of a
+list where they are when one is switched.

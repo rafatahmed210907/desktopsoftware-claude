@@ -1,3 +1,4 @@
+import { locale, within, decimal } from '../../lang/say';
 import { ArrowDown, ArrowUp, Boxes, ClipboardCopy, Cpu, FolderOpen, Gauge, Globe, HardDrive, Layers, MemoryStick, Search, ShieldCheck, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke } from '../../lib/bridge';
@@ -16,6 +17,8 @@ import { GlassCard } from '../ui/GlassCard';
 import type { MenuEntry, MenuPosition } from '../ui/menu';
 import { SegmentedControl } from '../ui/SegmentedControl';
 import { VirtualList } from '../ui/VirtualList';
+
+const PRIORITY_NAME: Record<Priority, string> = { high: 'High', aboveNormal: 'Above normal', normal: 'Normal', belowNormal: 'Below normal', idle: 'Low' };
 
 const POLL_MS = 2000;
 type SortKey = 'name' | 'cpu' | 'memory' | 'disk' | 'pid';
@@ -142,7 +145,7 @@ export function ProcessesPage() {
     void Promise.allSettled(row.pids.map((pid) => invoke('process_set_priority', { pid, priority }))).then((results) => {
       const failed = results.find((result) => result.status === 'rejected');
       if (failed) notify('high', 'Priority not changed', messageOf((failed as PromiseRejectedResult).reason));
-      else notify('low', 'Priority changed', `${row.name} now runs at ${priority.replace(/([A-Z])/g, ' $1').toLowerCase()} priority.`);
+      else notify('low', 'Priority changed', `${row.name} now runs at ${within(PRIORITY_NAME[priority])} priority.`);
     });
   };
 
@@ -210,7 +213,7 @@ export function ProcessesPage() {
   return (
     <div className="flex flex-col gap-4">
       <BentoGrid>
-        <GlassCard span={3} eyebrow="Processes" title={list ? list.length.toLocaleString() : '–'} actions={<Boxes size={16} className="text-accent" aria-hidden />} />
+        <GlassCard span={3} eyebrow="Processes" title={list ? list.length.toLocaleString(locale()) : '–'} actions={<Boxes size={16} className="text-accent" aria-hidden />} />
         <GlassCard span={3} eyebrow="CPU" title={`${Math.round(latest?.cpu.usagePercent ?? totals.cpu)}%`} actions={<Cpu size={16} className="text-accent" aria-hidden />} />
         <GlassCard span={3} eyebrow="Memory" title={latest ? `${Math.round(latest.memory.usagePercent)}%` : formatBytes(totals.memory)} actions={<MemoryStick size={16} className="text-accent" aria-hidden />} />
         <GlassCard span={3} eyebrow="Disk" title={`${formatRate(totals.disk)}`} actions={<HardDrive size={16} className="text-accent" aria-hidden />} />
@@ -260,7 +263,7 @@ export function ProcessesPage() {
               <div
                 tabIndex={0}
                 role="button"
-                aria-label={`${row.name}, CPU ${row.cpu.toFixed(1)}%, memory ${formatBytes(row.memory)}`}
+                aria-label={`${row.name}, CPU ${decimal(row.cpu, 1)}%, memory ${formatBytes(row.memory)}`}
                 onContextMenu={(event) => {
                   event.preventDefault();
                   setMenu({ row, at: { x: event.clientX, y: event.clientY } });
@@ -281,7 +284,7 @@ export function ProcessesPage() {
                   {grouped && row.pids.length > 1 && <Badge tone="neutral">{row.pids.length}</Badge>}
                 </span>
                 <span className="tabular rounded-md px-1.5 py-0.5 text-right text-text" style={{ background: heat(row.cpu / 100) }}>
-                  {row.cpu.toFixed(1)}%
+                  {decimal(row.cpu, 1)}%
                 </span>
                 <span className="tabular rounded-md px-1.5 py-0.5 text-right text-text" style={{ background: totalMemory ? heat(row.memory / totalMemory) : undefined }}>
                   {formatBytes(row.memory)}

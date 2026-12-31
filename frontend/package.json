@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "texts": "node lang/collect.mjs"
   },
   "dependencies": {
     "@tanstack/react-virtual": "^3.15.3",

@@ -28,6 +28,12 @@ workspace under `vendor/smooth`, under a different licence. Build them from that
 folder with `cargo build --release -p smooth-shell`, and note every change there in
 `vendor/smooth/CHANGES.txt`. See [docs/widgets.md](docs/widgets.md).
 
+## Which branch
+
+Work for the next version comes together on a branch named after it, now `1.6.3`. Start from there, and
+open your pull request against it, not against `main`. When a version is ready, the maintainer merges its
+branch into `main` with a merge commit, so your commits keep your name. Releases are only made from `main`.
+
 ## Before opening a pull request
 
 All of these must pass locally (CI runs the same):
@@ -54,6 +60,14 @@ the markdown files resolve, with `scripts/check-readmes.ps1` and
 - **Safety first:** any operation that deletes or changes system state must be allowlisted, previewable, reversible where possible, and audited. See [docs/threat-model.md](docs/threat-model.md).
 - **No fake data:** unsupported metrics render as "Unavailable (reason)", never as `0`.
 - **Privacy:** no telemetry; logs stay on the device.
+
+## Texts and languages
+
+Write the texts of the interface in English, right where they are used. `npm run texts` in `frontend` collects
+them into `src/lang/texts.json`, and each language has a file beside it (`fr.json`, `de.json`, …) with the English
+text as the key. A test names every text that has no translation. If you don't speak a language, say so in the
+pull request and leave it to others: better no translation than a wrong one. Corrections by native speakers are very
+welcome. How it works: [frontend/src/lang/README.txt](frontend/src/lang/README.txt).
 
 ## Adding a new operation (cleaner/debloat/etc.)
 

@@ -16,6 +16,7 @@ use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
+use crate::lang::{Text, text};
 use crate::settings::{SettingsPatch, SettingsStore};
 
 const MENU_OPEN: &str = "tray-open";
@@ -174,28 +175,34 @@ fn close_to_tray(app: &AppHandle) -> bool {
         .is_some_and(|store| store.get().close_to_tray)
 }
 
+/// What the menu has to say, kept for a change of the language.
+struct Entries {
+    open: MenuItem<tauri::Wry>,
+    toggle: CheckMenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+/// Says the menu again in the language of the app.
+pub fn speak(app: &AppHandle) {
+    if let Some(entries) = app.try_state::<Entries>() {
+        let _ = entries.open.set_text(text(app, Text::Open));
+        let _ = entries.toggle.set_text(text(app, Text::CloseToTray));
+        let _ = entries.quit.set_text(text(app, Text::Quit));
+    }
+}
+
 /// Creates the tray icon. Call once from `setup`.
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(
-        app,
-        MENU_OPEN,
-        if core_model::STORE {
-            "Open Desktop Utility"
-        } else {
-            "Open All-in-One Utility"
-        },
-        true,
-        None::<&str>,
-    )?;
+    let open = MenuItem::with_id(app, MENU_OPEN, text(app, Text::Open), true, None::<&str>)?;
     let toggle = CheckMenuItem::with_id(
         app,
         MENU_CLOSE_TO_TRAY,
-        "Close to tray",
+        text(app, Text::CloseToTray),
         true,
         close_to_tray(app),
         None::<&str>,
     )?;
-    let quit = MenuItem::with_id(app, MENU_QUIT, "Quit", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, MENU_QUIT, text(app, Text::Quit), true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
@@ -207,6 +214,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &quit,
         ],
     )?;
+
+    app.manage(Entries {
+        open: open.clone(),
+        toggle: toggle.clone(),
+        quit: quit.clone(),
+    });
 
     let mut builder = TrayIconBuilder::with_id("main")
         // Windows shows no "&" in these.
@@ -296,8 +309,8 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     if !HINT_SHOWN.swap(true, Ordering::Relaxed) {
         let _ = crate::toast::show(
             app,
-            "Still running in the background",
-            "The app is in the notification area. Turn off Close to tray in Settings to quit when you close the window.",
+            &text(app, Text::StillRunning),
+            &text(app, Text::HowToQuit),
         );
     }
 }

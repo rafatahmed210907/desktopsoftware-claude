@@ -1,3 +1,4 @@
+import { locale } from '../../lang/say';
 import { ArchiveRestore, ChevronDown, FolderOpen, HardDriveDownload, RotateCcw } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
@@ -103,7 +104,7 @@ export function DriverBackupPage() {
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-semibold text-text">{backup.label}</p>
                       <p className="text-[11.5px] text-muted">
-                        {new Date(backup.createdMs).toLocaleString()} · {backup.drivers.length} drivers · {formatBytes(backup.sizeBytes)}
+                        {new Date(backup.createdMs).toLocaleString(locale())} · {backup.drivers.length} drivers · {formatBytes(backup.sizeBytes)}
                         {backup.failed.length > 0 && ` · ${backup.failed.length} skipped`}
                       </p>
                     </div>

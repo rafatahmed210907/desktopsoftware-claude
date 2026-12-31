@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://windows-utility.vercel.app/"><b>Website</b></a> &nbsp;·&nbsp;
+  <a href="https://www.windowsutility.online/"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
-  <a href="https://windows-utility.vercel.app/docs">Docs</a> &nbsp;·&nbsp;
+  <a href="https://www.windowsutility.online/docs">Docs</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp;
   <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/issues">Report a bug</a>
 </p>
@@ -44,7 +44,7 @@
 
 > [!IMPORTANT]
 > **Get the app only from this repository's [Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases) or from
-> [windows-utility.vercel.app](https://windows-utility.vercel.app/download), which links
+> [www.windowsutility.online](https://www.windowsutility.online/download), which links
 > here.** Installed copies update themselves from Releases. Nobody from this project will
 > ask you to paste a command into PowerShell or the Run box to install or repair it.
 > Every release comes with `SHA256SUMS`, so you can [check your download](#download).
@@ -57,7 +57,9 @@
 ## What it does
 
 One window replaces a cleaner, a debloat script, a disk analyzer, Task Manager
-and a driver updater. It has three sections, switched at the top of the sidebar:
+and a driver updater. It speaks **English, French, Spanish, German, Italian, Portuguese,
+Japanese, Korean and Chinese**: you choose on the first start, and in Settings at any time.
+It has three sections, switched at the top of the sidebar:
 
 **Utility** looks after the PC day to day.
 
@@ -92,7 +94,12 @@ and a driver updater. It has three sections, switched at the top of the sidebar:
   top of games and apps, lighting up as you press them, with a dot for your
   microphone in a call. Off until you switch it on; no hooks, nothing is logged. [How it works](docs/keyboard-overlay.md).
 - **Disk health**: SMART read straight from each drive, with a health
-  percentage for SSDs, temperature, power-on hours and bad sectors.
+  percentage for SSDs, temperature, power-on hours and bad sectors. Check a drive for
+  errors and optimize it, whichever way fits the drive.
+- **Power**: power plans, hibernation, the tasks that may wake the PC, and the health of
+  a laptop's battery.
+- **Move to another PC**: your tweaks, widget settings and power plan in one file, with a
+  preview before anything changes.
 
 **Driver Updater** keeps hardware working.
 
@@ -108,7 +115,8 @@ and a driver updater. It has three sections, switched at the top of the sidebar:
   and Vulkan, detected locally and installed from the official packages.
 - **Backup and restore** every third-party driver.
 - **Fix tools**: no sound, network failure, device errors, leftover devices
-  that are no longer connected, and a missing graphics driver.
+  that are no longer connected, a missing graphics driver, and Windows itself: DISM and
+  SFC as one step, with a plain result.
 
 **Widgets** give the desktop a new look, in place of the taskbar and Start.
 
@@ -118,6 +126,10 @@ and a driver updater. It has three sections, switched at the top of the sidebar:
   as Flip 3D or as Cover flow.
 - Several widgets in one pill, if you like: disks, memory and processor, for example. Click
   one and its panel grows out of the pill.
+- **Make each widget look the way you want**: click it in the editor and set its size, padding,
+  spacing and corner radius with sliders. You see it while you slide.
+- Quick settings you arrange as on a phone: drag the tiles, make them large, take some away.
+- Scroll anywhere on the bar to change the volume, and middle-click its icon to mute.
 - Badges on the icons for unread messages, a line for how far a copy is, and a ring around
   your browser that fills with a download.
 - Downloads of Steam, Epic, the Microsoft Store, browsers and more on the bar, with
@@ -199,11 +211,11 @@ and a driver updater. It has three sections, switched at the top of the sidebar:
 </table>
 
 More screenshots, in light and dark mode, are on the
-[website](https://windows-utility.vercel.app/screenshots).
+[website](https://www.windowsutility.online/screenshots).
 
 ## Download
 
-Get the latest version from the [website](https://windows-utility.vercel.app/download)
+Get the latest version from the [website](https://www.windowsutility.online/download)
 or [GitHub Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest).
 
 | | Installer (`…-setup.exe`) | Portable (`…-portable.zip`) |

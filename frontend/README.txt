@@ -11,5 +11,6 @@ npm run dev        Vite dev server on :5173 (used by cargo run).
 npm run build      Typecheck and produce dist/.
 npm run test       Vitest unit tests.
 npm run lint       ESLint.
+npm run texts      Collect the texts for the translations (src/lang/README.txt).
 
 Use ?mockBridge=1 in a browser to run the UI without the Rust backend.

@@ -16,5 +16,5 @@
     "isolatedModules": true,
     "types": ["vite/client", "vitest/globals"]
   },
-  "include": ["src", "vite.config.ts", "vitest.config.ts"]
+  "include": ["src", "lang/*.d.ts", "lang/*.d.mts", "vite.config.ts", "vitest.config.ts"]
 }

@@ -7,7 +7,7 @@ careful than they need to be.
 
 ## How a release is made
 
-1. Every release is built by [GitHub Actions](../.github/workflows/release.yml) from a tag of
+1. Every release is built by [GitHub Actions](../.github/workflows/release.yml) from a tag on the branch `main` of
    this repository, with all tests. No release is built on a private PC.
 2. `SHA256SUMS` lists the hash of each file and is signed with an Ed25519 key. The updater
    checks both before it installs anything.

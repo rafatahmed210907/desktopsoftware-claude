@@ -4,6 +4,7 @@ import { useWidgetsStore } from '../../stores/widgetsStore';
 import type { WidgetOptions } from '../../types/widgets';
 import { IconButton } from '../ui/Button';
 import { Switch } from '../ui/Switch';
+import { switchedOn, useSteadyOrder } from './steadyOrder';
 
 const GAUGES: { id: string; label: string; icon: LucideIcon }[] = [
   { id: 'cpu', label: 'Processor', icon: Cpu },
@@ -16,7 +17,7 @@ const GAUGES: { id: string; label: string; icon: LucideIcon }[] = [
 export function Gauges({ options }: { options: WidgetOptions }) {
   const set = useWidgetsStore((s) => s.set);
   const shown = options.gauges.filter((id) => GAUGES.some((gauge) => gauge.id === id));
-  const all = [...shown, ...GAUGES.map((gauge) => gauge.id).filter((id) => !shown.includes(id))];
+  const all = useSteadyOrder('widgets-gauge-rows', shown, GAUGES.map((gauge) => gauge.id));
   const move = (index: number, by: number) => {
     const next = [...shown];
     [next[index], next[index + by]] = [next[index + by]!, next[index]!];
@@ -38,7 +39,7 @@ export function Gauges({ options }: { options: WidgetOptions }) {
                 <IconButton icon={ArrowRight} label={`Move ${label} right`} size={14} disabled={index === shown.length - 1} onClick={() => move(index, 1)} />
               </span>
             )}
-            <Switch label={`Show ${label}`} checked={on} disabled={on && shown.length === 1} onChange={() => set('gauges', on ? shown.filter((other) => other !== id) : [...shown, id])} />
+            <Switch label={`Show ${label}`} checked={on} disabled={on && shown.length === 1} onChange={() => set('gauges', on ? shown.filter((other) => other !== id) : switchedOn(all, shown, id))} />
           </li>
         );
       })}

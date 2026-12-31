@@ -2,6 +2,28 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
 ======================================================
 
 2026-12-31
+- The tiles of quick settings in any order, the first four of them large, each with a switch: bar.tiles, bar.tiles_off (core
+  config.rs; the app: quickTiles, quickTilesOff). They are arranged by dragging one onto another, with a minus to take one away and a
+  corner that makes it large (views/quick.rs `arrange`, Quick::Tiles, Quick::AddTile; input.rs Grab::Tile; surface.rs, ui.rs
+  Drawn::Tile). A tile that is small and has a page opens that. Asked for in github.com/rafatahmed210907/desktopsoftware-claude/issues/26.
+- The keyboards of Windows, with a tile when there is more than one, and switching between them (new: platform keyboards.rs;
+  Quick::Keyboard, acts.rs, app.rs). Issue 24.
+- Without the permission for the location, the page of the Wi-Fi shows the saved networks and joins them, and leads to the list of
+  Windows (platform net.rs, views/quick.rs). It says "Connecting…" on the one that is being joined. Issue 25.
+- How loud a player is: found also for Firefox, the player of Windows and others that tell a name of their own, on every output,
+  and from the part of a browser that can be heard (platform audio.rs, views/notch.rs).
+- Each icon beside the clock opens its own page: the network, the sound, which has a slider for the volume now, the power, and a new
+  one for the microphone and the camera: who uses them, and a switch that mutes every microphone (views/bar.rs, views/quick.rs,
+  app.rs, acts.rs).
+- The wheel changes the volume over every island: bar.wheel_volume, wheel_everywhere, wheel_step, wheel_ctrl (core config.rs, input.rs);
+  a middle click on the icon of the sound mutes, bar.middle_mutes. Issue 30.
+- Seconds for the clock on the bar: bar.clock_seconds, a tick and a topic of its own (state.rs bar_clock, app.rs Tick::BarClock,
+  views/mod.rs). Issue 31.
+- The load of the processor is the time it is at work on every Windows 11, as in its Task Manager since 2025 (platform stats.rs).
+  Issue 32.
+- Where the taskbar of Windows stays, tried beside it or with general.replace_taskbar off, the bar stands on it instead of in the
+  same place (overlay.rs stand, app.rs, platform taskbar.rs foot); a hidden one is looked after every two seconds. Issue 33.
+- The switch for the lyrics is among the settings of the motion island, too (views/settings.rs).
 - Quiet hours: between two times of the day, every day, new notifications wait by themselves, as under do not disturb
   (core config.rs Alerts::quiet_at, shell app.rs `quiet`). The two hours are chosen from a menu of every half hour, told by the
   clock of this computer (state.rs Menu::Quiet, views/menu.rs, views/settings.rs). The app sets the same: quietHours, quietFrom,
@@ -303,3 +325,5 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
 - The island at the top has the colour of a window that fills the screen, as the bar does (notch.rs, overlay.rs, jobs.rs, app.rs).
 - wallpaper::watch is started, which it never was: a moving wallpaper that comes, changes or goes is seen (wallpaper.rs, app.rs,
   jobs.rs).
+- Each island of the bar can have a size, padding, spacing and corners of its own; --render layers says where the room in it is
+  (core/config.rs, layout.rs; ui.rs, surface.rs, overlay.rs, layout.rs, render.rs, app.rs, views/bar.rs, views/mod.rs).

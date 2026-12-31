@@ -39,7 +39,7 @@ describe('combined widgets', () => {
 
   it('keep their size and stand in the middle when nearly all are in one pill', () => {
     const all = ['cpu', 'task-manager', 'search', 'pill', 'tray', 'status', 'ai', 'steam', 'show-desktop'];
-    const options = { size: 'normal' as const, appsInMiddle: true, combine: true, groups: [all] };
+    const options = { size: 'normal' as const, appsInMiddle: true, combine: true, groups: [all], forms: {} };
     expect(barFit([...all, 'apps'], 8, options, 1920).size).toBe(1);
     expect(appsInMiddle([...all, 'apps'], 8, 1920, together(options))).toBe(false);
     expect(appsInMiddle(['disk', 'memory', 'pill', 'apps', 'status', 'ai'], 0, 1920, together({ combine: true, groups: [['disk', 'memory']] }))).toBe(true);

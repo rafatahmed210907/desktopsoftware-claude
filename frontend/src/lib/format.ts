@@ -1,3 +1,4 @@
+import { decimal } from '../lang/say';
 // Formatting helpers shared by dashboard panels.
 
 /** Formats a byte count using binary units (KiB, MiB, ...). */
@@ -12,7 +13,7 @@ export function formatBytes(bytes: number, unit: 'bytes' | 'bits' = 'bytes'): st
     index += 1;
   }
   const decimals = scaled >= 100 || index === 0 ? 0 : 1;
-  return `${scaled.toFixed(decimals)} ${units[index]}${suffix}`;
+  return `${decimal(scaled, decimals)} ${units[index]}${suffix}`;
 }
 
 /** Formats a per-second rate. */

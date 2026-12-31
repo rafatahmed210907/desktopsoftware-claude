@@ -1,3 +1,4 @@
+import { within } from '../../lang/say';
 import { Eye, RotateCcw, Save, ShieldCheck } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { BackdropKind, ColorMode, GlassIntensity, MotionLevel, ReadyInfo, ThemeName } from '../../types/models';
@@ -15,6 +16,8 @@ import { SegmentedControl } from '../ui/SegmentedControl';
 import { useHighlights } from '../../stores/highlights';
 import { NewSpot } from '../ui/NewMark';
 import { Credits } from './Credits';
+import { LanguageSelect } from './LanguageRow';
+import { TransferRows } from './TransferRows';
 import { APP_NAME, STORE } from '../../lib/edition';
 
 const THEMES: { id: ThemeName; label: string }[] = [
@@ -55,7 +58,7 @@ function AppearancePreviewBar() {
     <div className="mb-3 flex flex-wrap items-center gap-3 rounded-[12px] px-3 py-2.5" style={{ background: 'rgb(var(--accent-rgb) / 0.1)' }} role="status">
       <Eye size={15} className="shrink-0 text-accent" aria-hidden />
       <p className="min-w-0 flex-1 text-[12.5px] text-text">
-        Previewing {pending.map((change) => change.label.toLowerCase()).join(', ')}. Save to keep, or it goes back when you leave Settings.
+        Previewing {pending.map((change) => within(change.label)).join(', ')}. Save to keep, or it goes back when you leave Settings.
       </p>
       <Button size="sm" variant="ghost" icon={RotateCcw} onClick={() => pending.forEach((change) => discard(change.id))}>
         Revert
@@ -268,6 +271,11 @@ export function SettingsPage() {
       </Section>
 
       <Section title="General">
+        <NewSpot id="language">
+          <Row title="Language" description="For the whole app and the widgets on your desktop">
+            <LanguageSelect />
+          </Row>
+        </NewSpot>
         <Row title="Start minimized" description="Open quietly instead of showing the window">
           <Switch
             checked={settings.startMinimized}
@@ -300,6 +308,10 @@ export function SettingsPage() {
           />
         </Row>
         <HighlightRow />
+      </Section>
+
+      <Section title="Move to another PC">
+        <TransferRows row={Row} />
       </Section>
 
       {!STORE && <Section title="Administrator">

@@ -58,7 +58,7 @@ function About({ status }: { status: WidgetStatus }) {
         <div className="flex items-start gap-3">
           <Device size={18} className="mt-0.5 shrink-0 text-muted" aria-hidden />
           <div>
-            <p className="text-[13px] font-medium text-text">{`This ${status.hasBattery ? 'laptop' : 'desktop PC'} has ${windows}${status.windowsBuild ? `, build ${status.windowsBuild}` : ''}`}</p>
+            <p className="text-[13px] font-medium text-text">{status.hasBattery ? `This laptop has ${windows}` : `This desktop PC has ${windows}`}{status.windowsBuild ? ` (${status.windowsBuild})` : ''}</p>
             <p className="text-[11.5px] text-muted">{status.hasBattery ? 'The widgets show its battery and power saving.' : 'It has no battery, so the widgets leave battery and power saving out.'}</p>
           </div>
         </div>

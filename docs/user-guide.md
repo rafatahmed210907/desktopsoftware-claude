@@ -9,6 +9,8 @@
 
 ## First run
 
+The first time, the app asks for your language. You can change it later under **Settings > Language**.
+
 A short boot animation plays while the app starts its services. The dashboard then
 shows live system information.
 
@@ -94,6 +96,9 @@ Replaces the Windows taskbar and Start with a floating glass bar and panels.
   control: a tiny pill at the top of the screen for music, calls, downloads, messages
   and more. It has icons only and says for a moment what is new; *What the pill shows*
   gives it names all the time. Choose what it shows, and press *Show a call* and its neighbours to see one.
+- **The editor of the bar** (Widgets > Bar): click a widget in the picture, or the sliders beside its name in the
+  list, and set its size, padding, spacing and corner radius. The picture shows it while you slide; your desktop
+  changes when you press **Save**. *Same for all widgets* gives the others the same look.
 - **What's inside** lists everything the widgets can do, such as the colour picker, and
   all their shortcuts.
 - With several monitors, **Screens with the bar** chooses which of them get the bar.
@@ -105,6 +110,10 @@ They are made for Windows 11. More in [widgets.md](widgets.md).
 
 ## Settings
 
+- **Language:** English, French, Spanish, German, Italian, Portuguese, Japanese, Korean or Chinese. The changelog, the
+  setup, the updater and the uninstaller are in English.
+- **Move to another PC:** saves your tweaks, widget settings and power plan in one file, and reads such a file with a
+  preview first.
 - **Accent theme:** six color palettes (Midnight, Cyan, Violet, Ember, Lime, Amber).
 - **Reduce motion:** disables animations.
 - **Glass blur effects:** toggles translucent panels.

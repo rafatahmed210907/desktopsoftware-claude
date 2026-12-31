@@ -153,7 +153,8 @@ runs `winget install --id <id> --exact --silent` as a job.
 | Tool | What it does | Admin |
 | --- | --- | --- |
 | Fix no sound | Restarts Windows Audio and Audio Endpoint Builder, restarts audio devices with errors, then searches for audio driver updates. | yes |
-| Fix network failure | Flushes DNS, resets Winsock and the TCP/IP stack, restarts network adapters with errors. A restart may be needed. | yes |
+| Fix network failure | Flushes DNS, resets Winsock and the TCP/IP stack, restarts network adapters with errors. If you tick them, also the proxy of Windows and the firewall rules, which are exported first and can be brought back. A restart may be needed. | yes |
+| Repair Windows | DISM checks and repairs the store of system files, then SFC the files themselves, with progress and a plain result (`core-system/src/repair.rs`). | yes |
 | Fix device errors | Lists devices with Configuration Manager error codes and their meaning; restarts a device or rescans hardware. | yes |
 | Clean invalid device data | Lists disconnected ("ghost") devices from `pnputil /enum-devices /disconnected` and removes the selected ones. They come back if the hardware is plugged in again. | yes |
 | Fix bad resolution | Detects the Microsoft Basic Display Adapter (no GPU driver) and offers the display driver update. | no |

@@ -54,6 +54,8 @@ pub mod topic {
     pub const DOWNLOADS: u32 = 1 << 26;
     /// Utility: the next word of a song.
     pub const WORDS: u32 = 1 << 27;
+    /// Utility: the next second, for the clock on the bar alone.
+    pub const SECONDS: u32 = 1 << 28;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -92,7 +94,7 @@ pub fn topics(w: &What) -> u32 {
     use topic::*;
     match w {
         What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS,
-        What::Island(I::Status) => CLOCK | NET | SOUND | POWER | WEATHER | PRIVACY,
+        What::Island(I::Status) => CLOCK | SECONDS | NET | SOUND | POWER | WEATHER | PRIVACY,
         What::Island(I::Tray) => TRAY | ICONS,
         What::Island(I::ShowDesktop) => 0,
         What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS,
@@ -267,6 +269,14 @@ pub fn radius(w: &What, h: f32) -> f32 {
         What::Widget(_) | What::Weather | What::Windows(_) => 24.0,
         What::Folder(_) => 50.0,
         _ => 28.0,
+    }
+}
+
+/// Utility: the same, with what the user wants for an island of the bar. As a panel it is as round as any other.
+pub fn rounding(st: &State, w: &What, h: f32) -> f32 {
+    match w {
+        What::Island(i) => (h / 2.0).min(24.0 * st.cfg.bar.form(*i).scale.max(1.0)) * st.cfg.bar.form(*i).corners,
+        w => radius(w, h),
     }
 }
 

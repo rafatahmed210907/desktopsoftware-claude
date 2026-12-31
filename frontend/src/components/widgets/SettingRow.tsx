@@ -11,10 +11,12 @@ import { Switch } from '../ui/Switch';
 import { AccentPicker } from './AccentPicker';
 import { Activities, TryNotch } from './Activities';
 import { BarColourPicker } from './BarColourPicker';
+import { OpenBarEditor } from './BarEditor';
 import { cleanCalendar, cleanGithub, cleanPath } from './catalog';
 import { Language, ListControl, SearchBrowser, TextControl, TownControl } from './controls';
 import { DownloadSources } from './DownloadSources';
 import { Gauges } from './Gauges';
+import { QuickTiles } from './QuickTiles';
 import { DeskEditor } from './DeskEditor';
 import { GlassNamed, GlassOfWindowsApps, GlassPrograms } from './GlassWindows';
 import { Combined } from './Combined';
@@ -38,6 +40,12 @@ export function AutostartSwitch() {
   return <Switch label="Start with Windows" checked={status.startWithWindows} disabled={!status.available || busy !== null} onChange={() => void setAutostart(!status.startWithWindows)} />;
 }
 
+/** The same switch as under Panels, where nobody looks for it while the island is what they set up. */
+function NotchLyrics({ options }: { options: WidgetOptions }) {
+  const set = useWidgetsStore((s) => s.set);
+  return <Switch label="Lyrics in the island" checked={options.lyrics} disabled={!options.notchOn} onChange={() => set('lyrics', !options.lyrics)} />;
+}
+
 function Own({ id, options, disabled }: { id: OwnControl; options: WidgetOptions; disabled: boolean }): ReactNode {
   switch (id) {
     case 'searchBrowser': return <SearchBrowser value={options.searchBrowser} />;
@@ -58,8 +66,11 @@ function Own({ id, options, disabled }: { id: OwnControl; options: WidgetOptions
     case 'idleScreens': return <IdleScreenPicker options={options} />;
     case 'lockScreenPlace': return <LockScreenPlace />;
     case 'islands': return <Islands options={options} />;
+    case 'forms': return <OpenBarEditor options={options} />;
     case 'groups': return <Combined options={options} />;
     case 'gauges': return <Gauges options={options} />;
+    case 'quickTiles': return <QuickTiles options={options} />;
+    case 'notchLyrics': return <NotchLyrics options={options} />;
     case 'downloadSources': return <DownloadSources options={options} />;
     case 'desk': return <DeskEditor options={options} />;
     case 'glassNamed': return <GlassNamed options={options} disabled={disabled} />;

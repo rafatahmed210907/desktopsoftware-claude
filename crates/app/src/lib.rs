@@ -13,6 +13,7 @@ mod idle;
 pub mod ipc;
 pub mod jobs;
 pub mod keyboard;
+mod lang;
 pub mod logging;
 pub mod overlay;
 pub mod settings;
@@ -333,6 +334,25 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             ipc::commands::app_ready,
+            ipc::commands::job_notify,
+            ipc::care::repair_system,
+            ipc::care::drive_check,
+            ipc::care::drive_repair_later,
+            ipc::care::drive_optimize,
+            ipc::care::memory_test_open,
+            ipc::care::windows_security_open,
+            ipc::care::memory_integrity,
+            ipc::care::firewall_backup,
+            ipc::care::firewall_restore,
+            ipc::care::hibernation_get,
+            ipc::care::hibernation_set,
+            ipc::care::hibernation_menu,
+            ipc::care::wake_tasks,
+            ipc::care::wake_task_set,
+            ipc::care::battery_health,
+            ipc::care::battery_report,
+            ipc::care::transfer_save,
+            ipc::care::transfer_open,
             ipc::color::display_color_state,
             ipc::color::display_color_preview,
             ipc::color::display_color_commit,

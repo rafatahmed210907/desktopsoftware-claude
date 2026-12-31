@@ -338,7 +338,7 @@ export function DebloatPage() {
           style={{ borderRadius: 'var(--r-pill)' }}
         >
           <span className="flex-1 text-[12.5px] text-muted">
-            <span className="font-semibold text-text">{count}</span> selected{preset !== 'custom' && ` from the ${preset} preset`}
+            <span className="font-semibold text-text">{count}</span> selected
           </span>
           <Button variant="ghost" size="sm" onClick={() => setSelected(new Set())} disabled={count === 0}>
             Clear

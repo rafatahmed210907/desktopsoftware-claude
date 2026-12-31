@@ -13,7 +13,27 @@ permissions:
   contents: read
 
 jobs:
+  # A release only comes from main. Work for the next version is on a branch of
+  # its own (1.6.3), and a tag there must not publish anything.
+  from-main:
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - name: The tag has to be on main
+        run: |
+          git fetch --quiet origin main
+          if ! git merge-base --is-ancestor HEAD FETCH_HEAD; then
+            echo "::error::$RELEASE_TAG is not on main, so nothing is released. Merge the branch of the version into main first (Create a merge commit), then put the tag on main."
+            exit 1
+          fi
+
   release:
+    needs: from-main
     # The same as in pr.yml: Server 2022 is older than Windows 11 and has no glass.
     runs-on: windows-latest
     permissions:

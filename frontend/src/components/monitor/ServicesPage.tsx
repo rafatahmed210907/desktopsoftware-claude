@@ -77,9 +77,9 @@ export function ServicesPage() {
     setBusy(service.name);
     try {
       await invoke('service_control', { name: service.name, action });
-      notify('medium', `${service.displayName} ${action === 'start' ? 'started' : action === 'stop' ? 'stopped' : 'restarted'}`);
+      notify('medium', action === 'start' ? `${service.displayName} started` : action === 'stop' ? `${service.displayName} stopped` : `${service.displayName} restarted`);
     } catch (err) {
-      notify('high', `Couldn't ${action} ${service.displayName}`, messageOf(err));
+      notify('high', action === 'start' ? `Couldn't start ${service.displayName}` : action === 'stop' ? `Couldn't stop ${service.displayName}` : `Couldn't restart ${service.displayName}`, messageOf(err));
     } finally {
       setBusy(null);
       load();
