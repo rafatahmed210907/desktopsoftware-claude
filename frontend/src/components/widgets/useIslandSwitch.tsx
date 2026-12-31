@@ -8,14 +8,17 @@ import { barFit, smaller } from './fit';
 import type { Fit } from './fit';
 import { gathered } from './groups';
 
-/** Switches a widget on the bar, and asks first when there is no room for it. `dialog` has to be shown. */
-export function useIslandSwitch(options: WidgetOptions): { change: (id: string) => void; now: Fit; dialog: ReactNode } {
+/**
+ * Switches a widget on the bar, and asks first when there is no room for it. `dialog` has to be shown.
+ * `switchOn`: the widgets with this one, where its place is not the usual one.
+ */
+export function useIslandSwitch(options: WidgetOptions, switchOn: (id: string) => string[] = (id) => toggleIsland(options.islands, id)): { change: (id: string) => void; now: Fit; dialog: ReactNode } {
   const order = options.islands;
   const apply = useWidgetsStore((s) => s.apply);
   const tray = useWidgetsStore((s) => s.status?.trayIcons ?? 0);
   /** Switched on, but there is no room for it yet. */
   const [asking, setAsking] = useState<string | null>(null);
-  const toggled = (id: string) => gathered(toggleIsland(order, id), options);
+  const toggled = (id: string) => gathered(order.includes(id) ? toggleIsland(order, id) : switchOn(id), options);
   const fit = (islands: string[]) => barFit(islands.filter((id) => !BAR_PARTS.some(({ island }) => island === id) || isShown(id, options)), tray, options, window.screen.width);
   const now = fit(order);
   const next = fit(asking ? toggled(asking) : order);

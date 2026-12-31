@@ -1,3 +1,4 @@
+import { locale } from '../../lang/say';
 import { ArrowUp, ChevronRight, File as FileIcon, Folder, FolderSearch, LayoutList, Map as MapIcon, RefreshCw, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '../../lib/bridge';
@@ -294,7 +295,7 @@ export function AnalyzerPage() {
           <div className="flex flex-col gap-1.5" aria-live="polite">
             <ProgressBar value={null} tone="accent" label="Scanning" />
             <p className="tabular text-[11.5px] text-muted">
-              {scanning ? 'Measuring folders' : 'Sorting by file type'} · {(progress?.files ?? 0).toLocaleString()} files ·{' '}
+              {scanning ? 'Measuring folders' : 'Sorting by file type'} · {(progress?.files ?? 0).toLocaleString(locale())} files ·{' '}
               {formatBytes(progress?.bytes ?? 0)}
             </p>
           </div>
@@ -316,7 +317,7 @@ export function AnalyzerPage() {
           <div className="flex items-center justify-between border-b border-border px-5 py-3">
             <p className="text-[13px] font-semibold text-text">
               {trail[trail.length - 1]?.label ?? 'Choose a drive'}{' '}
-              <span className="font-normal text-muted">· {formatBytes(currentTotal)} in {entries.length.toLocaleString()} items</span>
+              <span className="font-normal text-muted">· {formatBytes(currentTotal)} in {entries.length.toLocaleString(locale())} items</span>
             </p>
             <p className="text-[11px] text-faint">Right-click for actions · double-click to open</p>
           </div>
@@ -402,7 +403,7 @@ export function AnalyzerPage() {
                     </span>
                     <span className="tabular text-right font-semibold text-text">{formatBytes(entry.sizeBytes)}</span>
                     <span className="truncate text-right text-[11.5px] text-muted">
-                      {entry.isDir ? `${entry.files.toLocaleString()} files` : entry.modifiedMs ? formatRelative(entry.modifiedMs) : ''}
+                      {entry.isDir ? `${entry.files.toLocaleString(locale())} files` : entry.modifiedMs ? formatRelative(entry.modifiedMs) : ''}
                     </span>
                   </div>
                 );
@@ -411,7 +412,7 @@ export function AnalyzerPage() {
           )}
         </GlassCard>
 
-        <GlassCard span={4} rows={3} eyebrow="Breakdown" title={result ? formatBytes(result.totalSize) : 'Size'} subtitle={result ? `${result.totalFiles.toLocaleString()} files · ${result.totalFolders.toLocaleString()} folders · ${(result.elapsedMs / 1000).toFixed(1)} s` : scanning ? 'Scanning…' : 'Not scanned yet'}>
+        <GlassCard span={4} rows={3} eyebrow="Breakdown" title={result ? formatBytes(result.totalSize) : 'Size'} subtitle={result ? `${result.totalFiles.toLocaleString(locale())} files · ${result.totalFolders.toLocaleString(locale())} folders · ${(result.elapsedMs / 1000).toFixed(1)} s` : scanning ? 'Scanning…' : 'Not scanned yet'}>
           {analysis ? (
             <>
               <div className="flex h-3 w-full overflow-hidden rounded-full" role="img" aria-label="File types by size">
@@ -424,7 +425,7 @@ export function AnalyzerPage() {
                   <li key={category.category} className="flex items-center gap-2 text-[12.5px]">
                     <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: CATEGORY_COLOR[category.category] }} aria-hidden />
                     <span className="flex-1 text-text">{CATEGORY_LABEL[category.category]}</span>
-                    <span className="tabular text-faint">{category.files.toLocaleString()}</span>
+                    <span className="tabular text-faint">{category.files.toLocaleString(locale())}</span>
                     <span className="tabular w-16 text-right font-semibold text-text">{formatBytes(category.bytes)}</span>
                   </li>
                 ))}

@@ -61,7 +61,7 @@ scripts/         Build, packaging and CI helper scripts
 .github/         Workflows + Dependabot
 ```
 
-## Release (later phase)
+## Release
 
-Tag `v*` triggers the release workflow which builds the installer and portable zip,
+A tag `v*` on the branch `main` triggers the release workflow; one on any other branch is refused. It builds the installer and portable zip,
 signs checksums and publishes a GitHub Release. See [updating.md](updating.md).

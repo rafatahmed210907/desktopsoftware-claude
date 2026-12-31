@@ -4,7 +4,7 @@ use crate::ui::Ctx;
 use crate::views::bar;
 use smooth_compose::painter::Shared;
 use smooth_core::config::{Edge, Island};
-use smooth_core::layout::{balanced, fit_apps, grow, grow_apart, hold_middle, row, spread, Item, Placed};
+use smooth_core::layout::{balanced, fit_apps, grow, grow_apart, hold_middle, row, spread, widths, Item, Placed};
 use smooth_core::notch::Activity;
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
@@ -40,7 +40,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         Island::Music => st.music_here(),
         _ => true,
     });
-    let order = &if centred { balanced(&wanted, st.cfg.bar.tray_room(), ctx.w, &|a, b| st.cfg.bar.together(a, b)) } else { wanted };
+    let order = &if centred { balanced(&wanted, &widths(st.cfg.bar.tray_room(), &st.cfg.bar.forms), ctx.w, &|a, b| st.cfg.bar.together(a, b)) } else { wanted };
     let mid = order.iter().position(|i| *i == Island::Pill).or_else(|| order.iter().position(|i| *i == Island::Apps)).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // Keep the user's position in the order even when all favourite apps are closed.
@@ -67,8 +67,8 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     loop {
         let others: f32 = items.iter().filter(|i| i.kind != Island::Apps).map(|i| i.w + GAP).sum();
         let others = if centred { needs(beside(&items)) } else { others };
-        let (least, room) = (10.0 + bar::SLOT, ctx.w - MARGIN * 2.0 - others);
-        ctx.apps = fit_apps(n, bar::SLOT, least, room);
+        let ((slot, least), room) = (bar::slots(st), ctx.w - MARGIN * 2.0 - others);
+        ctx.apps = fit_apps(n, slot, least, room);
         if ctx.apps >= n.min(4) && room >= least {
             break;
         }
@@ -126,11 +126,11 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     let bottom = st.cfg.bar.edge == Edge::Bottom;
     let line = if bottom { ctx.h - MARGIN - bar::PILL_H / 2.0 } else { MARGIN + bar::PILL_H / 2.0 };
     let place = |p: Placed<Island>| {
-        let rest = if p.kind == Island::Pill { bar::PILL_H } else { bar::H };
+        let rest = bar::height(st, p.kind);
         let h = match grown {
             Some((i, s)) if i == p.kind => s.1,
             _ if p.kind == Island::Pill => bar::pill_height(st),
-            _ => bar::H,
+            _ => rest,
         };
         let w = if near(p.kind) { p.w + GAP - SEAM } else { p.w };
         // Panels grow away from the edge.
@@ -194,7 +194,7 @@ pub fn make_room(st: &State, ctx: Ctx, places: &mut Vec<(Island, Rect)>, group: 
 /// Keep the whole row clear, even when a notification makes the pill taller.
 pub fn popover(st: &State, ctx: Ctx, from: Rect, size: (f32, f32)) -> Rect {
     let gap = if st.cfg.bar.magnify { 16.0 } else { 10.0 };
-    let inset = MARGIN + bar::pill_height(st) + gap;
+    let inset = MARGIN + bar::PILL_H / 2.0 + bar::reach(st) + gap;
     let w = size.0.min((ctx.w - 2.0 * MARGIN).max(1.0));
     let h = size.1.min((ctx.h - inset - MARGIN).max(1.0));
     let x = (from.cx() - w / 2.0).clamp(MARGIN, (ctx.w - w - MARGIN).max(MARGIN));
@@ -240,6 +240,32 @@ mod tests {
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
+    }
+    #[test]
+    fn islands_of_another_size_stay_on_one_line_and_apart() {
+        use smooth_core::config::Form;
+        let sh = shared();
+        for edge in [Edge::Bottom, Edge::Top] {
+            let (mut ctx, mut st) = screen(1920.0, 1080.0);
+            st.cfg.bar.edge = edge;
+            let plain = islands(&st, &sh, &mut ctx, None);
+            let over = popover(&st, ctx, plain[0].1, (300.0, 200.0));
+            st.cfg.bar.forms.insert(Island::Memory, Form { scale: 1.3, ..Default::default() });
+            st.cfg.bar.forms.insert(Island::Pill, Form { scale: 1.15, padding: 10.0, ..Default::default() });
+            st.cfg.bar.forms.insert(Island::Apps, Form { scale: 0.75, spacing: 8.0, ..Default::default() });
+            let all = islands(&st, &sh, &mut ctx, None);
+            assert_eq!(all.len(), plain.len());
+            for (_, r) in &all {
+                assert!((r.cy() - plain[0].1.cy()).abs() < 0.01);
+                let strip = if edge == Edge::Bottom { rect(0.0, ctx.h - STRIP, ctx.w, STRIP) } else { rect(0.0, 0.0, ctx.w, STRIP) };
+                assert!(r.y >= strip.y - 0.01 && r.bottom() <= strip.bottom() + 0.01, "{r:?} is not in the strip");
+            }
+            assert!(all.windows(2).all(|p| p[0].1.right() < p[1].1.x));
+            let now = popover(&st, ctx, all[0].1, (300.0, 200.0));
+            let far = all.iter().map(|p| if edge == Edge::Bottom { p.1.y - now.bottom() } else { now.y - p.1.bottom() }).fold(f32::MAX, f32::min);
+            assert!(far >= 10.0 - 0.01, "a panel stays clear of the largest");
+            assert!((now.y - over.y).abs() < 6.0);
+        }
     }
     #[test]
     fn downloads_only_take_room_while_there_are_some() {
@@ -517,7 +543,7 @@ mod tests {
             let (at, text) = (std::time::Instant::now(), String::new);
             st.track = Some(smooth_platform::media::Track { app: text(), title: text(), artist: text(), cover: None, playing: true, position: 0.0, duration: 0.0, at, can_next: false, can_prev: false, can_seek: false, source: None, sources: 1 });
             st.voice = Some(smooth_platform::voice::Call { name: "Discord", exe: String::new(), muted: false, talking: false, level: 0, volume: None, since: std::time::Instant::now() });
-            let fit = smooth_core::layout::bar_fit(&st.cfg.bar.order, 6, true, w, &|_, _| false);
+            let fit = smooth_core::layout::bar_fit(&st.cfg.bar.order, &widths(6, &st.cfg.bar.forms), true, w, &|_, _| false);
             assert!(fit < 1.0);
             let wide = w / fit;
             let placed = islands(&st, &sh, &mut screen(wide, 864.0).0, None);

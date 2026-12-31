@@ -30,8 +30,12 @@ pub struct Session {
 impl Session {
     /// Is it the sound of `app`, by the name that has in the media controls?
     pub fn is_of(&self, app: &str) -> bool {
-        let stem = std::path::Path::new(&self.exe).file_stem().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
-        stem.len() > 2 && app.to_lowercase().contains(&stem)
+        let plain = |s: &str| s.chars().filter(|c| c.is_alphanumeric()).flat_map(char::to_lowercase).collect::<String>();
+        let stem = plain(&std::path::Path::new(&self.exe).file_stem().map(|n| n.to_string_lossy()).unwrap_or_default());
+        // Utility: these call themselves something else there than their program is called.
+        const OTHERWISE: [(&str, &str); 3] = [("firefox", "308046b0af4a39cb"), ("microsoftmediaplayer", "zunemusic"), ("microsoftmediaplayer", "zunevideo")];
+        let app = plain(app);
+        stem.len() > 2 && (app.contains(&stem) || OTHERWISE.iter().any(|(exe, id)| stem == *exe && app.contains(id)))
     }
 }
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -194,15 +198,35 @@ fn controls_of(m: &IAudioSessionManager2) -> Result<Vec<Control>> {
         Ok(out)
     }
 }
-fn sessions(d: &IMMDevice) -> Vec<Session> {
+/// Utility: all outputs in use, the usual one first. Windows can send single programs to another one.
+fn outputs(e: &IMMDeviceEnumerator, usual: &IMMDevice) -> Vec<IMMDevice> {
+    unsafe {
+        let id = |d: &IMMDevice| d.GetId().map(take).unwrap_or_default();
+        let (mut out, first) = (vec![usual.clone()], id(usual));
+        if let Ok(all) = e.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE) {
+            out.extend((0..all.GetCount().unwrap_or(0)).filter_map(|i| all.Item(i).ok()).filter(|d| id(d) != first));
+        }
+        out
+    }
+}
+/// Utility: the sound of this program, wherever it plays.
+fn controls_for(e: &IMMDeviceEnumerator, usual: &IMMDevice, exe: &str) -> Vec<Control> {
+    outputs(e, usual).iter().flat_map(|d| controls(d).unwrap_or_default()).filter(|c| c.2 == exe).collect()
+}
+/// A browser has several of these, most of them silent. The one that can be heard says how loud it is.
+fn gather(out: &mut Vec<Session>, s: Session) {
+    match out.iter_mut().find(|o| o.exe == s.exe) {
+        Some(o) if s.playing && !o.playing => *o = s,
+        Some(_) => {}
+        None => out.push(s),
+    }
+}
+fn sessions(on: &[IMMDevice]) -> Vec<Session> {
     let mut out: Vec<Session> = vec![];
-    for (c, v, exe) in controls(d).unwrap_or_default() {
+    for (c, v, exe) in on.iter().flat_map(|d| controls(d).unwrap_or_default()) {
         unsafe {
             let s = Session { exe, volume: v.GetMasterVolume().unwrap_or(1.0), muted: v.GetMute().is_ok_and(|m| m.as_bool()), playing: c.GetState().is_ok_and(|s| s == AudioSessionStateActive) };
-            match out.iter_mut().find(|o| o.exe == s.exe) {
-                Some(o) => o.playing |= s.playing,
-                None => out.push(s),
-            }
+            gather(&mut out, s);
         }
     }
     out.sort_by_key(|s| (s.exe.is_empty(), !s.playing, s.exe.to_lowercase()));
@@ -344,13 +368,13 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
                         let _ = v.SetMute(!m, std::ptr::null());
                     }
                     Cmd::Session(exe, x) => {
-                        for (_, s, _) in controls(d).unwrap_or_default().iter().filter(|c| c.2 == *exe) {
+                        for (_, s, _) in &controls_for(&e, d, exe) {
                             let _ = s.SetMasterVolume(x.clamp(0.0, 1.0), std::ptr::null());
                             let _ = s.SetMute(false, std::ptr::null());
                         }
                     }
                     Cmd::SessionStep(exe, n) => {
-                        for (_, s, _) in controls(d).unwrap_or_default().iter().filter(|c| c.2 == *exe) {
+                        for (_, s, _) in &controls_for(&e, d, exe) {
                             let x = ((s.GetMasterVolume().unwrap_or(1.0) * 100.0).round() + *n as f32) / 100.0;
                             let x = x.clamp(0.0, 1.0);
                             let _ = s.SetMasterVolume(x, std::ptr::null());
@@ -359,7 +383,7 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
                         }
                     }
                     Cmd::SessionMute(exe, m) => {
-                        for (_, s, _) in controls(d).unwrap_or_default().iter().filter(|c| c.2 == *exe) {
+                        for (_, s, _) in &controls_for(&e, d, exe) {
                             let _ = s.SetMute(*m, std::ptr::null());
                         }
                     }
@@ -404,7 +428,7 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
                 now.volume = v.GetMasterVolumeLevelScalar().unwrap_or(0.0);
                 now.muted = v.GetMute().is_ok_and(|m| m.as_bool());
                 if watch {
-                    now.sessions = sessions(d);
+                    now.sessions = sessions(&outputs(&e, d));
                 }
             }
             if now != last {
@@ -413,7 +437,7 @@ pub fn start(post: Post<Sound>) -> Sender<Cmd> {
             }
             next = match kept.take() {
                 Some(c) => c,
-                None => match if watch { rx.recv_timeout(Duration::from_millis(900)) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } {
+                None => match if watch { rx.recv_timeout(Duration::from_millis(500)) } else { rx.recv().map_err(|_| RecvTimeoutError::Disconnected) } {
                     Ok(c) => c,
                     Err(RecvTimeoutError::Timeout) => Cmd::Refresh,
                     Err(_) => break,
@@ -475,9 +499,9 @@ fn output_of(e: &IMMDeviceEnumerator, app: &str) -> Result<IMMDevice> {
         if all.GetCount()? < 2 {
             return Ok(usual);
         }
-        let mut best = (rank(app, &sessions(&usual), peak(&usual), true), usual);
+        let mut best = (rank(app, &sessions(std::slice::from_ref(&usual)), peak(&usual), true), usual);
         for d in (0..all.GetCount()?).filter_map(|i| all.Item(i).ok()) {
-            let r = rank(app, &sessions(&d), peak(&d), false);
+            let r = rank(app, &sessions(std::slice::from_ref(&d)), peak(&d), false);
             if r > best.0 {
                 best = (r, d);
             }
@@ -659,6 +683,24 @@ mod tests {
         assert!(bands(&vec![0.0; N], 0, 48000.0).iter().all(|db| *db < SILENCE + 1.0));
     }
     #[test]
+    fn the_part_that_can_be_heard_says_how_loud_a_program_is() {
+        let s = |volume, playing| Session { exe: "a.exe".into(), volume, muted: false, playing };
+        let mut out = vec![];
+        [s(1.0, false), s(0.3, true), s(0.9, true), s(0.8, false)].into_iter().for_each(|s| gather(&mut out, s));
+        assert_eq!(out, [s(0.3, true)]);
+    }
+    /// Only reads. It is asked twice a second while somebody looks at how loud the programs are.
+    #[test]
+    fn reading_all_outputs_is_quick() {
+        let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let Some((e, d)) = enumerator().ok().and_then(|e| unsafe { e.GetDefaultAudioEndpoint(eRender, eMultimedia) }.ok().map(|d| (e, d))) else { return };
+        let _ = sessions(&outputs(&e, &d));
+        let t = std::time::Instant::now();
+        let n = (0..10).map(|_| sessions(&outputs(&e, &d)).len()).max();
+        println!("{} outputs, {n:?} programs: {:.2} ms", outputs(&e, &d).len(), t.elapsed().as_secs_f32() * 100.0);
+        assert!(t.elapsed().as_millis() < 3000);
+    }
+    #[test]
     fn music_is_as_loud_on_eight_channels_as_on_two() {
         assert_eq!(together(&[0.5, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]), together(&[0.5, 0.3]));
         // One side of two stays half as loud, and a film on all of them is their average.
@@ -705,6 +747,10 @@ mod tests {
         let s = |exe: &str| Session { exe: exe.into(), volume: 1.0, muted: false, playing: true };
         assert!(s(r"C:\Program Files\Edge\msedge.exe").is_of("MSEdge"));
         assert!(s(r"C:\Apps\Spotify.exe").is_of("SpotifyAB.SpotifyMusic_zpdnekdrzrea0!Spotify"));
+        for (exe, id) in [("firefox", "308046B0AF4A39CB"), ("Microsoft.Media.Player", "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic"), ("YouTube Music", "com.github.th-ch.youtube-music"), ("chrome", "Chrome._crx_abc"), ("opera", "OperaStable")] {
+            assert!(s(&format!(r"C:\Apps\{exe}.exe")).is_of(id), "{exe}");
+        }
+        assert!(!s(r"C:\Apps\firefox.exe").is_of("Chrome"));
         assert!(!s(r"C:\Apps\Spotify.exe").is_of("MSEdge") && !s("").is_of("MSEdge") && !s(r"C:\a.exe").is_of("banana"));
     }
 }

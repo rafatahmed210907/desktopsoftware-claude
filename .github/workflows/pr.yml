@@ -1,10 +1,11 @@
 name: PR checks
 
+# main is what is released; the next version grows on a branch with its number, such as 1.6.3.
 on:
   pull_request:
-    branches: [main]
+    branches: [main, '[0-9]+.[0-9]+.[0-9]+']
   push:
-    branches: [main]
+    branches: [main, '[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read

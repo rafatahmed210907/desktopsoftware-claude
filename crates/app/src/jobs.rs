@@ -132,12 +132,19 @@ impl JobHandle {
             finished_at_ms: core_cleaner::now_ms(),
         };
         let _ = self.app.emit(JOB_DONE_EVENT, payload);
-        notify_if_backgrounded(&self.app, &self.title, &summary);
+        let english = self
+            .app
+            .try_state::<SettingsStore>()
+            .is_none_or(|store| matches!(store.get().language.as_str(), "" | "en"));
+        // Otherwise the page translates it first (`job_notify`).
+        if english || self.app.get_webview_window("main").is_none() {
+            notify_if_backgrounded(&self.app, &self.title, &summary);
+        }
     }
 }
 
 /// Shows a Windows toast when the user is looking at something else.
-fn notify_if_backgrounded(app: &AppHandle, title: &str, body: &str) {
+pub fn notify_if_backgrounded(app: &AppHandle, title: &str, body: &str) {
     let allowed = app
         .try_state::<SettingsStore>()
         .is_some_and(|store| store.get().desktop_notifications);

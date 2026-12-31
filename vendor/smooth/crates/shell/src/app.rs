@@ -112,6 +112,8 @@ pub enum Tick {
     TrayMenu,
     /// Utility: a clock on the desktop shows seconds.
     Desk,
+    /// Utility: the one on the bar does.
+    BarClock,
     /// Utility: do the cards still lie right on the desktop?
     DeskOrder,
     /// Utility: see whether the blur of an idle computer is still right.
@@ -344,6 +346,8 @@ pub struct App {
     /// Utility: a panel shows how loud each program is, and what the thread for the sound was told last.
     pub mixes: bool,
     watched: Option<bool>,
+    /// Utility: the page of the microphones is open, so somebody has to say whether they are muted.
+    hears: bool,
     /// Utility: what the voice worker was told last, and the small browser window.
     voice_told: (Vec<String>, (bool, bool)),
     /// Utility: the window of the app that shows the microphone, too, and the number it was told last.
@@ -502,6 +506,7 @@ impl App {
             loads_told: false,
             mixes: false,
             watched: None,
+            hears: false,
             voice_told: Default::default(),
             voice_view: os::voiceview::viewer().filter(|_| !run.trial).map(|h| (h, None)),
             web_pending: None,
@@ -549,6 +554,7 @@ impl App {
         a.notch_calls();
         a.after(Tick::Lock, 20_000);
         a.arrived();
+        a.read_keyboards();
         if !a.st.cfg.general.welcomed && !run.hands_off {
             a.open(What::Welcome(0), None, None);
         }
@@ -754,6 +760,16 @@ impl App {
         } else {
             self.cancel(Tick::Sing);
         }
+        // Utility: the seconds on the bar, only while it can be seen.
+        let bar = &self.st.cfg.bar;
+        if bar.clock_seconds && bar.show_clock && self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here) {
+            if !self.waiting(Tick::BarClock) {
+                let gone = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.subsec_millis());
+                self.after(Tick::BarClock, 1000 - gone as u64 + 4);
+            }
+        } else {
+            self.cancel(Tick::BarClock);
+        }
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
@@ -908,6 +924,10 @@ impl App {
             }
             Tick::Haul => self.haul(),
             Tick::Look => {
+                if !self.run.trial && self.st.cfg.general.replace_taskbar {
+                    // Utility: on tablets, or with other programs at it, it can be there again without a word.
+                    taskbar::cover();
+                }
                 self.look_around();
                 self.after(Tick::Look, if self.visible { 2000 } else { 10_000 });
             }
@@ -1051,6 +1071,10 @@ impl App {
             }
             Tick::TrayMenu => self.tray_foreground(true),
             Tick::Desk => self.desk_tick(),
+            Tick::BarClock => {
+                self.st.now = util::local_now();
+                self.dirty |= topic::SECONDS;
+            }
             Tick::Mist => self.mist(),
             Tick::DeskOrder => {
                 self.desk_order();
@@ -1705,6 +1729,12 @@ impl App {
                 }
             }
             Msg::Ringing(r) => self.ringing(r),
+            Msg::Keyboards(k) => {
+                if st.keyboards != k {
+                    st.keyboards = k;
+                    self.dirty |= topic::VIEW;
+                }
+            }
             Msg::Displays(d) => {
                 self.st.displays = d;
                 self.dirty |= topic::VIEW;
@@ -1872,6 +1902,7 @@ impl App {
         for s in &self.screens {
             crate::drop::accept(s.input);
         }
+        self.stand();
         self.st.monitor = self.screens.first().map_or(0, |s| s.m.id);
         self.st.main = self.st.monitor;
         let px = if self.screens.iter().any(|s| s.scale > 1.55) { 96 } else { 64 };
@@ -1883,6 +1914,16 @@ impl App {
         let _ = self.to.light.send(power::Cmd::Refresh);
         let _ = self.to.power.send(power::Pick::Refresh);
         Ok(())
+    }
+    /// Utility: where the taskbar of Windows stays, the bar stands on it.
+    fn stand(&mut self) {
+        let stays = (self.run.trial || !self.st.cfg.general.replace_taskbar) && self.st.cfg.bar.edge == Edge::Bottom && !self.run.hands_off;
+        for s in &mut self.screens {
+            let foot = if stays { taskbar::foot(&s.m) } else { 0 };
+            if s.stand(&self.st, foot) {
+                self.dirty = topic::ALL;
+            }
+        }
     }
     /// Screens came, went or changed size.
     fn rebuild(&mut self) {
@@ -2127,6 +2168,7 @@ impl App {
 
     /// Step aside on screens where something covers everything; respect the Start and switcher preferences in games.
     pub fn look_around(&mut self) {
+        self.stand();
         let foreground = wins::foreground();
         // Start takes focus from the game. Keep checking the window it will return to.
         let front = if self.game && self.panel().is_some() && self.before != 0 && self.screens.iter().any(|s| s.input == foreground) { self.before } else { foreground };
@@ -2486,6 +2528,11 @@ impl App {
             self.watched = Some(on);
             let _ = self.to.audio.send(audio::Cmd::Watch(on));
         }
+        let hears = self.panel() == Some(&What::Quick(Quick::Microphone));
+        if self.hears != hears {
+            self.hears = hears;
+            let _ = self.to.audio.send(audio::Cmd::WatchMicrophones(hears));
+        }
     }
     /// Have ready what a panel is going to show.
     fn prepare(&mut self, w: &What) {
@@ -2526,7 +2573,13 @@ impl App {
                     }
                     Quick::Main => {
                         let _ = self.to.net.send(net::Cmd::Refresh);
+                        // Only a large tile says how they are set up.
+                        if self.st.cfg.bar.tiles_shown(&[]).0.contains(&smooth_core::config::Tile::Displays) {
+                            self.st.displays = os::displays::now();
+                        }
+                        self.read_keyboards();
                     }
+                    Quick::Keyboard => self.read_keyboards(),
                     Quick::Displays => self.st.displays = os::displays::now(),
                     _ => {}
                 }
@@ -2565,6 +2618,13 @@ impl App {
             _ => {}
         }
     }
+    /// Utility: ask for the keyboards, and for the one the window in front types with.
+    pub fn read_keyboards(&self) {
+        if !self.run.hands_off {
+            let front = if self.before != 0 { self.before } else { wins::foreground() };
+            os::keyboards::read(front, self.link.post(Msg::Keyboards));
+        }
+    }
     /// Close what is open. `back`: return the keyboard to whoever had it.
     pub fn close(&mut self, back: bool) {
         self.clear_tray_menu();
@@ -2576,7 +2636,7 @@ impl App {
         }
         self.commit_field();
         self.set_field(None);
-        self.st.pin_drag = None;
+        (self.st.pin_drag, self.st.tile_drag) = (None, None);
         self.cancel(Tick::StartGroup);
         self.forget_password();
         if matches!(p.what, What::Welcome(_)) && !self.st.cfg.general.welcomed {
@@ -2662,8 +2722,11 @@ impl App {
         }
         self.dirty |= topic::NOTES;
     }
+    /// Nothing is said out loud: somebody asked for quiet, the hours for it have come, or a focus session runs.
     pub fn quiet(&self) -> bool {
-        self.st.cfg.alerts.do_not_disturb || self.st.timer.as_ref().is_some_and(|t| t.focus && t.paused.is_none())
+        let a = &self.st.cfg.alerts;
+        let now = smooth_core::date::minutes(self.st.now) as u16;
+        a.do_not_disturb || a.quiet_at(now) || self.st.timer.as_ref().is_some_and(|t| t.focus && t.paused.is_none())
     }
     /// Utility: on which screens the island for notifications shows the new one. Not over what is full screen.
     pub fn place_note(&mut self) {
@@ -3102,7 +3165,7 @@ impl App {
         if (was.bar.order != now.bar.order || was.bar.disk != now.bar.disk) && now.bar.order.contains(&Island::Disk) {
             self.later(Tick::Stats, 0);
         }
-        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.icon_size != now.bar.icon_size {
+        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.icon_size != now.bar.icon_size || was.bar.forms != now.bar.forms {
             self.after(Tick::Restyle, 0);
         }
         if was.bar.start_icon != now.bar.start_icon {

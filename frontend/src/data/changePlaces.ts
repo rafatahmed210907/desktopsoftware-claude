@@ -15,6 +15,23 @@ type Line = [starts: string, view: ViewId, spot?: string];
  * works by itself and has no page of its own is left out.
  */
 export const CHANGE_PLACES: Record<string, Line[]> = {
+  '1.6.3': [
+    ['Your language', 'settings', 'Language'],
+    ['An editor for the widgets on the bar', 'widgetBar', 'Size, room and corners of each widget'],
+    ['Arrange quick settings', 'widgetBar', 'Tiles of quick settings'],
+    ['Scroll anywhere on the bar', 'widgetBar', 'Scroll to change the volume'],
+    ['Repair Windows', 'driverTools'],
+    ['Check a drive for errors', 'disks'],
+    ['Hibernation, tasks that wake', 'power'],
+    ['More tweaks', 'debloat'],
+    ['Seconds for the clock on the bar', 'widgetBar', 'Show seconds'],
+    ['Move to another PC', 'settings', 'Move to another PC'],
+    ['Quiet hours', 'widgetAlerts', 'Quiet hours'],
+    ['The panel of the performance overlay', 'overlay'],
+    ['Lyrics in the motion island', 'widgetNotch'],
+    ['The list of the widgets on the bar', 'widgetBar', 'Widgets on the bar'],
+    ['Keys on the screen that stayed lit', 'keyboard'],
+  ],
   '1.6.2': [
     ['A widget for the graphics card', 'widgetBar', 'Graphics card'],
     ['Which programs use the graphics card', 'widgetBar', 'Task Manager'],

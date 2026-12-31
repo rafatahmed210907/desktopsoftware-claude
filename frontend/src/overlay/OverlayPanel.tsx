@@ -1,16 +1,16 @@
-import { Activity, X } from 'lucide-react';
+import { Activity, Keyboard, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { invoke } from '../lib/bridge';
 import { onBackendEvent } from '../lib/events';
 import { useKeyboardSettings } from '../keyboard/useKeyboardSettings';
-import { VoiceSwitch } from '../keyboard/VoiceSwitch';
 import { prettyHotkey } from './keys';
 import { cn } from '../lib/cn';
 import type { AppSettings } from '../types/models';
-import { Switch } from '../components/ui/Switch';
+import { KeyboardTab } from './KeyboardTab';
 import { OverlayControls, type ControlSection } from './OverlayControls';
 import { OverlayPreview } from './OverlayPreview';
+import { SwitchCard } from './SwitchCard';
 import { useLiveSnapshot } from './useLiveSnapshot';
 import { useOverlaySettings } from './useOverlaySettings';
 
@@ -20,6 +20,12 @@ const TABS: { id: string; label: string; sections: ControlSection[] }[] = [
   { id: 'layout', label: 'Layout', sections: ['layout', 'position', 'monitors'] },
   { id: 'style', label: 'Style', sections: ['style', 'shortcut'] },
 ];
+
+/** What the panel is for: each has its own switch and its own options. */
+const AREAS = [
+  { id: 'performance', label: 'Performance', icon: Activity },
+  { id: 'keyboard', label: 'Keyboard & mouse', icon: Keyboard },
+] as const;
 
 const PANEL_CLOSE_EVENT = 'overlay://panel-close';
 const closeWindow = () => void invoke('overlay_panel_close').catch(() => {});
@@ -37,6 +43,7 @@ export function OverlayPanel() {
   const keyboard = useKeyboardSettings();
   const [hotkeys, setHotkeys] = useState<string[]>([]);
   const [tab, setTab] = useState('all');
+  const [area, setArea] = useState<(typeof AREAS)[number]['id']>('performance');
   const [closing, setClosing] = useState(false);
   const [motionLevel, setMotionLevel] = useState<AppSettings['motionLevel']>('full');
   const osReduce = useReducedMotion();
@@ -96,7 +103,7 @@ export function OverlayPanel() {
             <Activity size={19} aria-hidden />
           </span>
           <div className="min-w-0 flex-1">
-            <h1 className="font-display text-[18px] font-semibold tracking-tight text-text">Performance overlay</h1>
+            <h1 className="font-display text-[18px] font-semibold tracking-tight text-text">{area === 'keyboard' ? 'Keyboard and mouse' : 'Performance overlay'}</h1>
             <p className="text-[11.5px] text-muted">
               <kbd className="rounded border border-[var(--border)] px-1 font-mono text-[10.5px]">{prettyHotkey(settings.hotkey)}</kbd> or Esc to close
             </p>
@@ -106,26 +113,31 @@ export function OverlayPanel() {
           </button>
         </header>
 
-        <div className="mx-5 flex items-center justify-between gap-3 rounded-[16px] border px-4 py-3" style={{ borderColor: settings.enabled ? 'rgb(var(--accent-rgb) / 0.6)' : 'var(--border)', background: settings.enabled ? 'rgb(var(--accent-rgb) / 0.12)' : 'var(--surface-sunken)' }}>
-          <div>
-            <p className="text-[14px] font-semibold text-text">{settings.enabled ? 'Overlay is on' : 'Overlay is off'}</p>
-            <p className="text-[11.5px] text-muted">{settings.metrics.length} statistics · {settings.layout}</p>
-          </div>
-          <Switch label="Show the overlay" checked={settings.enabled} onChange={() => void update({ enabled: !settings.enabled })} />
+        <div className="mx-5 mb-3 grid grid-cols-2 gap-1 rounded-[14px] border border-[var(--border)] p-1" role="tablist" aria-label="Overlays">
+          {AREAS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={area === id}
+              onClick={() => setArea(id)}
+              className={cn('flex items-center justify-center gap-2 rounded-[10px] py-1.5 text-[12.5px] font-semibold transition-colors', area === id ? 'bg-[rgb(var(--accent-rgb)/0.16)] text-accent' : 'text-muted hover:text-text')}
+            >
+              <Icon size={15} aria-hidden />
+              {label}
+            </button>
+          ))}
         </div>
 
-        {keyboard.settings && (
-          <div className="mx-5 mt-2 flex flex-col gap-2 rounded-[16px] border border-[var(--border)] px-4 py-2.5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-[13px] font-semibold text-text">Keyboard</p>
-                <p className="text-[11.5px] text-muted">{keyboard.settings.enabled ? 'Your key presses are on the screen' : 'Keys and mouse on the screen'}</p>
-              </div>
-              <Switch label="Show the keys on the screen" checked={keyboard.settings.enabled} onChange={() => void keyboard.update({ enabled: !keyboard.settings?.enabled })} />
-            </div>
-            <VoiceSwitch checked={keyboard.settings.voiceDot} onChange={(voiceDot) => void keyboard.update({ voiceDot })} />
-          </div>
-        )}
+        {area === 'keyboard' ? <KeyboardTab keyboard={keyboard} /> : (
+        <>
+        <SwitchCard
+          on={settings.enabled}
+          title={settings.enabled ? 'Overlay is on' : 'Overlay is off'}
+          hint={`${settings.metrics.length} statistics · ${settings.layout}`}
+          label="Show the overlay"
+          onChange={() => void update({ enabled: !settings.enabled })}
+        />
 
         {error && (
           <p className="callout callout-bad mx-5 mt-3 text-[12px] text-text" role="alert">
@@ -155,6 +167,8 @@ export function OverlayPanel() {
           </div>
           <OverlayControls settings={settings} update={update} snapshot={snapshot} hotkeys={hotkeys} sections={sections} />
         </div>
+        </>
+        )}
       </motion.div>
     </div>
   );

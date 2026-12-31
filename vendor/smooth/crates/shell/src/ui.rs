@@ -218,7 +218,22 @@ pub enum Drawn {
     Ring(Option<f32>, Color),
     /// Utility: all of it, over the whole icon.
     Full(Color, Color),
+    /// Utility: a tile of quick settings while they are arranged.
+    Tile(Card),
 }
+/// Utility: what is on such a tile. It moves as a whole, with the buttons on its corners.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Card {
+    pub glyph: char,
+    pub title: String,
+    pub sub: String,
+    pub large: bool,
+    pub lit: bool,
+    /// It hangs on the pointer, above the others.
+    pub held: bool,
+}
+/// Utility: how far the buttons on the corners of a tile stick out.
+pub const CORNER: f32 = 7.0;
 impl PartialEq for Drawn {
     fn eq(&self, o: &Self) -> bool {
         match (self, o) {
@@ -228,6 +243,7 @@ impl PartialEq for Drawn {
             (Drawn::Mark(a), Drawn::Mark(b)) => a == b,
             (Drawn::Ring(a, x), Drawn::Ring(b, y)) => a == b && x == y,
             (Drawn::Full(a, x), Drawn::Full(b, y)) => a == b && x == y,
+            (Drawn::Tile(a), Drawn::Tile(b)) => a == b,
             _ => false,
         }
     }
@@ -315,10 +331,39 @@ pub struct Out {
     pub edits: Vec<(Field, Rect, f32)>,
     /// Utility: the places of the pins in Start, also those without one.
     pub pin_cells: Vec<Rect>,
+    /// Utility: the places of the tiles of quick settings while they are arranged.
+    pub tile_cells: Vec<(smooth_core::config::Tile, Rect)>,
     /// Utility: they are those of all apps.
     pub pins_of_all: bool,
     /// Utility: what belongs into the middle of the list, such as the line that is sung.
     pub centre: Option<Rect>,
+    /// Utility: where an island gets more room between two things, and how much of what is asked for: 0 – 1.
+    pub cuts: Vec<(f32, f32)>,
+}
+impl Out {
+    /// Utility: all of it was painted in units of another size.
+    pub fn grow(&mut self, k: f32) {
+        let on = |r: &mut Rect| *r = rect(r.x * k, r.y * k, r.w * k, r.h * k);
+        for s in &mut self.spots {
+            on(&mut s.r);
+            s.glow = s.glow.map(|q| q * k);
+        }
+        self.sprites.iter_mut().for_each(|s| on(&mut s.r));
+        if let Some((r, q)) = &mut self.ring {
+            on(r);
+            *q *= k;
+        }
+        if let Some(d) = &mut self.countdown {
+            on(&mut d.at);
+            d.line *= k;
+        }
+        if let Some((r, _, s)) = &mut self.marquee {
+            on(r);
+            s.size *= k;
+        }
+        self.wave.iter_mut().for_each(|w| on(&mut w.0));
+        self.cuts.iter_mut().for_each(|c| c.0 *= k);
+    }
 }
 
 pub struct Ui<'a, 'p> {
@@ -576,6 +621,7 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
         // What is there of it goes round above this, in the compositor.
         Drawn::Ring(_, col) => p.arc(r.cx(), r.cy(), (r.w - RING) / 2.0, RING, 0.0, 1.0, col.alpha(0.26)),
+        Drawn::Tile(t) => crate::views::quick::paint_card(p, c, t, r),
         Drawn::Full(col, ink) => {
             p.circle(r.cx(), r.cy(), r.w / 2.0, *col);
             let size = r.w * 0.31;

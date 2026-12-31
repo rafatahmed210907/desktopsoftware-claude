@@ -1,0 +1,11 @@
+{
+  "productName": "Desktop Utility & Widgets",
+  "bundle": {
+    "icon": [
+      "icons-store/32x32.png",
+      "icons-store/128x128.png",
+      "icons-store/128x128@2x.png",
+      "icons-store/icon.ico"
+    ]
+  }
+}

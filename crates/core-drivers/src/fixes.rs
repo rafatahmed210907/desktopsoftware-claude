@@ -121,16 +121,69 @@ pub fn fix_no_sound(devices: &[DeviceDriver]) -> FixReport {
     report
 }
 
+/// What [`fix_network`] does only when it is asked to.
+#[derive(Debug, Clone, Default)]
+pub struct NetworkExtras {
+    /// Take away the proxy of Windows services (WinHTTP).
+    pub proxy: bool,
+    /// Reset the rules of the firewall, after saving them to this file.
+    pub firewall: Option<std::path::PathBuf>,
+}
+
 /// Flushes DNS, resets Winsock and TCP/IP, restarts broken adapters.
-pub fn fix_network(devices: &[DeviceDriver]) -> FixReport {
+pub fn fix_network(devices: &[DeviceDriver], extras: &NetworkExtras) -> FixReport {
     let mut report = FixReport::new("Fix network failure");
     report.run("Flush DNS cache", "ipconfig.exe", &["/flushdns"]);
     report.run("Reset Winsock", "netsh.exe", &["winsock", "reset"]);
     report.run("Reset TCP/IP", "netsh.exe", &["int", "ip", "reset"]);
+    if extras.proxy {
+        report.run(
+            "Reset the WinHTTP proxy",
+            "netsh.exe",
+            &["winhttp", "reset", "proxy"],
+        );
+    }
+    if let Some(backup) = &extras.firewall {
+        let file = backup.to_string_lossy();
+        let saved = report.run(
+            "Back up the firewall rules",
+            "netsh.exe",
+            &["advfirewall", "export", &file],
+        );
+        // Without a backup the rules of the user would be lost.
+        if saved && backup.is_file() {
+            report.run(
+                "Reset the firewall rules",
+                "netsh.exe",
+                &["advfirewall", "reset"],
+            );
+        } else {
+            report.steps.push(FixStep {
+                label: "Reset the firewall rules".into(),
+                ok: false,
+                detail: "Left as they are, because they could not be backed up.".into(),
+            });
+        }
+    }
     restart_problem_devices(&mut report, devices, DriverCategory::Network);
     report.restart_recommended = true;
     report.suggest_update = Some(DriverCategory::Network);
     report
+}
+
+/// Brings back the firewall rules from such a backup.
+pub fn restore_firewall(backup: &std::path::Path) -> Result<(), String> {
+    let mut report = FixReport::new("Restore the firewall rules");
+    let file = backup.to_string_lossy();
+    if report.run(
+        "Restore the firewall rules",
+        "netsh.exe",
+        &["advfirewall", "import", &file],
+    ) {
+        Ok(())
+    } else {
+        Err(report.steps.remove(0).detail)
+    }
 }
 
 /// Restarts one device (e.g. after an error).

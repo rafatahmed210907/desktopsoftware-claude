@@ -144,6 +144,8 @@ const MODES: { mode: AppMode; label: string; short: string; icon: typeof LayoutG
   { mode: 'drivers', label: 'Driver Updater', short: 'Drivers', icon: Rocket },
   { mode: 'widgets', label: 'Widgets', short: 'Widgets', icon: PanelsTopLeft },
 ];
+/** About how wide a word is, in letters. Those of Japanese, Korean and Chinese are twice as wide. */
+const widthOf = (word: string) => [...word].reduce((sum, letter) => sum + (letter > '\u2fff' ? 1.9 : 1), 0);
 /** Those this edition has pages for. */
 const HERE = MODES.filter(({ mode }) => ROUTES.some((route) => route.mode === mode));
 
@@ -155,6 +157,8 @@ function ModeSwitch({ expanded }: { expanded: boolean }) {
   const fresh = { utility: useNewOn({ mode: 'utility' }), drivers: useNewOn({ mode: 'drivers' }), widgets: useNewOn({ mode: 'widgets' }) };
   const mode = useUiStore((s) => s.mode);
   const switchMode = useUiStore((s) => s.switchMode);
+  // Longer words take the room of the signs.
+  const roomy = HERE.reduce((sum, { short }) => sum + widthOf(short), 0) <= 21;
   const driverIssues = issueCount(useDriverStore((s) => s.report));
   return (
     <div
@@ -172,13 +176,13 @@ function ModeSwitch({ expanded }: { expanded: boolean }) {
             role="radio"
             aria-checked={active}
             aria-label={fresh[value] > 0 ? `${label}, ${fresh[value]} new` : label}
-            title={expanded && short !== label ? label : undefined}
+            title={expanded && (short !== label || !roomy) ? label : undefined}
             onClick={() => switchMode(value)}
             className={cn(
               'relative flex min-w-0 items-center justify-center gap-1 rounded-[10px] text-[11.5px] font-semibold outline-none transition-colors',
               // Row (wide): share the width. Column (collapsed rail): a fixed
               // full-width button; flex-1 there would zero its height.
-              expanded ? 'h-8 flex-1' : 'h-9 w-full shrink-0',
+              expanded ? cn('h-8', roomy ? 'flex-1' : 'flex-auto px-1') : 'h-9 w-full shrink-0',
               active ? 'text-text' : 'text-faint hover:text-text',
               fresh[value] > 0 && 'is-new',
             )}
@@ -192,7 +196,7 @@ function ModeSwitch({ expanded }: { expanded: boolean }) {
                 aria-hidden
               />
             )}
-            {value === 'widgets' ? (
+            {expanded && !roomy ? null : value === 'widgets' ? (
               <WidgetsLogo size={16} className={cn('relative transition-opacity', !active && 'opacity-70')} />
             ) : (
               <Icon size={14} strokeWidth={active ? 2.2 : 1.9} className={cn('relative shrink-0', active && 'text-accent')} aria-hidden />

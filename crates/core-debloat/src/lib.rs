@@ -55,6 +55,9 @@ struct CatalogFeature {
     #[serde(default)]
     #[allow(dead_code)]
     undo: Vec<CatalogChange>,
+    /// Of the items with the same word only one can be chosen.
+    #[serde(default)]
+    choice: Option<String>,
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -316,7 +319,9 @@ fn item_for_feature(feature: &CatalogFeature) -> DebloatItem {
             .map(|change| change.key.clone())
             .unwrap_or_default(),
         windows11_only: false,
-        choice: label.and_then(|label| label.choice.clone()),
+        choice: label
+            .and_then(|label| label.choice.clone())
+            .or_else(|| feature.choice.clone()),
     }
 }
 

@@ -90,6 +90,10 @@ choice!(
     /// Utility: what the task manager island has a column for.
     Gauge { Cpu, Memory, Disk, Gpu }
 );
+choice!(
+    /// Utility: the tiles of quick settings. The first four are large.
+    Tile { Wifi, Bluetooth, Sound, Power, Quiet, Focus, Theme, Screenshot, Picker, NightLight, Displays, Accessibility, Keyboard }
+);
 choice!(Glass { Live, Wallpaper, Solid });
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
@@ -304,6 +308,42 @@ pub struct Look {
     pub glass_text: GlassText,
 }
 
+/// Utility: how one island differs from the others.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Form {
+    pub scale: f32,
+    /// More room at both ends.
+    pub padding: f32,
+    /// More room between the things in it.
+    pub spacing: f32,
+    /// How round it is: 0 – 1.
+    pub corners: f32,
+}
+impl Default for Form {
+    fn default() -> Self {
+        Form { scale: 1.0, padding: 0.0, spacing: 0.0, corners: 1.0 }
+    }
+}
+impl Form {
+    pub const SCALE: (f32, f32) = (0.75, 1.3);
+    /// The pill is higher than the others, and the strip along the edge is as high as it is.
+    pub const PILL_MOST: f32 = 1.15;
+    pub const PADDING: (f32, f32) = (-4.0, 24.0);
+    pub const SPACING: (f32, f32) = (-4.0, 16.0);
+    fn repaired(self, i: Island) -> Form {
+        let own = Form::default();
+        let within = |v: f32, or: f32, (least, most): (f32, f32)| if v.is_finite() { v.clamp(least, most) } else { or };
+        let most = if i == Island::Pill { Form::PILL_MOST } else { Form::SCALE.1 };
+        Form {
+            scale: within(self.scale, own.scale, (Form::SCALE.0, most)),
+            padding: within(self.padding, own.padding, Form::PADDING),
+            spacing: within(self.spacing, own.spacing, Form::SPACING),
+            corners: within(self.corners, own.corners, (0.0, 1.0)),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bar {
@@ -315,12 +355,17 @@ pub struct Bar {
     pub show_weather: bool,
     pub show_quick: bool,
     pub show_clock: bool,
+    /// Utility: that clock counts the seconds, too.
+    pub clock_seconds: bool,
     /// Utility: islands that came later were put on the bar once: this many times so far. Whoever takes them off again keeps them off.
     pub offered: u32,
     /// Utility: several islands share one glass, as sections of it.
     pub combine: bool,
     /// Utility: which ones. They stand next to each other in `order`; `repair` sees to that.
     pub groups: Vec<Vec<Island>>,
+    /// Utility: the islands that do not look like the others.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub forms: BTreeMap<Island, Form>,
     pub all_screens: bool,
     /// Utility: of all screens, those that have no bar and keep the taskbar of Windows. By `ScreenName::key`.
     pub screens_off: Vec<String>,
@@ -372,10 +417,66 @@ pub struct Bar {
     pub tray_folded: bool,
     /// Utility: the columns of the task manager island, in this order.
     pub gauges: Vec<Gauge>,
+    /// Utility: the tiles of quick settings in their order, always all of them, and those that are switched off.
+    pub tiles: Vec<Tile>,
+    pub tiles_off: Vec<Tile>,
+    /// Utility: the wheel changes the volume at all; over all of the bar, not only over the pill and the clock; by so many
+    /// hundredths a notch; and only while Ctrl is held. A middle click on the icon of the sound mutes.
+    pub wheel_volume: bool,
+    pub middle_mutes: bool,
+    pub wheel_everywhere: bool,
+    pub wheel_step: u32,
+    pub wheel_ctrl: bool,
     /// Utility: except for these, which the user has taken off.
     pub tray_off: Vec<String>,
     /// Utility: what the user calls the devices whose batteries are shown, by `batteries::Device::key`.
     pub device_names: BTreeMap<String, String>,
+}
+
+/// Utility: `gone` are the tiles this computer has no use for, such as the power without a battery. They keep their place.
+impl Bar {
+    /// So many of the tiles are large.
+    pub const LARGE: usize = 4;
+    /// Those to be seen: the large ones, and the others.
+    pub fn tiles_shown(&self, gone: &[Tile]) -> (Vec<Tile>, Vec<Tile>) {
+        let (large, small) = self.tiles.split_at(Bar::LARGE.min(self.tiles.len()));
+        let seen = |l: &[Tile]| l.iter().copied().filter(|t| !gone.contains(t) && !self.tiles_off.contains(t)).collect();
+        (seen(large), seen(small))
+    }
+    /// The order with this tile in that place, and what was there in the one it has now.
+    pub fn tiles_switched(&self, t: Tile, to: usize) -> Vec<Tile> {
+        let mut out = self.tiles.clone();
+        if let Some(i) = out.iter().position(|x| *x == t).filter(|_| to < out.len()) {
+            out.swap(i, to);
+        }
+        out
+    }
+    /// Among the large ones, in a place nobody sees if there is one, or else in that of the last of them.
+    pub fn enlarge_tile(&mut self, t: Tile, gone: &[Tile]) {
+        let Some(i) = self.tiles.iter().position(|x| *x == t).filter(|i| *i >= Bar::LARGE) else { return };
+        let unseen = (0..Bar::LARGE).find(|j| gone.contains(&self.tiles[*j]) || self.tiles_off.contains(&self.tiles[*j]));
+        self.tiles.swap(i, unseen.unwrap_or(Bar::LARGE - 1));
+        self.tiles_off.retain(|x| *x != t);
+    }
+    /// Utility: whether the wheel changes the volume over this island.
+    pub fn wheels(&self, i: Island, ctrl: bool) -> bool {
+        self.wheel_volume && (self.wheel_everywhere || matches!(i, Island::Pill | Island::Status)) && (ctrl || !self.wheel_ctrl)
+    }
+    /// Utility: so many hundredths for what the wheel has turned. What is not enough for one stays in `turned`: fine wheels
+    /// send many small steps.
+    pub fn wheel_steps(&self, turned: &mut i32, delta: i32) -> i32 {
+        *turned += delta * self.wheel_step as i32;
+        let steps = *turned / 120;
+        *turned -= steps * 120;
+        steps
+    }
+    pub fn toggle_tile(&mut self, t: Tile) {
+        if self.tiles_off.contains(&t) {
+            self.tiles_off.retain(|x| *x != t);
+        } else {
+            self.tiles_off.push(t);
+        }
+    }
 }
 
 impl Look {
@@ -500,6 +601,14 @@ impl Bar {
             self.order = rest;
         }
     }
+    pub fn form(&self, i: Island) -> Form {
+        self.forms.get(&i).copied().unwrap_or_default()
+    }
+    /// Utility: the corners of a glass of this height that a group shares: as its least round section.
+    pub fn group_radius(&self, group: usize, h: f32) -> f32 {
+        let all = || self.groups.get(group).into_iter().flatten().map(|i| self.form(*i));
+        (h / 2.0).min(24.0 * all().map(|f| f.scale).fold(1.0, f32::max)) * all().map(|f| f.corners).fold(1.0, f32::min)
+    }
     /// Utility: how many tray icons there can be at once. The bar shows no more, whatever is pinned.
     pub fn tray_room(&self) -> usize {
         self.tray_pins.len().min(10)
@@ -603,6 +712,24 @@ pub struct Alerts {
     pub island_speed: NoteSpeed,
     /// Utility: one that does not fit opens up, so that all of it can be read.
     pub full: bool,
+    /// Utility: between `quiet_from` and `quiet_to` new ones wait quietly by themselves, every day.
+    pub quiet: bool,
+    /// Utility: minutes after midnight. An end before the beginning means the hours go over midnight.
+    pub quiet_from: u16,
+    pub quiet_to: u16,
+}
+
+impl Alerts {
+    /// Utility: are the quiet hours on, `minute` after midnight? Hours that end where they begin are none at all.
+    pub fn quiet_at(&self, minute: u16) -> bool {
+        self.quiet
+            && if self.quiet_from <= self.quiet_to {
+                (self.quiet_from..self.quiet_to).contains(&minute)
+            } else {
+                // Over midnight: the evening part and the morning part are two pieces of one night.
+                minute >= self.quiet_from || minute < self.quiet_to
+            }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -707,9 +834,11 @@ impl Default for Bar {
             show_weather: true,
             show_quick: true,
             show_clock: true,
+            clock_seconds: false,
             offered: 4,
             combine: false,
             groups: vec![vec![Disk, Memory, Cpu]],
+            forms: BTreeMap::new(),
             all_screens: true,
             screens_off: vec![],
             apps_on: AppsOn::Everywhere,
@@ -741,6 +870,13 @@ impl Default for Bar {
             tray_auto: true,
             tray_folded: false,
             gauges: vec![Gauge::Cpu, Gauge::Memory, Gauge::Disk],
+            tiles: Tile::ALL.to_vec(),
+            tiles_off: vec![],
+            wheel_volume: true,
+            middle_mutes: true,
+            wheel_everywhere: true,
+            wheel_step: 2,
+            wheel_ctrl: false,
             tray_off: vec![],
             device_names: BTreeMap::new(),
         }
@@ -776,6 +912,9 @@ impl Default for Alerts {
             island_on: NoteOn::Active,
             island_speed: NoteSpeed::Smooth,
             full: true,
+            quiet: false,
+            quiet_from: 22 * 60,
+            quiet_to: 7 * 60,
         }
     }
 }
@@ -865,8 +1004,15 @@ impl Config {
         if self.bar.gauges.is_empty() {
             self.bar.gauges = Bar::default().gauges;
         }
+        self.bar.wheel_step = self.bar.wheel_step.clamp(1, 10);
+        let mut once = std::collections::HashSet::new();
+        self.bar.tiles.retain(|t| once.insert(*t as u8));
+        self.bar.tiles.extend(Tile::ALL.iter().filter(|t| once.insert(**t as u8)));
+        let mut once = std::collections::HashSet::new();
+        self.bar.tiles_off.retain(|t| once.insert(*t as u8));
         self.look.tint = if self.look.tint.is_finite() { self.look.tint.clamp(0.3, 0.95) } else { 0.62 };
         self.bar.icon_size = if self.bar.icon_size.is_finite() { self.bar.icon_size.clamp(Bar::ICON_SIZE_MIN, Bar::ICON_SIZE_MAX).round() } else { 26.0 };
+        self.bar.forms = std::mem::take(&mut self.bar.forms).into_iter().map(|(i, f)| (i, f.repaired(i))).filter(|(_, f)| *f != Form::default()).collect();
         if !matches!(self.bar.shelf_colour.as_str(), "" | "app") && Color::parse(&self.bar.shelf_colour).is_none() {
             self.bar.shelf_colour.clear();
         }
@@ -971,6 +1117,55 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Utility: the volume by the wheel.
+    #[test]
+    fn a_form_is_kept_within_its_limits_and_a_plain_one_is_not_written() {
+        let text = "[bar.forms.cpu]\nscale = 9.0\npadding = -50.0\ncorners = 0.5\n[bar.forms.pill]\nscale = 1.3\n[bar.forms.apps]\nscale = 1.0\n";
+        let c = Config::parse(text);
+        assert_eq!(c.bar.form(Island::Cpu), Form { scale: 1.3, padding: -4.0, spacing: 0.0, corners: 0.5 });
+        assert_eq!(c.bar.form(Island::Pill).scale, Form::PILL_MOST);
+        assert_eq!(c.bar.forms.len(), 2, "the apps look like everybody else");
+        assert_eq!(Config::parse(&toml::to_string(&c).unwrap()).bar, c.bar);
+        assert!(!toml::to_string(&Config::default()).unwrap().contains("forms"));
+        assert_eq!(Config::parse("[bar]\nicon_size = 20.0\n[bar.forms]\nnobody = 3\n").bar.icon_size, 20.0);
+    }
+    #[test]
+    fn the_wheel_turns_the_volume() {
+        let (mut b, mut turned) = (Bar::default(), 0);
+        assert!(b.wheels(Island::Apps, false) && b.wheels(Island::Status, false));
+        assert_eq!([b.wheel_steps(&mut turned, 120), b.wheel_steps(&mut turned, -120)], [2, -2]);
+        // A fine wheel gets there in small steps, and nothing is lost.
+        b.wheel_step = 5;
+        assert_eq!((0..8).map(|_| b.wheel_steps(&mut turned, 15)).sum::<i32>(), 5);
+        assert_eq!(turned, 0);
+        (b.wheel_everywhere, b.wheel_ctrl) = (false, true);
+        assert!(!b.wheels(Island::Apps, true) && b.wheels(Island::Pill, true) && !b.wheels(Island::Pill, false));
+        b.wheel_volume = false;
+        assert!(!b.wheels(Island::Pill, true), "switched off it does nothing anywhere");
+        assert_eq!(Config::parse("[bar]\nwheel_step = 90").bar.wheel_step, 10);
+    }
+    /// Utility: what somebody asked for: the displays in place of the power among the large tiles.
+    #[test]
+    fn tiles_change_places_and_none_is_lost() {
+        let mut b = Bar::default();
+        b.enlarge_tile(Tile::Displays, &[]);
+        assert_eq!(b.tiles_shown(&[]).0, [Tile::Wifi, Tile::Bluetooth, Tile::Sound, Tile::Displays]);
+        assert_eq!(b.tiles[10], Tile::Power);
+        // Without a battery there is a free place. The one that has it keeps it, seen or not.
+        let mut b = Bar::default();
+        b.tiles.swap(0, 3);
+        b.enlarge_tile(Tile::Displays, &[Tile::Power]);
+        assert_eq!(b.tiles[..4], [Tile::Displays, Tile::Bluetooth, Tile::Sound, Tile::Wifi]);
+        let mut b = Bar::default();
+        assert_eq!(b.tiles_switched(Tile::Quiet, 0)[..5], [Tile::Quiet, Tile::Bluetooth, Tile::Sound, Tile::Power, Tile::Wifi]);
+        assert_eq!(b.tiles_switched(Tile::Quiet, 99), b.tiles);
+        b.toggle_tile(Tile::Focus);
+        assert!(!b.tiles_shown(&[]).1.contains(&Tile::Focus));
+        // Written by hand, or by a version without some of them.
+        let c = Config::parse("[bar]\ntiles = [\"focus\", \"wifi\", \"focus\"]\ntiles_off = [\"quiet\", \"quiet\"]");
+        assert_eq!(c.bar.tiles[..3], [Tile::Focus, Tile::Wifi, Tile::Bluetooth]);
+        assert_eq!((c.bar.tiles.len(), c.bar.tiles_off.len()), (Tile::ALL.len(), 1));
+    }
     #[test]
     fn middle_click_keeps_the_old_default_and_remembers_the_choice() {
         let mut c = Config::parse("[bar]\nmagnify = false");
@@ -1253,5 +1448,18 @@ mod tests {
         let odd = Config::parse("[bar]\nall_folders = [\"x\", { id = 1, name = \"n\", apps = [\"a\", \"b\"] }]\n");
         assert_eq!(odd.bar.all_folders.folders().map(|f| f.id).collect::<Vec<_>>(), [AMONG_ALL]);
         assert_eq!(odd.bar.all_folders.0.len(), 1);
+    }
+
+    /// Utility: the quiet hours of the night are two pieces, one on each side of midnight.
+    #[test]
+    fn quiet_hours_go_over_midnight() {
+        let at = |from: u16, to: u16, minute: u16| Alerts { quiet: true, quiet_from: from, quiet_to: to, ..Default::default() }.quiet_at(minute);
+        let night = |minute| at(22 * 60, 7 * 60, minute);
+        assert!(night(23 * 60) && night(2 * 60) && night(22 * 60), "the evening, the small hours and the very first minute");
+        assert!(!night(7 * 60) && !night(12 * 60) && !night(21 * 60 + 59), "it ends on the minute, and the day is loud");
+        let day = |minute| at(9 * 60, 17 * 60, minute);
+        assert!(day(9 * 60) && day(16 * 60 + 59) && !day(17 * 60) && !day(8 * 60 + 59), "hours inside one day keep to it");
+        assert!(!at(22 * 60, 22 * 60, 22 * 60), "hours that end where they begin are none at all");
+        assert!(!Alerts::default().quiet_at(23 * 60), "and nothing is quiet until somebody asks for it");
     }
 }

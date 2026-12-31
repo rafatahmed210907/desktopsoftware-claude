@@ -3,6 +3,7 @@ import { invoke } from '../../lib/bridge';
 import { useSystemDark } from '../../lib/appearance';
 import { dropPicture, pictureUrl } from '../../lib/pictures';
 import type { WidgetOptions } from '../../types/widgets';
+import { formOf } from './forms';
 import { useWallpaper } from './useWallpaper';
 
 type Box = [x: number, y: number, width: number, height: number];
@@ -13,6 +14,8 @@ export interface Layer {
   at: Box;
   radius: number;
   sprites: { key: string; at: Box; file: string }[];
+  /** Where a bar widget can have more room between two things, and which share of it. */
+  cuts?: [x: number, share: number][];
   /** Its buttons; used to find the parts of the picture. */
   spots: { name: string; at: Box }[];
 }
@@ -153,7 +156,17 @@ export function islandLayer(rendering: Rendering, id: string): Layer | undefined
   return rendering.layers[`bar/${id === 'search' ? 'find' : id.replace('-', '')}`];
 }
 
-/** Width of the painted bar with these islands. */
-export function realBarWidth(rendering: Rendering, islands: string[]): number {
-  return islands.reduce((sum, id) => sum + (islandLayer(rendering, id)?.at[2] ?? 46) + 8, 0);
+/** What stands beside the Start button in the picture. */
+const APPS_SHOWN = 4;
+const isIcon = ({ key }: { key: string }) => !key.startsWith('dot:') && !key.startsWith('line:');
+export const iconsOf = (layer: Layer) => layer.sprites.filter(isIcon);
+
+/** Width of the painted bar with these islands, each in its form. */
+export function barWidth(rendering: Rendering, islands: string[], forms: WidgetOptions['forms']): number {
+  return islands.reduce((sum, id) => {
+    const { scale, padding, spacing } = formOf(forms, id);
+    const layer = islandLayer(rendering, id);
+    const places = id === 'apps' ? (layer ? iconsOf(layer).length - 1 : APPS_SHOWN) : (layer?.cuts ?? []).reduce((all, [, share]) => all + share, 0);
+    return sum + ((layer?.at[2] ?? 46) + 2 * padding + places * spacing) * scale + 8;
+  }, 0);
 }

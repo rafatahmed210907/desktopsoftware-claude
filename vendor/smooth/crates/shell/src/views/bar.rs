@@ -7,7 +7,7 @@ use smooth_compose::Align;
 use smooth_platform::tray::Pace;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, Count, Detail, DiskShows, Gauge, Island, NoteSize};
+use smooth_core::config::{Ai, Count, Detail, DiskShows, Form, Gauge, Island, NoteSize};
 use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, span, tr, weekday_short};
@@ -32,17 +32,57 @@ struct Flow<'u, 'a, 'p> {
     c: Palette,
     x: f32,
     h: f32,
+    /// Utility: the room the user wants in it.
+    form: Form,
+    /// Utility: something stands right before this place, and so much was added behind it.
+    beside: bool,
+    /// `None` after a thing.
+    more: Option<f32>,
 }
-impl<'a, 'p> Flow<'_, 'a, 'p> {
+impl<'u, 'a, 'p> Flow<'u, 'a, 'p> {
+    fn new(ui: Option<&'u mut Ui<'a, 'p>>, sh: &'u Shared, c: Palette, h: f32, form: Form) -> Self {
+        Flow { ui, sh, c, x: form.padding, h, form, beside: false, more: None }
+    }
     fn add(&mut self, w: f32, f: impl FnOnce(&mut Ui<'a, 'p>, Rect)) {
         let r = rect(self.x, 0.0, w, self.h);
         if let Some(ui) = &mut self.ui {
             f(ui, r);
         }
         self.x += w;
+        self.beside = true;
+        self.more = None;
     }
+    /// Utility: small gaps, as between a number and its unit, grow less than the others.
     fn gap(&mut self, w: f32) {
+        if self.beside && w > 0.0 {
+            self.space((w / 8.0).min(1.0));
+        }
         self.x += w;
+    }
+    /// Utility: a place where the user can have more room, or less.
+    fn space(&mut self, share: f32) {
+        if !std::mem::take(&mut self.beside) {
+            return;
+        }
+        if let Some(ui) = &mut self.ui {
+            ui.out.cuts.push((self.x, share));
+        }
+        let more = self.form.spacing * share;
+        self.more = Some(more);
+        self.x += more;
+    }
+    /// Utility: how wide it has become. What is behind the last thing is the end, not a space.
+    fn end(mut self) -> f32 {
+        if self.x == self.form.padding {
+            return 0.0;
+        }
+        if let Some(more) = self.more {
+            self.x -= more;
+            if let Some(ui) = &mut self.ui {
+                ui.out.cuts.pop();
+            }
+        }
+        (self.x + self.form.padding).max(1.0)
     }
     fn text(&mut self, s: &str, size: f32, weight: u16, col: Color) {
         self.sized(s, s, size, weight, col);
@@ -58,23 +98,56 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
 }
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
-    let h = if i == Island::Pill { pill_height(st) } else { H };
-    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h };
+    let form = st.cfg.bar.form(i);
+    let h = if i == Island::Pill { resting(st) } else { H };
+    let mut f = Flow::new(None, sh, st.pal, h, form);
     island(&mut f, st, ctx, i);
-    (f.x.ceil(), h)
+    ((f.end() * form.scale).ceil(), h * form.scale)
 }
-pub fn pill_height(st: &State) -> f32 {
+fn resting(st: &State) -> f32 {
     match st.pill() {
         Pill::Toast => 62.0 + st.said_more,
         _ => PILL_H,
     }
 }
+pub fn pill_height(st: &State) -> f32 {
+    resting(st) * st.cfg.bar.form(Island::Pill).scale
+}
+/// Utility: how high an island is while it says nothing.
+pub fn height(st: &State, i: Island) -> f32 {
+    (if i == Island::Pill { PILL_H } else { H }) * st.cfg.bar.form(i).scale
+}
+/// Utility: from the middle of the row to the far side of the highest island.
+pub fn reach(st: &State) -> f32 {
+    let bar = &st.cfg.bar;
+    let rest = bar.forms.keys().filter(|i| bar.order.contains(i)).map(|i| height(st, *i) / 2.0).fold(PILL_H / 2.0, f32::max);
+    rest.max(pill_height(st) - height(st, Island::Pill) / 2.0)
+}
+/// Utility: how much room an app takes among its neighbours, and the first one with the ends of the island.
+pub fn slots(st: &State) -> (f32, f32) {
+    let form = st.cfg.bar.form(Island::Apps);
+    ((SLOT + form.spacing) * form.scale, (10.0 + 2.0 * form.padding + SLOT) * form.scale)
+}
 pub fn draw(ui: &mut Ui, i: Island) {
+    let form = ui.st.cfg.bar.form(i);
+    if form.scale == 1.0 {
+        return paint(ui, i, form);
+    }
+    let (st, ctx, a) = (ui.st, ui.ctx, ui.p.area());
+    let out = &mut ui.out;
+    ui.p.zoomed(a, form.scale, |p| {
+        let mut ui = Ui::new(p, st, ctx);
+        paint(&mut ui, i, form);
+        *out = ui.out;
+    });
+    out.grow(form.scale);
+}
+fn paint(ui: &mut Ui, i: Island, form: Form) {
     let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
         let a = ui.p.area();
-        let s = ui.spot(a, &whole.0, a.h / 2.0, whole.1);
+        let s = ui.spot(a, &whole.0, a.h / 2.0 * form.corners, whole.1);
         s.alt = Act::Open(What::Menu(if i == Island::Find { Menu::Search } else { Menu::Bar }));
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
@@ -87,7 +160,9 @@ pub fn draw(ui: &mut Ui, i: Island) {
             _ => None,
         };
     }
-    island(&mut Flow { ui: Some(ui), sh, c, x: 0.0, h }, st, ctx, i);
+    let mut f = Flow::new(Some(ui), sh, c, h, form);
+    island(&mut f, st, ctx, i);
+    f.end();
 }
 
 /// Utility: how full a column of the task manager island is.
@@ -471,9 +546,11 @@ fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
     let visible = if pins.len() > slots { slots - 1 } else { pins.len() };
     f.gap(5.0);
     for &i in &pins[..visible] {
+        f.space(1.0);
         f.add(32.0, |ui, r| super::quick::tray_icon(ui, i, r.center(32.0, 32.0)));
     }
     if visible < pins.len() {
+        f.space(1.0);
         f.add(36.0, |ui, r| {
             let q = r.center(36.0, 32.0);
             ui.center(&format!("+{}", pins.len() - visible), q, 12.0, 600, ui.c.dim);
@@ -494,17 +571,25 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::ShowDesktop => return f.add(H, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
         Island::Status => {
             f.gap(6.0);
+            let (first, round) = (f.x, f.form.corners);
             let chunk = |f: &mut Flow, label: &str, detail: String, act: Act, draw: &mut dyn FnMut(&mut Flow)| {
+                // The room is between two of these, not in them, or what lights up would not lie around the middle.
+                f.beside = f.x > first;
+                f.space(1.0);
                 let from = f.x;
                 // The clickable area goes under what is drawn, so reserve it first.
                 f.gap(9.0);
+                let under = f.ui.as_ref().map_or(0, |ui| ui.out.spots.len());
                 draw(f);
-                f.gap(9.0);
+                f.x += 9.0;
                 let r = rect(from, 4.0, f.x - from, f.h - 8.0);
                 if let Some(ui) = &mut f.ui {
-                    let s = ui.spot(r, label, 16.0, act);
+                    let s = ui.spot(r, label, 16.0 * round, act);
                     s.alt = Act::Open(What::Menu(Menu::Bar));
                     s.detail = detail;
+                    // Whatever the drawing put inside answers for itself, so it belongs above the whole.
+                    let whole = ui.out.spots.pop().expect("just added");
+                    ui.out.spots.insert(under, whole);
                 }
             };
             let shown = &st.cfg.bar;
@@ -517,22 +602,58 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
             let now = format!("{}, {}", if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name }, percent(st.sound.volume));
             let quick = &mut |f: &mut Flow| {
-                if !st.in_use.microphone.is_empty() {
-                    f.icon(g::MIC, 13.0, c.warn);
-                    f.gap(7.0);
+                const APART: f32 = 12.0;
+                let start = f.x;
+                // Each icon answers for itself when pointed at, rather than all of them answering at once. Beside the glyph the
+                // bare value is plain enough, so none of them says its own name over again. A click opens its own page, and what is
+                // around them all of quick settings.
+                let part = |f: &mut Flow, label: &str, page: Quick, says: String, draw: &mut dyn FnMut(&mut Flow)| {
+                    // As much room before it as behind it, so that what lights up lies around its middle.
+                    if f.x > start {
+                        f.gap(APART);
+                    }
+                    let from = f.x;
+                    draw(f);
+                    let r = rect(from - APART / 2.0, 4.0, f.x - from + APART, f.h - 8.0);
+                    if let Some(ui) = &mut f.ui {
+                        let s = ui.spot(r, label, 14.0 * round, Act::Toggle(What::Quick(page)));
+                        s.alt = Act::Open(What::Menu(Menu::Bar));
+                        s.tip = Some(says.clone());
+                        s.detail = says;
+                    }
+                };
+                if let Some(m) = st.in_use.microphone.first() {
+                    part(f, tr("Microphone"), Quick::Microphone, tr("{} is listening").replace("{}", &st.app_name(m)), &mut |f| {
+                        f.icon(g::MIC, 13.0, c.warn);
+                    });
                 }
-                if !st.in_use.camera.is_empty() {
-                    f.icon(g::CAMERA, 13.0, c.good);
-                    f.gap(7.0);
+                if let Some(x) = st.in_use.camera.first() {
+                    part(f, tr("Camera in use"), Quick::Microphone, st.app_name(x), &mut |f| {
+                        f.icon(g::CAMERA, 13.0, c.good);
+                    });
                 }
-                f.icon(net_glyph(st), 15.0, if st.net.online { c.text } else { c.dim });
-                f.gap(8.0);
-                f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text });
+                let net = if st.net.name.is_empty() { tr("Not connected").to_string() } else { st.net.name.clone() };
+                part(f, tr("Network"), Quick::Wifi, net, &mut |f| {
+                    f.icon(net_glyph(st), 15.0, if st.net.online { c.text } else { c.dim });
+                });
+                let loud = if st.sound.muted { tr("Muted").to_string() } else { percent(st.sound.volume) };
+                part(f, tr("Volume"), Quick::Sound, loud, &mut |f| {
+                    f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text });
+                });
                 if let Some(b) = &st.battery {
-                    f.gap(8.0);
-                    f.icon(battery_glyph(b), 17.0, if b.percent <= 10 && !b.plugged { c.bad } else { c.text });
-                    f.gap(3.0);
-                    f.sized(&smooth_core::i18n::percent(b.percent), "88%", 12.5, 400, c.dim);
+                    // How long it has left is nowhere on the bar; while it is charging there is no such hour.
+                    let more = if b.charging {
+                        format!(" · {}", tr("Charging"))
+                    } else if b.plugged {
+                        format!(" · {}", tr("Plugged in"))
+                    } else {
+                        b.minutes.map(|m| format!(" · {}", span(m as i64 * 60))).unwrap_or_default()
+                    };
+                    part(f, tr("Battery"), Quick::Power, smooth_core::i18n::percent(b.percent) + &more, &mut |f| {
+                        f.icon(battery_glyph(b), 17.0, if b.percent <= 10 && !b.plugged { c.bad } else { c.text });
+                        f.gap(3.0);
+                        f.sized(&smooth_core::i18n::percent(b.percent), "88%", 12.5, 400, c.dim);
+                    });
                 }
             };
             if shown.show_quick {
@@ -544,9 +665,10 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 chunk(f, if opens == What::Day { tr("Calendar") } else { tr("Home") }, now, Act::Toggle(opens), &mut |f| {
                     f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
                     f.gap(7.0);
-                    f.sized(&st.clock(minutes(st.now)), &st.clock(20 * 60), 13.5, 600, c.text);
+                    f.sized(&st.bar_clock(st.now), &st.bar_clock(20 * 3600), 13.5, 600, c.text);
                 });
             }
+            f.beside = false;
             f.gap(6.0);
             return;
         }
@@ -666,7 +788,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             let cfg = &st.cfg.ai;
             if cfg.detail == Detail::Rings && on_bar(st).next().is_some() {
                 // One small thing, quiet until a limit is nearly used up. The rest is a click away.
-                f.x = (f.h - 24.0) / 2.0;
+                f.x = f.form.padding + (f.h - 24.0) / 2.0;
                 f.add(24.0, |ui, r| {
                     for (i, (_, w)) in on_bar(st).take(3).enumerate() {
                         let v = w.used / 100.0;
@@ -731,7 +853,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
         }
         Island::Wallpaper => {
-            f.x = 5.0;
+            f.x = f.form.padding + 5.0;
             f.add(74.0, |ui, r| {
                 let r = r.inset(0.0, 5.0);
                 match &st.wallpaper {
@@ -844,6 +966,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
     let tasks = st.tasks_on(ctx.monitor);
     let n = tasks.len().min(ctx.apps);
     for t in &tasks[..n] {
+        f.space(1.0);
         f.add(SLOT, |ui, r| {
             let name = st.app_name(&t.id);
             let on = t.windows.contains(&st.active);
@@ -910,6 +1033,7 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
         });
     }
     if n < tasks.len() {
+        f.space(1.0);
         f.add(SLOT, |ui, r| {
             let alert = tasks[n..].iter().any(|t| st.alert(t));
             ui.p.icon(g::MORE, r, 16.0, if alert { c.warn } else { c.dim });
@@ -949,10 +1073,16 @@ pub fn music_color(st: &State) -> Color {
 }
 
 /// Where the picture of a screenshot sits in the pill.
-pub fn shot_place(st: &State) -> Option<Rect> {
+fn shot_place(st: &State) -> Option<Rect> {
     let p = st.stash.get(st.shot?.id)?.picture?;
     let w = (SHOT_H * p.w as f32 / p.h.max(1) as f32).clamp(SHOT_H, 64.0).round();
     Some(rect(SHOT_GAP, (PILL_H - SHOT_H) / 2.0, w, SHOT_H))
+}
+
+/// Utility: the same on the painted pill.
+pub fn shot_on_pill(st: &State) -> Option<Rect> {
+    let (r, form) = (shot_place(st)?, st.cfg.bar.form(Island::Pill));
+    Some(rect((r.x + form.padding) * form.scale, r.y * form.scale, r.w * form.scale, r.h * form.scale))
 }
 
 fn pill(f: &mut Flow, st: &State) {
@@ -1178,6 +1308,97 @@ pub fn code(ui: &mut Ui) {
 
 #[cfg(test)]
 mod tests {
+    /// Utility: what lights up behind an icon lies around its middle, touches the next one, and leads to its own page.
+    #[test]
+    fn icons_beside_the_clock_are_in_the_middle_of_their_places() {
+        use super::*;
+        let mut st = crate::render::demo(true, None, None);
+        st.in_use.microphone = vec!["MSEdge".into()];
+        crate::render::com_stays();
+        let _queue = unsafe {
+            use windows::Win32::System::WinRT::*;
+            CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })
+        };
+        let gfx = smooth_compose::Gfx::new().unwrap();
+        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let mut out = crate::ui::Out::default();
+        let (w, h) = size(&st, &gfx.shared, ctx, Island::Status);
+        gfx.offscreen(w.ceil() as u32, h as u32, 1.0, |p| {
+            let mut ui = Ui::new(p, &st, ctx);
+            draw(&mut ui, Island::Status);
+            out = ui.out;
+        })
+        .unwrap();
+        let mine: Vec<_> = out.spots.iter().filter_map(|s| if let Act::Toggle(What::Quick(q)) = &s.act { Some((*q, s.r)) } else { None }).filter(|s| s.0 != Quick::Main).collect();
+        assert_eq!(mine.iter().map(|s| s.0).collect::<Vec<_>>(), [Quick::Microphone, Quick::Wifi, Quick::Sound, Quick::Power]);
+        assert!(mine.windows(2).all(|p| (p[0].1.right() - p[1].1.x).abs() < 0.01), "{mine:?}");
+        let whole = out.spots.iter().find(|s| matches!(s.act, Act::Toggle(What::Quick(Quick::Main)))).unwrap().r;
+        assert!(mine[0].1.x > whole.x && mine[3].1.right() < whole.right());
+        // Six before the icon and six behind it.
+        assert_eq!((mine[0].1.x - whole.x, whole.right() - mine[3].1.right()), (3.0, 3.0));
+    }
+    /// Utility: what the user sets for an island is what it gets, and all that lies on it goes along.
+    #[test]
+    fn islands_take_the_form_the_user_gives_them() {
+        use super::*;
+        let mut st = crate::render::demo(true, None, None);
+        crate::render::com_stays();
+        let _queue = unsafe {
+            use windows::Win32::System::WinRT::*;
+            CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })
+        };
+        let gfx = smooth_compose::Gfx::new().unwrap();
+        let ctx = Ctx { apps: 5, monitor: 1, w: 1920.0, h: 1080.0 };
+        let painted = |st: &State, i: Island| {
+            let (w, h) = size(st, &gfx.shared, ctx, i);
+            let mut out = crate::ui::Out::default();
+            gfx.offscreen(w.ceil().max(1.0) as u32, h.ceil() as u32, 1.0, |p| {
+                let mut ui = Ui::new(p, st, ctx);
+                draw(&mut ui, i);
+                out = ui.out;
+            })
+            .unwrap();
+            ((w, h), out)
+        };
+        for &i in Island::ALL {
+            st.cfg.bar.forms.clear();
+            let ((w, h), plain) = painted(&st, i);
+            if w == 0.0 {
+                continue;
+            }
+            assert!(plain.cuts.iter().all(|c| c.0 > 0.0 && c.0 < w && c.1 > 0.0 && c.1 <= 1.0), "{i:?} {:?}", plain.cuts);
+            let mut with = |form: Form| {
+                st.cfg.bar.forms.insert(i, form);
+                painted(&st, i)
+            };
+            assert_eq!(with(Form { padding: 12.0, ..Default::default() }).0, (w + 24.0, h), "{i:?}");
+            let more: f32 = plain.cuts.iter().map(|c| c.1 * 8.0).sum();
+            let wide = with(Form { spacing: 8.0, ..Default::default() }).0 .0;
+            assert!((wide - w - more).abs() <= 1.0, "{i:?}: {w} and {more} are not {wide}");
+            for scale in [0.75, 1.15] {
+                let (s, out) = with(Form { scale, ..Default::default() });
+                assert!((s.0 - w * scale).abs() <= 1.0 && (s.1 - h * scale).abs() < 0.01, "{i:?}");
+                assert_eq!(out.spots.len(), plain.spots.len());
+                assert!(out.spots.iter().zip(&plain.spots).all(|(a, b)| (a.r.x - b.r.x * scale).abs() < 1.5 && (a.r.h - b.r.h * scale).abs() <= 0.6), "{i:?}");
+                assert!(out.sprites.iter().zip(&plain.sprites).all(|(a, b)| (a.r.w - b.r.w * scale).abs() < 0.1), "{i:?}");
+            }
+        }
+    }
+    /// Utility: more room is between the buttons beside the clock, and not on one side of them.
+    #[test]
+    fn more_room_leaves_the_icons_in_the_middle_of_their_places() {
+        use super::*;
+        let mut st = crate::render::demo(true, None, None);
+        let sh = smooth_compose::Gfx::fonts().unwrap();
+        let ctx = Ctx { apps: 5, monitor: 1, w: 1920.0, h: 1080.0 };
+        let wide = |st: &State| size(st, &sh, ctx, Island::Status).0;
+        st.cfg.bar.show_weather = false;
+        st.cfg.bar.show_quick = false;
+        let alone = wide(&st);
+        st.cfg.bar.forms.insert(Island::Status, Form { spacing: 10.0, ..Default::default() });
+        // Only the gap between the day and the hour is left, and it is a small one.
+        assert!((wide(&st) - alone - 10.0 * 7.0 / 8.0).abs() <= 1.0);
+    }
     #[test]
     fn show_desktop_is_a_button_without_a_panel() {
         use super::*;

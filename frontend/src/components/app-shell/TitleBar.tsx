@@ -124,11 +124,11 @@ export function TitleBar({ onOpenSearch, resolvedMode }: { onOpenSearch: () => v
           </Tooltip>
         )}
         <NotificationCenter />
-        <Tooltip content={`Switch to ${nextMode} mode`} side="bottom">
+        <Tooltip content={nextMode === 'dark' ? 'Switch to dark mode' : 'Switch to light mode'} side="bottom">
           <button
             type="button"
             className="icon-btn h-7 w-7"
-            aria-label={`Switch to ${nextMode} mode`}
+            aria-label={nextMode === 'dark' ? 'Switch to dark mode' : 'Switch to light mode'}
             onClick={() => void saveSettings({ mode: nextMode })}
           >
             {resolvedMode === 'dark' ? <Sun size={15} aria-hidden /> : <Moon size={15} aria-hidden />}

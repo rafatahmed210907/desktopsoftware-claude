@@ -1,3 +1,4 @@
+import { locale } from '../../lang/say';
 import { Pin, PinOff, Plus, RotateCcw, Trash2, Zap } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
@@ -10,6 +11,8 @@ import { notify } from '../../stores/notificationStore';
 import { Button, IconButton } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { GlassCard } from '../ui/GlassCard';
+import { NewSpot } from '../ui/NewMark';
+import { SleepCards } from './SleepCards';
 
 interface RemovedPlan {
   guid: string;
@@ -20,7 +23,7 @@ interface RemovedPlan {
 /** Windows falls back to Balanced, so the backend refuses to remove it. */
 const BALANCED_GUID = '381b4222-f694-41f0-9685-ff5bb260df2e';
 
-const removedWhen = (ms: number) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const removedWhen = (ms: number) => new Date(ms).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' });
 
 export function PowerPage() {
   const [plans, setPlans] = useState<PowerPlan[] | null>(null);
@@ -180,6 +183,10 @@ export function PowerPage() {
           </ul>
         </GlassCard>
       )}
+
+      <NewSpot id="sleep" className="flex flex-col gap-4">
+        <SleepCards />
+      </NewSpot>
 
       <ConfirmDialog
         open={confirm !== null}

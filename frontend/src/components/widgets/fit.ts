@@ -1,4 +1,5 @@
 import type { WidgetOptions } from '../../types/widgets';
+import { formOf } from './forms';
 import { together } from './groups';
 
 /** No smaller than that, or it could not be read. */
@@ -11,15 +12,32 @@ const WIDTHS: Record<string, number> = {
   status: 230, pill: 190, apps: 388, memory: 134, cpu: 135, gpu: 126, disk: 134, network: 168, github: 192, 'screen-time': 144, ai: 40, wallpaper: 40, 'show-desktop': 40, 'task-manager': 72, batteries: 150, voice: 40, music: 40, search: 40, downloads: 230, steam: 98,
 };
 
-/** What islands take next to each other, with the gap after each. `tray` is the number of pinned tray icons. */
-function side(islands: string[], tray: number): number {
-  const widths = islands.filter((id) => id !== 'tray' || tray > 0).map((id) => (id === 'tray' ? 12 + 32 * tray : (WIDTHS[id] ?? 140)));
+/** About how many places in each have room between two things. */
+const SPACES: Record<string, number> = {
+  apps: 8, status: 3, downloads: 3, pill: 2, cpu: 2, gpu: 2, network: 2, github: 2, 'task-manager': 2, batteries: 2, memory: 1.7, disk: 1.7, 'screen-time': 1, steam: 1,
+};
+
+/** The number of pinned tray icons, and the forms of the widgets if they have any. */
+export interface Inside {
+  tray: number;
+  forms: WidgetOptions['forms'];
+}
+const insideOf = (inside: number | Inside): Inside => (typeof inside === 'number' ? { tray: inside, forms: {} } : inside);
+
+/** What islands take next to each other, with the gap after each. */
+function side(islands: string[], inside: Inside): number {
+  const { tray, forms } = inside;
+  const widths = islands.filter((id) => id !== 'tray' || tray > 0).map((id) => {
+    const { scale, padding, spacing } = formOf(forms, id);
+    const usual = id === 'tray' ? 12 + 32 * tray : (WIDTHS[id] ?? 140);
+    return (usual + 2 * padding + (id === 'tray' ? tray - 1 : (SPACES[id] ?? 0)) * spacing) * scale;
+  });
   return widths.reduce((sum, width) => sum + width + 8, 0);
 }
 
-function sides(islands: string[], tray: number, together: Together): [number, number] {
+function sides(islands: string[], inside: Inside, together: Together): [number, number] {
   const [from, to] = middle(islands, together);
-  return [side(islands.slice(0, from), tray), side(islands.slice(to), tray)];
+  return [side(islands.slice(0, from), inside), side(islands.slice(to), inside)];
 }
 
 type Together = (a: string, b: string) => boolean;
@@ -32,9 +50,9 @@ function middle(islands: string[], together: Together): [number, number] {
 }
 
 /** With the apps in the middle of the screen, both sides get as much as the longer one needs. */
-function centredNeeds(islands: string[], tray: number, together: Together): number {
+function centredNeeds(islands: string[], inside: Inside, together: Together): number {
   const [from, to] = middle(islands, together);
-  return side(islands.slice(from, to), tray) - 8 + 2 * (Math.max(...sides(islands, tray, together)) + 8);
+  return side(islands.slice(from, to), inside) - 8 + 2 * (Math.max(...sides(islands, inside, together)) + 8);
 }
 
 /** Several widgets in one pill can't be shared out between both sides. */
@@ -43,10 +61,11 @@ export const hasGroups = (islands: string[], together: Together) => islands.some
 const UNEVEN = 300;
 
 /** Whether the apps stand in the middle of the screen, or the whole row does. */
-export function appsInMiddle(islands: string[], tray: number, width: number, together: Together): boolean {
+export function appsInMiddle(islands: string[], inside: number | Inside, width: number, together: Together): boolean {
+  const all = insideOf(inside);
   if (!islands.includes('apps') || !hasGroups(islands, together)) return islands.includes('apps');
-  const [before, after] = sides(islands, tray, together);
-  return centredNeeds(islands, tray, together) <= width && Math.abs(before - after) <= UNEVEN;
+  const [before, after] = sides(islands, all, together);
+  return centredNeeds(islands, all, together) <= width && Math.abs(before - after) <= UNEVEN;
 }
 
 /**
@@ -55,16 +74,17 @@ export function appsInMiddle(islands: string[], tray: number, width: number, tog
  * other one, the outermost first. `together`: two of them are in one pill,
  * which goes as a whole or not at all.
  */
-export function balanced(islands: string[], tray: number, width: number, together: Together = ALONE): string[] {
+export function balanced(islands: string[], inside: number | Inside, width: number, together: Together = ALONE): string[] {
+  const all = insideOf(inside);
   let order = islands;
-  while (order.includes('apps') && centredNeeds(order, tray, together) > width) {
+  while (order.includes('apps') && centredNeeds(order, all, together) > width) {
     const [apps, rest] = middle(order, together);
-    const [before, after] = sides(order, tray, together);
+    const [before, after] = sides(order, all, together);
     const left = before >= after;
     // The button for the desktop keeps its corner.
     const end = order.length - (order.at(-1) === 'show-desktop' ? 1 : 0);
     const from = left ? Array.from({ length: apps }, (_, k) => k) : Array.from({ length: Math.max(0, end - rest) }, (_, k) => end - 1 - k);
-    const now = centredNeeds(order, tray, together);
+    const now = centredNeeds(order, all, together);
     const next = from
       .map((k) => {
         const block = order.filter((id) => id === order[k] || together(id, order[k]!));
@@ -73,7 +93,7 @@ export function balanced(islands: string[], tray: number, width: number, togethe
         others.splice(left ? end - block.length : 0, 0, ...block);
         return others;
       })
-      .find((candidate) => centredNeeds(candidate, tray, together) < now);
+      .find((candidate) => centredNeeds(candidate, all, together) < now);
     if (!next) break;
     order = next;
   }
@@ -88,13 +108,14 @@ export interface Fit {
 }
 
 /** `width`: of the screen, in the pixels a page has. */
-export function barFit(islands: string[], tray: number, options: Pick<WidgetOptions, 'size' | 'appsInMiddle' | 'combine' | 'groups'>, width: number): Fit {
+export function barFit(islands: string[], icons: number, options: Pick<WidgetOptions, 'size' | 'appsInMiddle' | 'combine' | 'groups' | 'forms'>, width: number): Fit {
+  const inside = { tray: icons, forms: options.forms };
   const room = width / SIZE[options.size];
   // Downloads are only there now and then, and the bar does not change its size for them.
   islands = islands.filter((id) => id !== 'downloads');
   const one = together(options);
-  const row = side(islands, tray) + 8;
-  const centred = options.appsInMiddle && islands.includes('apps') ? centredNeeds(balanced(islands, tray, room, one), tray, one) : row;
+  const row = side(islands, inside) + 8;
+  const centred = options.appsInMiddle && islands.includes('apps') ? centredNeeds(balanced(islands, inside, room, one), inside, one) : row;
   // Then the whole row is in the middle, rather than small.
   const needs = hasGroups(islands, one) ? Math.min(row, centred) : centred;
   const wanted = needs <= room ? 1 : Math.floor((room / needs) * 100) / 100;

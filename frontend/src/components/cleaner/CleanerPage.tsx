@@ -1,3 +1,4 @@
+import { locale } from '../../lang/say';
 import { AlertTriangle, ArchiveRestore, Boxes, Check, Globe, HardDrive, MonitorCog, RefreshCw, ShieldAlert, ShieldCheck, Sparkles, Trash2 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -258,7 +259,7 @@ export function CleanerPage() {
                           ) : (
                             <span className={cn('tabular text-[12.5px] font-bold', empty ? 'text-faint' : 'text-text')}>{plan ? formatBytes(plan.totalBytes) : '–'}</span>
                           )}
-                          {plan && plan.files.length > 0 && <span className="tabular block text-[10.5px] text-faint">{plan.files.length.toLocaleString()} files</span>}
+                          {plan && plan.files.length > 0 && <span className="tabular block text-[10.5px] text-faint">{plan.files.length.toLocaleString(locale())} files</span>}
                         </span>
                       </label>
                     </li>

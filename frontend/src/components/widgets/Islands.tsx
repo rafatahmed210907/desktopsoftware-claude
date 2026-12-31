@@ -1,8 +1,9 @@
-import { ArrowLeft, ArrowRight, Lock } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Lock, SlidersHorizontal } from 'lucide-react';
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
 import { HIGHLIGHTS } from '../../data/highlights';
 import { springSoft } from '../../lib/motion';
+import { useBarEditor } from '../../stores/barEditor';
 import { useWidgetsStore } from '../../stores/widgetsStore';
 import type { WidgetOptions } from '../../types/widgets';
 import { Button, IconButton } from '../ui/Button';
@@ -12,6 +13,7 @@ import { BAR_PARTS, ISLANDS, islandInfo, isShown } from './catalog';
 import { cn } from '../../lib/cn';
 import { smaller } from './fit';
 import { gathered, moveInBar } from './groups';
+import { switchedOn, useSteadyOrder } from './steadyOrder';
 import { useIslandSwitch } from './useIslandSwitch';
 import { Note } from './WidgetsFrame';
 
@@ -36,12 +38,14 @@ function Item({ id, on, children }: { id: string; on: boolean; children: ReactNo
 
 const LIST = 'grid grid-cols-1 gap-x-10 xl:grid-cols-2';
 
-/** What is on the bar in its order, then what could be. */
+/** Every widget in its place, from left to right, whether it is on the bar or not. */
 export function Islands({ options }: { options: WidgetOptions }) {
   const order = gathered(options.islands, options);
   const set = useWidgetsStore((s) => s.set);
-  const { change, now, dialog } = useIslandSwitch(options);
-  const off = ISLANDS.filter((island) => !order.includes(island.id)).map((island) => island.id);
+  const chosen = useBarEditor((s) => s.chosen);
+  const choose = useBarEditor((s) => s.choose);
+  const rows = useSteadyOrder('widgets-bar-rows', order, ISLANDS.map(({ id }) => id), 'show-desktop');
+  const { change, now, dialog } = useIslandSwitch(options, (id) => switchedOn(rows, order, id));
   return (
     <div>
       {now.size < 1 && !options.shrink && (
@@ -59,13 +63,16 @@ export function Islands({ options }: { options: WidgetOptions }) {
           {now.full ? 'Even at the smallest size not everything fits. Switch something off to see all of it.' : `Everything is ${smaller(now.size)} smaller, so that all of it fits.`}
         </p>
       )}
-      <ol className={LIST} aria-label="On the bar">
-        {order.map((id, index) => {
+      <ol className={LIST} aria-label="Widgets on the bar">
+        {rows.map((id) => {
           const { label, fixed } = islandInfo(id);
-          const [left, right] = [moveInBar(order, index, -1, options), moveInBar(order, index, 1, options)];
+          const index = order.indexOf(id);
+          const there = index >= 0;
+          const [left, right] = there ? [moveInBar(order, index, -1, options), moveInBar(order, index, 1, options)] : [order, order];
           return (
-            <Item key={id} id={id} on={isShown(id, options)}>
+            <Item key={id} id={id} on={there && isShown(id, options)}>
               <span className="flex">
+                <IconButton icon={SlidersHorizontal} label={`Change the look of ${label}`} size={14} active={chosen === id} disabled={!there} onClick={() => choose(id)} />
                 <IconButton icon={ArrowLeft} label={`Move ${label} left`} size={14} disabled={left === order} onClick={() => set('islands', left)} />
                 <IconButton icon={ArrowRight} label={`Move ${label} right`} size={14} disabled={right === order} onClick={() => set('islands', right)} />
               </span>
@@ -76,7 +83,7 @@ export function Islands({ options }: { options: WidgetOptions }) {
                   <Lock size={14} aria-label={id === 'status' ? 'Switches below' : 'Always on the bar'} />
                 </span>
               ) : (
-                <Switch label={`Show ${label}`} checked onChange={() => change(id)} />
+                <Switch label={`Show ${label}`} checked={there} onChange={() => change(id)} />
               )}
             </Item>
           );
@@ -95,20 +102,8 @@ export function Islands({ options }: { options: WidgetOptions }) {
           </li>
         ))}
       </ul>
-      {off.length > 0 && (
-        <>
-          <p className="mt-5 text-[12.5px] font-semibold text-muted">Not on the bar</p>
-          <ul className={LIST} aria-label="Not on the bar">
-            {off.map((id) => (
-              <Item key={id} id={id} on={false}>
-                <Switch label={`Show ${islandInfo(id).label}`} checked={false} onChange={() => change(id)} />
-              </Item>
-            ))}
-          </ul>
-        </>
-      )}
       <div className="mt-4 flex items-center gap-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <p className="text-[13px] font-medium text-text">Make room for all widgets</p>
           <p className="text-[11.5px] leading-snug text-muted">Everything gets a little smaller when the bar is full. Otherwise some of it is left out.</p>
         </div>

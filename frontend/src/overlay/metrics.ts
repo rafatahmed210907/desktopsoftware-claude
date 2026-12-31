@@ -1,3 +1,4 @@
+import { locale } from '../lang/say';
 import { formatRate } from '../lib/format';
 import type { Metric, SystemSnapshot } from '../types/metrics';
 
@@ -68,7 +69,7 @@ export const OVERLAY_METRICS: OverlayMetric[] = [
   { id: 'netUp', group: 'Network', label: 'Upload', short: 'NET ↑', read: (s) => formatRate(s.network.txBytesPerSec) },
   {
     id: 'time', group: 'System', label: 'Clock', short: 'TIME',
-    read: () => new Date().toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+    read: () => new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
   },
 ];
 

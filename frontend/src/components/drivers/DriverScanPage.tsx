@@ -295,8 +295,9 @@ export function DriverScanPage() {
         body={
           <div className="flex flex-col gap-2">
             <p>
-              {restorePoint ? 'A System Restore point is created, then ' : ''}the current driver{confirm && confirm.length > 1 ? 's are' : ' is'} backed up and the
-              update is installed by Windows. Devices may flicker or reconnect briefly.
+              {restorePoint && 'A System Restore point is created first.'}{' '}
+              {confirm && confirm.length > 1 ? 'The current drivers are backed up and the updates are installed by Windows.' : 'The current driver is backed up and the update is installed by Windows.'}{' '}
+              Devices may flicker or reconnect briefly.
             </p>
             <ul className={cn('max-h-40 overflow-auto text-[12px]', confirm && confirm.length > 4 && 'pr-1')}>
               {confirm?.map((offer) => (

@@ -1,3 +1,4 @@
+import { within } from '../../lang/say';
 import { ArrowRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, Info, Minus, Plus, Sparkles, Wrench } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Fragment, useMemo, useState } from 'react';
@@ -112,7 +113,7 @@ function Summary({ release }: { release: Release }) {
       {CHANGE_KINDS.filter((kind) => release.changes[kind].length > 0).map((kind) => (
         <span key={kind} className="inline-flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full" style={{ background: KIND_STYLE[kind].color }} aria-hidden />
-          {release.changes[kind].length} {CHANGE_LABEL[kind].toLowerCase()}
+          {release.changes[kind].length} {within(CHANGE_LABEL[kind])}
         </span>
       ))}
     </p>

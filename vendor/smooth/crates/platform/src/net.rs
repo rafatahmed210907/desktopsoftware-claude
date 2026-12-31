@@ -60,7 +60,8 @@ pub struct Net {
     pub dialing: Option<(String, bool)>,
     pub networks: Vec<Wifi>,
     pub scanning: bool,
-    /// Windows wants the location permission before it lists networks.
+    /// Windows wants the location permission before it lists networks. Utility: `networks` are those it has saved then, as
+    /// far as they can be joined without a password; nobody knows which of them are near.
     pub blocked: bool,
     /// The network that is being joined right now.
     pub joining: Option<String>,
@@ -216,6 +217,26 @@ fn status(n: &mut Net) {
     n.bars = p.GetSignalBars().and_then(|b| b.Value()).unwrap_or(4).min(4);
 }
 
+/// Utility: the Wi-Fi networks in use, by the names of their profiles. This needs no permission.
+fn joined_now() -> Vec<String> {
+    let Ok(all) = NetworkInformation::GetConnectionProfiles() else { return vec![] };
+    let on = |p: &ConnectionProfile| p.IsWlanConnectionProfile().unwrap_or(false) && p.GetNetworkConnectivityLevel().is_ok_and(|l| l != NetworkConnectivityLevel::None);
+    all.into_iter().filter(on).filter_map(|p| Some(p.ProfileName().ok()?.to_string())).collect()
+}
+/// Utility: what to show while Windows hides the networks around: the saved ones, the one in use first.
+fn saved(names: Vec<String>, used: &[String], bars: u8) -> Vec<Wifi> {
+    let mut out: Vec<Wifi> = names
+        .into_iter()
+        .map(|n| {
+            let connected = used.contains(&n);
+            Wifi { ssid: n.clone(), profile: n, known: true, connected, signal: if connected { bars as u32 * 25 } else { 100 }, secure: false }
+        })
+        .collect();
+    // Windows has them in the order it prefers.
+    out.sort_by_key(|w| !w.connected);
+    out
+}
+
 struct Entry {
     wifi: Wifi,
     auth: DOT11_AUTH_ALGORITHM,
@@ -298,7 +319,32 @@ impl Wlan {
     fn read(&self, net: &mut Net, seen: &mut Seen) {
         match self.entries() {
             Ok(l) => (net.networks, net.blocked) = (seen.update(l, Instant::now()), false),
-            Err(e) => net.blocked = e == ERROR_ACCESS_DENIED.0,
+            Err(e) => {
+                net.blocked = e == ERROR_ACCESS_DENIED.0;
+                if net.blocked {
+                    net.networks = saved(self.profiles(), &joined_now(), net.bars);
+                }
+            }
+        }
+    }
+    /// Utility: the names of the networks Windows has saved. It tells those to everybody.
+    fn profiles(&self) -> Vec<String> {
+        unsafe {
+            let mut l = std::ptr::null_mut();
+            if WlanGetProfileList(self.handle, &self.interface, None, &mut l) != 0 || l.is_null() {
+                return vec![];
+            }
+            let all = std::slice::from_raw_parts((*l).ProfileInfo.as_ptr(), (*l).dwNumberOfItems as usize);
+            let out = all.iter().map(|p| crate::util::text(&p.strProfileName)).filter(|n| !n.is_empty()).collect();
+            WlanFreeMemory(l as _);
+            out
+        }
+    }
+    /// Utility: whether this network is in use, also while Windows hides the list.
+    fn uses(&self, ssid: &str) -> bool {
+        match self.list() {
+            Ok(l) => l.iter().any(|w| w.ssid == ssid && w.connected),
+            Err(_) => joined_now().iter().any(|n| n == ssid),
         }
     }
     fn list(&self) -> std::result::Result<Vec<Wifi>, u32> {
@@ -306,7 +352,10 @@ impl Wlan {
     }
     /// `Some(forget_on_fail)` when a connection attempt started.
     fn connect(&self, ssid: &str, password: Option<&str>, seen: &Seen) -> Option<bool> {
-        let entries = self.entries().unwrap_or_default();
+        let entries = match self.entries() {
+            Err(e) if e == ERROR_ACCESS_DENIED.0 && password.is_none() && self.profiles().iter().any(|p| p == ssid) => return self.join(ssid).then_some(false),
+            all => all.unwrap_or_default(),
+        };
         // Not in the list any more, but maybe only for a moment.
         let e = entries.iter().find(|e| e.wifi.ssid == ssid).or_else(|| seen.0.get(ssid).map(|(_, e)| e))?;
         let save = |xml: String, replace: bool| unsafe {
@@ -331,15 +380,18 @@ impl Wlan {
             }
             None => return None,
         };
-        let name = HSTRING::from(name);
-        let c = WLAN_CONNECTION_PARAMETERS { wlanConnectionMode: wlan_connection_mode_profile, strProfile: PCWSTR(name.as_ptr()), dot11BssType: dot11_BSS_type_any, ..Default::default() };
-        if unsafe { WlanConnect(self.handle, &self.interface, &c, None) } != 0 {
+        if !self.join(name) {
             if forget_on_fail {
                 self.forget(ssid);
             }
             return None;
         }
         Some(forget_on_fail)
+    }
+    fn join(&self, profile: &str) -> bool {
+        let name = HSTRING::from(profile);
+        let c = WLAN_CONNECTION_PARAMETERS { wlanConnectionMode: wlan_connection_mode_profile, strProfile: PCWSTR(name.as_ptr()), dot11BssType: dot11_BSS_type_any, ..Default::default() };
+        unsafe { WlanConnect(self.handle, &self.interface, &c, None) == 0 }
     }
     /// `true` when it is gone.
     fn forget(&self, profile: &str) -> bool {
@@ -637,7 +689,7 @@ pub fn start(post: Post<Net>, changed: Post<()>) -> Sender<Cmd> {
                 Cmd::Check(ssid, _, _, n) if attempts.repeated(&ssid, n) => {}
                 Cmd::Check(ssid, left, forget_on_fail, n) => {
                     if let Some(w) = Wlan::open() {
-                        let on = w.list().is_ok_and(|l| l.iter().any(|w| w.ssid == ssid && w.connected));
+                        let on = w.uses(&ssid);
                         if !on && left > 0 {
                             later(&own, 1500, Cmd::Check(ssid, left - 1, forget_on_fail, n));
                         } else {
@@ -843,6 +895,12 @@ mod tests {
         assert!(!seen.update(vec![], now)[0].known);
     }
 
+    #[test]
+    fn saved_networks_are_there_without_the_permission() {
+        let l = saved(vec!["Work".into(), "Home".into(), "Cafe".into()], &["Home".into()], 3);
+        assert_eq!(l.iter().map(|w| w.ssid.as_str()).collect::<Vec<_>>(), ["Home", "Work", "Cafe"]);
+        assert!(l.iter().all(|w| w.known) && l[0].connected && l[0].signal == 75 && !l[1].connected);
+    }
     #[test]
     fn names_cannot_break_the_profile() {
         let p = profile_for("a<b>&\"c", "p&<w\">", DOT11_AUTH_ALGO_RSNA_PSK, DOT11_CIPHER_ALGO_CCMP).unwrap();

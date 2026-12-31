@@ -265,6 +265,129 @@
      "value": "dword:4"
     }
    ]
+  },
+  {
+   "id": "x-clockseconds",
+   "category": "Taskbar",
+   "name": "Show seconds on the taskbar clock",
+   "description": "The clock of the Windows taskbar counts the seconds. Uses a little more power. The bar of the widgets has its own switch for this.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "ShowSecondsInSystemClock",
+     "value": "dword:1"
+    }
+   ]
+  },
+  {
+   "id": "x-aeroshakeon",
+   "category": "Multi-tasking",
+   "name": "Turn on Aero Shake",
+   "description": "Shake a window by its title bar to minimize all others, and shake again to bring them back.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "DisallowShaking",
+     "value": "dword:0"
+    }
+   ],
+   "choice": "shake"
+  },
+  {
+   "id": "x-aeroshakeoff",
+   "category": "Multi-tasking",
+   "name": "Turn off Aero Shake",
+   "description": "Shaking a window by its title bar no longer minimizes the others.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+     "name": "DisallowShaking",
+     "value": "dword:1"
+    }
+   ],
+   "choice": "shake"
+  },
+  {
+   "id": "x-numlockon",
+   "category": "System",
+   "name": "Num Lock on at sign-in",
+   "description": "The number pad types numbers from the sign-in screen on.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_USERS\\.DEFAULT\\Control Panel\\Keyboard",
+     "name": "InitialKeyboardIndicators",
+     "value": "string:2147483650"
+    },
+    {
+     "key": "HKEY_CURRENT_USER\\Control Panel\\Keyboard",
+     "name": "InitialKeyboardIndicators",
+     "value": "string:2"
+    }
+   ]
+  },
+  {
+   "id": "x-gamemodeon",
+   "category": "Gaming",
+   "name": "Turn on Game Mode",
+   "description": "Windows gives a game priority and holds back updates and notifications while you play. This is how Windows comes.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\GameBar",
+     "name": "AutoGameModeEnabled",
+     "value": "dword:1"
+    }
+   ],
+   "choice": "gamemode"
+  },
+  {
+   "id": "x-gamemodeoff",
+   "category": "Gaming",
+   "name": "Turn off Game Mode",
+   "description": "Can help when a game stutters or a recording program gets too little of the PC.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_CURRENT_USER\\Software\\Microsoft\\GameBar",
+     "name": "AutoGameModeEnabled",
+     "value": "dword:0"
+    }
+   ],
+   "choice": "gamemode"
+  },
+  {
+   "id": "x-gpuschedulingon",
+   "category": "Gaming",
+   "name": "Turn on GPU scheduling",
+   "description": "Hardware-accelerated GPU scheduling: the graphics card manages its own memory, which can lower latency. Needs a card and a driver that can do it, and a restart.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+     "name": "HwSchMode",
+     "value": "dword:2"
+    }
+   ],
+   "choice": "gpuscheduling"
+  },
+  {
+   "id": "x-gpuschedulingoff",
+   "category": "Gaming",
+   "name": "Turn off GPU scheduling",
+   "description": "Can help against stutter or crashes with some drivers. Needs a restart.",
+   "recommendation": "review",
+   "apply": [
+    {
+     "key": "HKEY_LOCAL_MACHINE\\SYSTEM\\CurrentControlSet\\Control\\GraphicsDrivers",
+     "name": "HwSchMode",
+     "value": "dword:1"
+    }
+   ],
+   "choice": "gpuscheduling"
   }
  ],
  "tasks": [

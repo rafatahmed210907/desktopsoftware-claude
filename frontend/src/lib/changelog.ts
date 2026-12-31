@@ -5,6 +5,7 @@
  * same way in the update prompt.
  */
 
+import { locale } from '../lang/say';
 export type ChangeKind = 'new' | 'improved' | 'fixed' | 'removed';
 
 export const CHANGE_KINDS: ChangeKind[] = ['new', 'improved', 'fixed', 'removed'];
@@ -119,5 +120,5 @@ export function formatReleaseDate(date: string): string {
   const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return date;
   const [, y, m, d] = match;
-  return new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' });
+  return new Date(Number(y), Number(m) - 1, Number(d)).toLocaleDateString(locale(), { year: 'numeric', month: 'short', day: 'numeric' });
 }

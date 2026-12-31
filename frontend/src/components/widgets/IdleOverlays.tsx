@@ -23,7 +23,7 @@ export function IdleOverlays() {
   if (!keys || !statistics) return null;
   const state = (enabled: boolean, page: string) => (enabled ? 'Back at the first touch. They stay while a game or a film fills the screen.' : `Not on the screen now. You switch them on under ${page}.`);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="grid grid-cols-1 gap-x-12 gap-y-3 xl:grid-cols-2">
       <Line label="Hide the keys when idle" name="Hide the keyboard overlay" hint={state(keys.enabled, 'Keyboard')} on={keys.hideIdle} onChange={() => void keyboard.update({ hideIdle: !keys.hideIdle })} />
       <Line label="Hide the statistics when idle" name="Hide the performance overlay" hint={state(statistics.enabled, 'Overlay')} on={statistics.hideIdle} onChange={() => void overlay.update({ hideIdle: !statistics.hideIdle })} />
     </div>

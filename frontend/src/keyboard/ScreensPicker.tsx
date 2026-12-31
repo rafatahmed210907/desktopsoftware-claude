@@ -1,3 +1,4 @@
+import { within } from '../lang/say';
 import { Switch } from '../components/ui/Switch';
 import { cn } from '../lib/cn';
 import { ALL, targets, toggleMonitor } from './monitors';
@@ -25,7 +26,8 @@ export function ScreensPicker({
   onChange: (chosen: string[]) => void;
   onFollow: (follow: boolean) => void;
 }) {
-  if (monitors.length === 0) return <p className="text-[12.5px] text-muted">No monitor was found. The {what} show on the main one.</p>;
+  const named = within(what === 'keys' ? 'Keys' : 'Statistics');
+  if (monitors.length === 0) return <p className="text-[12.5px] text-muted">No monitor was found. The {named} show on the main one.</p>;
   const left = Math.min(...monitors.map((m) => m.x));
   const top = Math.min(...monitors.map((m) => m.y));
   const width = Math.max(...monitors.map((m) => m.x + m.width)) - left;
@@ -45,7 +47,7 @@ export function ScreensPicker({
       </div>
       <div
         role="group"
-        aria-label={`Monitors that show the ${what}`}
+        aria-label={`Monitors that show the ${named}`}
         className={cn('relative mx-auto w-full', follow && 'pointer-events-none opacity-40')}
         inert={follow}
         style={{ aspectRatio: `${width} / ${height}`, maxWidth: Math.min(520, (tall * width) / height) }}

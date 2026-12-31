@@ -68,12 +68,22 @@ pub async fn update_settings(
         .map_err(|error| format!("Couldn't change how the app starts at sign-in: {error}"))?;
     }
     let looks = patch.theme.is_some() || patch.mode.is_some() || patch.motion_level.is_some();
+    let speaks = patch.language.is_some();
     let saved = store.update(patch).map_err(|error| error.to_string())?;
+    if speaks {
+        crate::tray::speak(&app);
+    }
     if looks {
         // The overlays are drawn in the colours of the app.
         crate::overlay::sync_hud(&app);
     }
     Ok(saved)
+}
+
+/// The page says what a job has done, where the app speaks another language.
+#[tauri::command]
+pub fn job_notify(app: tauri::AppHandle, title: String, body: String) {
+    crate::jobs::notify_if_backgrounded(&app, &title, &body);
 }
 
 /// Returns rolled-up telemetry history for a range (oldest first).

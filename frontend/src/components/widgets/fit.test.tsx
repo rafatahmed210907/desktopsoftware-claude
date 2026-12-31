@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WIDGET_DEFAULTS } from '../../lib/widgetDefaults';
 import { useWidgetsStore } from '../../stores/widgetsStore';
@@ -7,7 +7,7 @@ import { Islands } from './Islands';
 import { ISLANDS } from './catalog';
 import { balanced, barFit, LEAST_FIT, smaller } from './fit';
 
-const NORMAL = { size: 'normal' as const, appsInMiddle: true, combine: false, groups: [] };
+const NORMAL = { size: 'normal' as const, appsInMiddle: true, combine: false, groups: [], forms: {} };
 const all = ISLANDS.map(({ id }) => id);
 
 describe('room on the bar', () => {
@@ -44,6 +44,7 @@ describe('switching an island on when the bar is full', () => {
   const pending = () => useWidgetsStore.getState().pending;
 
   beforeEach(() => {
+    localStorage.clear();
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.spyOn(window.screen, 'width', 'get').mockReturnValue(1920);
   });
@@ -60,13 +61,28 @@ describe('switching an island on when the bar is full', () => {
     open({ islands: most });
     fireEvent.click(screen.getByRole('switch', { name: 'Show Wallpaper' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Make everything smaller' }));
-    expect(pending()).toEqual({ islands: ['wallpaper', ...most], shrink: true });
+    // Where its row is: right before the button in the corner, if that is there.
+    expect(pending().shrink).toBe(true);
+    expect(pending().islands).toHaveLength(most.length + 1);
+    expect(pending().islands?.filter((id) => id !== 'wallpaper')).toEqual(most);
   });
 
   it('asks nothing while there is room, or when something is switched off', () => {
     open({ islands: WIDGET_DEFAULTS.islands });
     fireEvent.click(screen.getByRole('switch', { name: 'Show Wallpaper' }));
-    expect(pending().islands?.[0]).toBe('wallpaper');
+    expect(pending().islands?.slice(-2)).toEqual(['wallpaper', 'show-desktop']);
+  });
+
+  it('leaves every row where it is, on or off', () => {
+    open({ islands: WIDGET_DEFAULTS.islands });
+    const names = () => screen.getAllByRole('switch').map((item) => item.getAttribute('aria-label'));
+    const before = names();
+    cleanup();
+    open({ islands: WIDGET_DEFAULTS.islands.filter((id) => id !== 'memory' && id !== 'disk') });
+    expect(names()).toEqual(before);
+    cleanup();
+    open({ islands: WIDGET_DEFAULTS.islands });
+    expect(names()).toEqual(before);
   });
 
   it('takes the pill and the buttons of the clock off, and leaves their place', () => {

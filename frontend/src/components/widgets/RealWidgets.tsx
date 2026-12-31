@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { WidgetOptions } from '../../types/widgets';
-import { css, homeBands, islandLayer, u } from './rendering';
+import { formOf } from './forms';
+import { css, homeBands, iconsOf, islandLayer, u } from './rendering';
 import type { Layer, Rendering } from './rendering';
 
 interface CropProps {
@@ -8,14 +9,16 @@ interface CropProps {
   /** Size of the whole picture, and the part of it to show. */
   size: [number, number];
   part?: [x: number, y: number, width: number, height: number];
+  /** So much further to the right. */
+  apart?: number;
 }
 
-function Crop({ image, size, part = [0, 0, ...size] }: CropProps) {
+function Crop({ image, size, part = [0, 0, ...size], apart = 0 }: CropProps) {
   const [x, y, width, height] = part;
   return (
     <div
       style={{
-        flexShrink: 0, width: u(width), height: u(height),
+        flexShrink: 0, marginLeft: apart ? u(apart) : undefined, width: u(width), height: u(height),
         backgroundImage: image && `url("${image}")`, backgroundRepeat: 'no-repeat',
         backgroundSize: `${u(size[0])} ${u(size[1])}`, backgroundPosition: `${u(-x)} ${u(-y)}`,
       }}
@@ -92,11 +95,26 @@ export function RealPanel({ rendering, options, name }: { rendering: Rendering; 
 export function IslandPicture({ rendering, options, id }: { rendering: Rendering; options: WidgetOptions; id: string }) {
   const layer = islandLayer(rendering, id);
   if (!layer) return null;
-  if (id !== 'apps') return <Crop image={rendering.images[layer.file]} size={sizeOf(layer)} />;
-  const icons = layer.sprites.filter((sprite) => !sprite.key.startsWith('dot:'));
+  const { padding, spacing } = formOf(options.forms, id);
+  if (id !== 'apps') {
+    // Cut where there is room between two things, and moved apart there.
+    const cuts = layer.cuts ?? [];
+    const [width, height] = sizeOf(layer);
+    const ends = [...cuts.map(([x]) => x), width];
+    return (
+      <div style={{ display: 'flex', padding: padding > 0 ? `0 ${u(padding)}` : undefined, margin: padding < 0 ? `0 ${u(padding)}` : undefined }}>
+        {ends.map((end, index) => {
+          const from = index === 0 ? 0 : ends[index - 1]!;
+          return <Crop key={from} image={rendering.images[layer.file]} size={[width, height]} part={[from, 0, end - from, height]} apart={index === 0 ? 0 : spacing * cuts[index - 1]![1]} />;
+        })}
+      </div>
+    );
+  }
+  // Each icon stands in the middle of a place of 42.
+  const free = 42 - options.iconSize;
   return (
-    <div style={{ display: 'flex', alignItems: 'center', height: u(layer.at[3]), gap: u(16), padding: `0 ${u(14)}` }}>
-      {icons.map((icon) => (
+    <div style={{ display: 'flex', alignItems: 'center', height: u(layer.at[3]), gap: u(Math.max(0, free + spacing)), padding: `0 ${u(5 + free / 2 + padding)}` }}>
+      {iconsOf(layer).map((icon) => (
         <img key={icon.key} src={rendering.images[icon.file]} alt="" draggable={false} style={{ width: u(options.iconSize), height: u(options.iconSize) }} />
       ))}
     </div>

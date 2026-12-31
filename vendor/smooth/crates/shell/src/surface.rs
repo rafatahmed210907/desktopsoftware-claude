@@ -739,7 +739,7 @@ impl Page {
                     }
                     if fresh && s.magnify {
                         // Utility: what lies around an icon grows with it, from the edge the icon stands on.
-                        let icon = if matches!(s.draw, Drawn::Ring(..) | Drawn::Full(..)) { (cx.st.cfg.bar.icon_size * k).min(r.h) } else { r.h };
+                        let icon = if matches!(s.draw, Drawn::Ring(..) | Drawn::Full(..)) { (cx.st.cfg.bar.icon_size * cx.st.cfg.bar.form(smooth_core::config::Island::Apps).scale * k).min(r.h) } else { r.h };
                         holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: (r.h - icon) / 2.0 + self.ground(cx, icon), Z: 0.0 })?;
                         if cx.st.cfg.bar.magnify && !cx.motion.reduced {
                             cx.lens.attach(&holder.cast()?, 92.0 * k, GROWTH)?;
@@ -778,6 +778,22 @@ impl Page {
     pub fn carry(&self, key: &str, x: f32, k: f32) -> Result<()> {
         if let Some((l, s)) = self.sprites.get(key).and_then(|l| Some((l.pic.as_ref()?, &l.sprite))) {
             glide(&l.0, ((x - s.r.w / 2.0) * k).round(), (s.r.y * k).round(), None)?;
+        }
+        Ok(())
+    }
+
+    /// Utility: put a held tile under the pointer, above the others.
+    pub fn carry_to(&self, key: &str, x: f32, y: f32, k: f32) -> Result<()> {
+        if let Some((l, s)) = self.sprites.get(key).and_then(|l| Some((l.pic.as_ref()?, &l.sprite))) {
+            glide(&l.0, ((x - s.r.w / 2.0) * k).round(), ((y - s.r.h / 2.0) * k).round(), None)?;
+        }
+        Ok(())
+    }
+    pub fn raise(&self, key: &str) -> Result<()> {
+        if let Some((holder, _)) = self.sprites.get(key).and_then(|l| l.pic.as_ref()) {
+            let kids = self.above.Children()?;
+            kids.Remove(holder)?;
+            kids.InsertAtTop(holder)?;
         }
         Ok(())
     }
@@ -1126,7 +1142,7 @@ impl Surface {
     }
     fn shape(&self, cx: &Cx, r: Rect) -> Shape {
         let r = self.whole.unwrap_or(r);
-        Shape { rect: px(r, cx.scale), radius: views::radius(&self.what, r.h) * cx.scale }
+        Shape { rect: px(r, cx.scale), radius: views::rounding(cx.st, &self.what, r.h) * cx.scale }
     }
     /// Show `what` at `r`. Paints only when `dirty` touches what is shown.
     pub fn update(&mut self, cx: &Cx, what: &What, r: Rect, dirty: u32, spring: Option<Spring>) -> Result<()> {

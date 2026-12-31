@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import './styles/app.css';
 import { ErrorBoundary } from './components/feedback/ErrorBoundary';
 import { SHORT_NAME } from './lib/edition';
+import { chosenLanguage, keepLanguage, learn, wasSwitched } from './lang/choice';
 
 // The shipped app is not a browser: no devtools and no browser right-click
 // menu. Text fields keep theirs (copy/paste); components with their own
@@ -36,7 +37,29 @@ async function load(): Promise<ComponentType> {
 }
 
 const root = createRoot(container);
-void load().then((Root) => {
+
+/** Asks somebody new for the language, and shows that it is being loaded. */
+async function ask(): Promise<string> {
+  const { ChooseLanguage, SwitchingLanguage } = await import('./components/language/LanguageScreens');
+  const code = await new Promise<string>((resolve) => root.render(<ChooseLanguage onChoose={resolve} />));
+  root.render(<SwitchingLanguage code={code} />);
+  await Promise.all([keepLanguage(code).catch(() => {}), new Promise((resolve) => window.setTimeout(resolve, 900))]);
+  return code;
+}
+
+/** The pages are built with their texts, so the language comes before them. */
+async function begin(): Promise<ComponentType> {
+  let code = await chosenLanguage();
+  if (code === null) code = view === '#overlay-panel' ? 'en' : await ask();
+  else if (wasSwitched()) {
+    const { SwitchingLanguage } = await import('./components/language/LanguageScreens');
+    root.render(<SwitchingLanguage code={code} />);
+  }
+  await learn(code);
+  return load();
+}
+
+void begin().then((Root) => {
   root.render(
     <StrictMode>
       <ErrorBoundary what={SHORT_NAME}>

@@ -17,6 +17,9 @@ import { Dialog } from '../ui/Dialog';
 import { GlassCard } from '../ui/GlassCard';
 import { AdminBanner } from './AdminBanner';
 import { FixReportDialog } from './FixReportDialog';
+import { NetworkFixDialog, type NetworkExtras } from './NetworkFixDialog';
+import { NewSpot } from '../ui/NewMark';
+import { RepairWindowsCard } from './RepairWindowsCard';
 import { useElevated } from './hooks';
 import { CATEGORY_META } from './meta';
 
@@ -63,11 +66,11 @@ export function DriverToolsPage() {
 
   const problems = report?.items.filter((item) => item.status === 'problem' || item.status === 'missing') ?? [];
 
-  const runFix = async (tool: 'sound' | 'network' | 'rescan') => {
+  const runFix = async (tool: 'sound' | 'network' | 'rescan', extras?: NetworkExtras) => {
     setConfirmFix(null);
     setRunning(tool);
     try {
-      setResult(await invoke<FixReport>('drivers_fix', { tool }));
+      setResult(await invoke<FixReport>('drivers_fix', { tool, ...extras }));
     } catch (error) {
       notify('high', 'Fix failed', messageOf(error));
     } finally {
@@ -148,6 +151,10 @@ export function DriverToolsPage() {
         </motion.div>
       </div>
 
+      <NewSpot id="repairWindows">
+        <RepairWindowsCard disabled={elevated !== true} />
+      </NewSpot>
+
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <ToolCard icon={Ghost} title="Clean invalid device data" body="Remove disconnected devices Windows still remembers." busy={running === 'ghosts'} onRun={() => void openGhosts()} />
         <ToolCard icon={MonitorSmartphone} title="Fix bad resolution" body="Check whether the graphics driver is missing." busy={running === 'display'} onRun={() => void openDisplay()} />
@@ -156,17 +163,14 @@ export function DriverToolsPage() {
       </div>
 
       <ConfirmDialog
-        open={confirmFix !== null}
-        title={confirmFix === 'sound' ? 'Fix no sound?' : 'Fix network failure?'}
-        body={
-          confirmFix === 'sound'
-            ? 'Audio stops for a few seconds while the audio services restart.'
-            : 'You will be offline for a moment. Winsock and TCP/IP are reset to defaults (VPN and custom network settings may need to be set again), and a restart is recommended afterwards.'
-        }
+        open={confirmFix === 'sound'}
+        title="Fix no sound?"
+        body="Audio stops for a few seconds while the audio services restart."
         confirmLabel="Run fix"
         onCancel={() => setConfirmFix(null)}
-        onConfirm={() => confirmFix && void runFix(confirmFix)}
+        onConfirm={() => void runFix('sound')}
       />
+      <NetworkFixDialog open={confirmFix === 'network'} onClose={() => setConfirmFix(null)} onRun={(extras) => void runFix('network', extras)} />
 
       <Dialog open={errorsOpen} onClose={() => setErrorsOpen(false)} title="Devices with errors" description="Restart a device to retry it, or update its driver from Scan." width="lg" footer={<Button onClick={() => setErrorsOpen(false)}>Close</Button>}>
         {problems.length === 0 ? (

@@ -1,3 +1,4 @@
+import { told } from '../../lang/say';
 import type { LucideIcon } from 'lucide-react';
 import {
   AppWindow,
@@ -62,7 +63,7 @@ const CATEGORY_TITLE: Record<string, string> = {
   'Multi-tasking': 'Multitasking',
 };
 
-export const categoryTitle = (category: string) => CATEGORY_TITLE[category] ?? category;
+export const categoryTitle = (category: string) => told(CATEGORY_TITLE[category] ?? category);
 
 /** Static class names, so Tailwind sees every one of them. */
 const ROW_SPAN: Record<number, string> = { 1: 'xl:col-span-12', 2: 'xl:col-span-6', 3: 'xl:col-span-4', 4: 'xl:col-span-3' };

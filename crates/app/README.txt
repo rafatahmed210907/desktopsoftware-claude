@@ -13,3 +13,5 @@ src/settings.rs     JSON settings persistence.
 src/logging.rs      Rotating file logging.
 tauri.conf.json     Window, security/CSP and bundler configuration.
 capabilities/       Tauri ACL: the frontend gets no shell/filesystem access.
+msix/, icons-store/, tauri.store.json
+                    The edition for the Microsoft Store (docs/microsoft-store.md).

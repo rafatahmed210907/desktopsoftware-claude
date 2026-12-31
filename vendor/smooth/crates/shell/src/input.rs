@@ -44,6 +44,8 @@ pub enum Grab {
     /// An app being moved along the bar.
     App(String, isize),
     Island(Island),
+    /// Utility: a tile of quick settings, on the window and the surface it was taken from.
+    Tile(isize, Slot, smooth_core::config::Tile),
     /// Utility: a pin of Start, in the window and on the surface it was taken from.
     Start(isize, Slot, Option<DragIcon>),
     /// A window hanging on the pointer by its picture.
@@ -164,6 +166,22 @@ impl App {
                     return;
                 }
                 match (slot, drag.clone()) {
+                    (_, Some(key)) if self.panel() == Some(&What::Quick(Quick::Tiles)) => {
+                        let Some(tile) = crate::views::quick::tile_of(&key).filter(|_| far > APP_DRAG) else { return };
+                        let (slot, place) = (*slot, *place);
+                        self.hide_tip();
+                        self.squeeze(n, slot, false);
+                        self.feel(n, slot, place, None);
+                        self.point(n, None);
+                        self.st.tile_drag = Some((tile, self.st.cfg.bar.tiles.clone()));
+                        self.grab = Grab::Tile(h, slot, tile);
+                        self.dirty |= topic::VIEW;
+                        let _ = self.screens[n].with(&self.st, self.motion, slot, |_, s| {
+                            s.page.held = Some(key.clone());
+                            s.page.raise(&key)
+                        });
+                        self.drag_tile(n, x, y);
+                    }
                     // Utility: an app out of its folder.
                     (_, Some(id)) if far > TAKE_DRAG && matches!(self.panel(), Some(What::Folder(_))) => {
                         let Some(What::Folder(folder)) = self.panel().cloned() else { return };
@@ -221,6 +239,7 @@ impl App {
             Grab::Scroll(..) => {}
             Grab::App(..) => self.drag_app(n, x),
             Grab::Start(..) => self.drag_pin(n, x, y),
+            Grab::Tile(..) => self.drag_tile(n, x, y),
             Grab::Island(i) => {
                 let i = *i;
                 self.drag_island(n, i, x);
@@ -550,6 +569,8 @@ impl App {
                         Act::App(id) => self.act(Act::NewWindow(id), at),
                         Act::Window(w) => self.act(Act::CloseWindow(w), at),
                         Act::Web => self.act(Act::WebWindow, at),
+                        // Utility: the icon of the sound beside the clock.
+                        Act::Toggle(What::Quick(Quick::Sound)) if self.st.cfg.bar.middle_mutes => self.act(Act::Mute, at),
                         _ => {}
                     },
                 }
@@ -560,6 +581,7 @@ impl App {
             }
             Grab::Slide(s, ..) => self.slide_end(&s),
             Grab::App(id, _) => self.drop_app(n, &id),
+            Grab::Tile(win, slot, _) => self.drop_tile(win, slot, win == h && button == Button::Left),
             Grab::Start(win, ..) => {
                 self.cancel(Tick::StartGroup);
                 self.dirty |= topic::SEARCH;
@@ -604,6 +626,7 @@ impl App {
                 self.shown.held = None;
                 self.dirty |= topic::VIEW;
             }
+            Grab::Tile(win, slot, _) => self.drop_tile(win, slot, false),
             Grab::Start(..) => {
                 self.cancel(Tick::StartGroup);
                 self.st.pin_drag = None;
@@ -715,6 +738,32 @@ impl App {
         }
         self.dirty |= topic::SEARCH;
     }
+    /// Utility: a tile hangs on the pointer. The one under it goes where that came from.
+    fn drag_tile(&mut self, n: usize, x: f32, y: f32) {
+        let Grab::Tile(win, slot, tile) = self.grab else { return };
+        let screen = &self.screens[n];
+        let Some(s) = screen.surface(slot).filter(|_| screen.input == win) else { return };
+        let (lx, ly) = (x - s.rect.x, y - s.rect.y);
+        let _ = s.page.carry_to(&crate::views::quick::tile_key(tile), lx, ly, screen.scale);
+        let over = s.page.out.tile_cells.iter().find(|c| c.1.contains(lx, ly)).map(|c| c.0);
+        let Some((_, order)) = &mut self.st.tile_drag else { return };
+        // Between the tiles nothing changes, so that nothing jumps on the way.
+        let Some(to) = over.filter(|o| *o != tile).and_then(|o| order.iter().position(|x| *x == o)) else { return };
+        *order = self.st.cfg.bar.tiles_switched(tile, to);
+        self.dirty |= topic::VIEW;
+    }
+    fn drop_tile(&mut self, win: isize, slot: Slot, keep: bool) {
+        if let Some(n) = self.index(win) {
+            let _ = self.screens[n].with(&self.st, self.motion, slot, |_, s| {
+                s.page.held = None;
+                Ok::<(), windows::core::Error>(())
+            });
+        }
+        self.dirty |= topic::VIEW;
+        if let Some((_, order)) = self.st.tile_drag.take().filter(|d| keep && d.1 != self.st.cfg.bar.tiles) {
+            self.set(|c| c.bar.tiles = order);
+        }
+    }
     fn drag_app(&mut self, n: usize, x: f32) {
         let Grab::App(id, _) = &self.grab else { return };
         let id = id.clone();
@@ -765,14 +814,12 @@ impl App {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].desktop_point(sx, sy);
         let Some((slot, _)) = self.screens[n].hit(&self.st, x, y) else { return };
-        let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status)));
-        if bar {
-            // Fine wheels send many small steps.
-            self.turned += delta;
-            let steps = self.turned / 60;
-            if steps != 0 {
-                self.turned -= steps * 60;
-                self.volume(steps);
+        if let Some(What::Island(i)) = self.screens[n].surface(slot).map(|s| &s.what) {
+            if self.st.cfg.bar.wheels(*i, win::held(VK_CONTROL)) {
+                let steps = self.st.cfg.bar.wheel_steps(&mut self.turned, delta);
+                if steps != 0 {
+                    self.volume(steps);
+                }
             }
             return;
         }

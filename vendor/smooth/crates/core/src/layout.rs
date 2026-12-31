@@ -1,7 +1,8 @@
 //! Where the islands go: side by side, the whole row in the middle of the screen.
 
-use crate::config::Island;
+use crate::config::{Form, Island};
 use crate::{rect, Rect};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Item<K> {
@@ -58,14 +59,35 @@ fn usual(i: Island, tray: usize) -> f32 {
         Island::Steam => 98.0,
     }
 }
+/// Utility: about how many places in it have room between two things.
+fn spaces(i: Island, tray: usize) -> f32 {
+    match i {
+        Island::Apps => 8.0,
+        Island::Tray => tray.saturating_sub(1) as f32,
+        Island::Status | Island::Downloads => 3.0,
+        Island::Pill | Island::Cpu | Island::Gpu | Island::Network | Island::Github | Island::TaskManager | Island::Batteries => 2.0,
+        Island::Memory | Island::Disk => 1.7,
+        Island::ScreenTime | Island::Steam => 1.0,
+        Island::Ai | Island::Wallpaper | Island::ShowDesktop | Island::Voice | Island::Find | Island::Music => 0.0,
+    }
+}
+/// Utility: the usual width of each island, the way the user has formed it.
+pub fn widths(tray: usize, forms: &BTreeMap<Island, Form>) -> impl Fn(Island) -> f32 + '_ {
+    move |i| match forms.get(&i) {
+        Some(f) if i != Island::Tray || tray > 0 => (usual(i, tray) + 2.0 * f.padding + spaces(i, tray) * f.spacing) * f.scale,
+        _ => usual(i, tray),
+    }
+}
+/// How wide an island is.
+type Wide<'a> = &'a dyn Fn(Island) -> f32;
 /// With the gap to the next one.
-fn side(s: &[Island], tray: usize) -> f32 {
-    s.iter().map(|i| usual(*i, tray) + 8.0).sum()
+fn side(s: &[Island], wide: Wide) -> f32 {
+    s.iter().map(|i| wide(*i) + 8.0).sum()
 }
 /// What a bar takes that has the apps in the middle of the screen: both sides get as much as the longer one needs.
-fn centred_needs(order: &[Island], tray: usize, together: &dyn Fn(Island, Island) -> bool) -> f32 {
-    let Some((a, b)) = middle(order, together) else { return side(order, tray) + 8.0 };
-    side(&order[a..b], tray) - 8.0 + 2.0 * (side(&order[..a], tray).max(side(&order[b..], tray)) + 8.0)
+fn centred_needs(order: &[Island], wide: Wide, together: &dyn Fn(Island, Island) -> bool) -> f32 {
+    let Some((a, b)) = middle(order, together) else { return side(order, wide) + 8.0 };
+    side(&order[a..b], wide) - 8.0 + 2.0 * (side(&order[..a], wide).max(side(&order[b..], wide)) + 8.0)
 }
 /// Utility: from where to where the apps stand in the row, with all that is in one island with them.
 fn middle(order: &[Island], together: &dyn Fn(Island, Island) -> bool) -> Option<(usize, usize)> {
@@ -79,12 +101,12 @@ pub fn has_groups(order: &[Island], together: &dyn Fn(Island, Island) -> bool) -
 /// Utility: the order in which the islands are shown on a screen `w` units wide, with the apps in the middle. What has
 /// no room on its side goes over to the end of the other one, the outermost first. `together`: these two are sections of one
 /// island, which goes as a whole or not at all.
-pub fn balanced(order: &[Island], tray: usize, w: f32, together: &dyn Fn(Island, Island) -> bool) -> Vec<Island> {
+pub fn balanced(order: &[Island], wide: Wide, w: f32, together: &dyn Fn(Island, Island) -> bool) -> Vec<Island> {
     let mut order = order.to_vec();
-    while centred_needs(&order, tray, together) > w {
+    while centred_needs(&order, wide, together) > w {
         let Some((at, after)) = middle(&order, together) else { break };
-        let longer = side(&order[..at], tray).max(side(&order[after..], tray));
-        let left = side(&order[..at], tray) == longer;
+        let longer = side(&order[..at], wide).max(side(&order[after..], wide));
+        let left = side(&order[..at], wide) == longer;
         // The button for the desktop keeps its corner.
         let end = order.len() - (order.last() == Some(&Island::ShowDesktop)) as usize;
         let from: Vec<usize> = if left { (0..at).collect() } else { (after..end).rev().collect() };
@@ -98,7 +120,7 @@ pub fn balanced(order: &[Island], tray: usize, w: f32, together: &dyn Fn(Island,
             let block: Vec<Island> = next.drain(from..from + n).collect();
             let to = if left { end - n } else { 0 };
             next.splice(to..to, block);
-            (centred_needs(&next, tray, together) < centred_needs(&order, tray, together)).then_some(next)
+            (centred_needs(&next, wide, together) < centred_needs(&order, wide, together)).then_some(next)
         });
         let Some(next) = better else { break };
         order = next;
@@ -106,14 +128,14 @@ pub fn balanced(order: &[Island], tray: usize, w: f32, together: &dyn Fn(Island,
     order
 }
 /// Utility: the size at which all of a bar fits on a screen `w` units wide; 1 if it does anyway.
-pub fn bar_fit(order: &[Island], tray: usize, centred: bool, w: f32, together: &dyn Fn(Island, Island) -> bool) -> f32 {
+pub fn bar_fit(order: &[Island], wide: Wide, centred: bool, w: f32, together: &dyn Fn(Island, Island) -> bool) -> f32 {
     // Downloads are only there now and then, and the bar does not change its size for them.
     let order = &order.iter().copied().filter(|i| *i != Island::Downloads).collect::<Vec<_>>();
-    let row = side(order, tray) + 8.0;
+    let row = side(order, wide) + 8.0;
     let needs = match centred {
         // Then the row is in the middle as a whole, rather than small.
-        true if has_groups(order, together) => row.min(centred_needs(&balanced(order, tray, w, together), tray, together)),
-        true => centred_needs(&balanced(order, tray, w, together), tray, together),
+        true if has_groups(order, together) => row.min(centred_needs(&balanced(order, wide, w, together), wide, together)),
+        true => centred_needs(&balanced(order, wide, w, together), wide, together),
         false => row,
     };
     if needs <= w {
@@ -267,47 +289,63 @@ pub fn input_bounds(boxes: &[(i32, i32, i32, i32, i32)], w: i32, h: i32) -> (i32
 mod tests {
     use super::*;
     const ALONE: fn(Island, Island) -> bool = |_, _| false;
+    fn pinned(tray: usize) -> impl Fn(Island) -> f32 {
+        move |i| usual(i, tray)
+    }
     #[test]
     fn a_full_bar_gets_smaller_until_it_fits() {
         let first = crate::config::Bar::default().order;
         let all: Vec<Island> = Island::ALL.to_vec();
         for centred in [true, false] {
-            assert_eq!(bar_fit(&first, 0, centred, 1920.0, &ALONE), 1.0, "what everybody starts with has room");
-            let fit = bar_fit(&all, 6, centred, 1920.0, &ALONE);
+            assert_eq!(bar_fit(&first, &pinned(0), centred, 1920.0, &ALONE), 1.0, "what everybody starts with has room");
+            let fit = bar_fit(&all, &pinned(6), centred, 1920.0, &ALONE);
             assert!((LEAST_FIT..0.95).contains(&fit), "{fit}");
-            assert_eq!(bar_fit(&all, 6, centred, 2900.0, &ALONE), 1.0);
-            assert_eq!(bar_fit(&all, 6, centred, 1000.0, &ALONE), LEAST_FIT);
+            assert_eq!(bar_fit(&all, &pinned(6), centred, 2900.0, &ALONE), 1.0);
+            assert_eq!(bar_fit(&all, &pinned(6), centred, 1000.0, &ALONE), LEAST_FIT);
         }
-        assert_eq!(side(&[Island::Tray], 0), 0.0, "nothing pinned, nothing there");
+        assert_eq!(side(&[Island::Tray], &pinned(0)), 0.0, "nothing pinned, nothing there");
+    }
+    #[test]
+    fn a_bar_with_larger_islands_needs_more_room() {
+        let order = crate::config::Bar::default().order;
+        let one = |f: Form| BTreeMap::from([(Island::Apps, f)]);
+        let needs = |forms: &BTreeMap<Island, Form>| side(&order, &widths(0, forms));
+        let plain = needs(&BTreeMap::new());
+        assert_eq!(plain, side(&order, &pinned(0)));
+        assert_eq!(needs(&one(Form { padding: 10.0, ..Default::default() })), plain + 20.0);
+        assert_eq!(needs(&one(Form { spacing: 5.0, ..Default::default() })), plain + 40.0);
+        assert!((needs(&one(Form { scale: 1.25, ..Default::default() })) - plain - 388.0 * 0.25).abs() < 0.01);
+        let nothing = BTreeMap::from([(Island::Tray, Form { padding: 20.0, scale: 1.2, ..Default::default() })]);
+        assert_eq!(side(&[Island::Tray], &widths(0, &nothing)), 0.0, "without icons it still takes no room");
     }
     #[test]
     fn what_has_no_room_on_its_side_goes_to_the_other() {
         use Island::*;
         // As it was on a real desktop: seven on the left, three on the right.
         let order = [Memory, Cpu, Disk, Network, Github, ScreenTime, Wallpaper, Pill, Apps, Tray, Status, Ai];
-        let shown = balanced(&order, 6, 1920.0 / 0.87, &ALONE);
+        let shown = balanced(&order, &pinned(6), 1920.0 / 0.87, &ALONE);
         // The two at the end go first; then a small one evens it out.
         assert_eq!(shown[..], [Disk, Network, Github, ScreenTime, Pill, Apps, Tray, Status, Ai, Memory, Cpu, Wallpaper]);
-        assert_eq!(balanced(&order, 6, 4000.0, &ALONE), order, "with enough room everything stays where it was put");
+        assert_eq!(balanced(&order, &pinned(6), 4000.0, &ALONE), order, "with enough room everything stays where it was put");
         // The corner stays the corner, and it works both ways.
         let order = [Apps, Memory, Cpu, Disk, Network, Github, ShowDesktop];
-        let shown = balanced(&order, 0, 1200.0, &ALONE);
+        let shown = balanced(&order, &pinned(0), 1200.0, &ALONE);
         assert_eq!(shown.last(), Some(&ShowDesktop));
         assert!(shown.iter().position(|i| *i == Apps).unwrap() >= 2, "{shown:?}");
         assert_eq!(shown.len(), order.len());
         // Sections of one island go together.
         let order = [Apps, Pill, Status, Memory, Cpu, Disk];
-        let shown = balanced(&order, 0, 1200.0, &|a, b| [Memory, Cpu, Disk].contains(&a) && [Memory, Cpu, Disk].contains(&b));
+        let shown = balanced(&order, &pinned(0), 1200.0, &|a, b| [Memory, Cpu, Disk].contains(&a) && [Memory, Cpu, Disk].contains(&b));
         assert_eq!(shown[..], [Memory, Cpu, Disk, Apps, Pill, Status]);
-        let shown = balanced(&order, 0, 900.0, &|_, _| true);
+        let shown = balanced(&order, &pinned(0), 900.0, &|_, _| true);
         assert_eq!(shown[..], order, "nothing leaves the apps it is one with");
         // Nearly all of it in one, and the apps beside it: as on a real desktop. The row has room, so nothing gets small.
         let order = [Cpu, TaskManager, Find, Pill, Tray, Status, Ai, Steam, ShowDesktop, Apps];
         let one = |a: Island, b: Island| a != Apps && b != Apps;
-        assert_eq!(bar_fit(&order, 8, true, 1920.0, &one), 1.0);
-        assert!(bar_fit(&order, 8, true, 1920.0, &ALONE) >= 0.9);
+        assert_eq!(bar_fit(&order, &pinned(8), true, 1920.0, &one), 1.0);
+        assert!(bar_fit(&order, &pinned(8), true, 1920.0, &ALONE) >= 0.9);
         let all = [Cpu, TaskManager, Find, Pill, Apps, Tray, Status, Ai, Steam, ShowDesktop];
-        assert_eq!(bar_fit(&all, 8, true, 1920.0, &|_, _| true), 1.0);
+        assert_eq!(bar_fit(&all, &pinned(8), true, 1920.0, &|_, _| true), 1.0);
     }
     #[test]
     fn a_dropped_window_stays_on_its_screen() {

@@ -1,3 +1,4 @@
+import { locale } from '../../lang/say';
 import { CheckSquare, Copy, File as FileIcon, FolderSearch, Search, Square, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '../../lib/bridge';
@@ -230,8 +231,8 @@ export function LargeFilesPage() {
               {mode === 'large'
                 ? 'Measuring every file…'
                 : progress?.stage === 'comparing'
-                  ? `Comparing contents · ${progress.done.toLocaleString()} of ${progress.total.toLocaleString()} candidates`
-                  : `Listing files · ${(progress?.files ?? 0).toLocaleString()} found`}
+                  ? `Comparing contents · ${progress.done.toLocaleString(locale())} of ${progress.total.toLocaleString(locale())} candidates`
+                  : `Listing files · ${(progress?.files ?? 0).toLocaleString(locale())} found`}
             </p>
           </div>
         )}
@@ -252,7 +253,7 @@ export function LargeFilesPage() {
           title={report ? `${formatBytes(report.wastedBytes)} in duplicates` : 'Duplicate files'}
           subtitle={
             report
-              ? `${groupsTotal} group${groupsTotal === 1 ? '' : 's'} · ${report.filesScanned.toLocaleString()} files checked in ${(report.elapsedMs / 1000).toFixed(1)} s · identical content, not just names`
+              ? `${groupsTotal} group${groupsTotal === 1 ? '' : 's'} · ${report.filesScanned.toLocaleString(locale())} files checked in ${(report.elapsedMs / 1000).toFixed(1)} s · identical content, not just names`
               : 'Byte-for-byte identical files, compared by size and then content hash.'
           }
           actions={
@@ -322,7 +323,7 @@ export function LargeFilesPage() {
       ) : (
         <GlassCard
           title={analysis ? `${analysis.largest.length} largest files` : 'Largest files'}
-          subtitle={analysis ? `${formatBytes(analysis.totalBytes)} across ${analysis.totalFiles.toLocaleString()} files` : 'The 100 biggest files in the folder, any type.'}
+          subtitle={analysis ? `${formatBytes(analysis.totalBytes)} across ${analysis.totalFiles.toLocaleString(locale())} files` : 'The 100 biggest files in the folder, any type.'}
           actions={
             analysis && (
               <SegmentedControl

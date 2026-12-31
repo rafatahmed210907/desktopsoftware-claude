@@ -1,3 +1,4 @@
+import { locale } from '../../lang/say';
 import { Clock, HardDrive, RefreshCw, ShieldAlert, Thermometer, Waves } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '../../lib/bridge';
@@ -6,6 +7,12 @@ import { formatBytes } from '../../lib/format';
 import { RingGauge } from '../ui/RingGauge';
 import type { DiskHealth, DiskInfo } from '../../types/metrics';
 import { useUiStore } from '../../stores/uiStore';
+import { STORE } from '../../lib/edition';
+import { AdminBanner } from '../drivers/AdminBanner';
+import { useElevated } from '../drivers/hooks';
+import { NewSpot } from '../ui/NewMark';
+import { DriveTools } from './DriveTools';
+import { WindowsChecks } from './WindowsChecks';
 
 const KIND_LABEL: Record<DiskInfo['kind'], string> = {
   ssd: 'SSD',
@@ -50,7 +57,7 @@ function Stat({
   );
 }
 
-function DiskCard({ disk }: { disk: DiskInfo }) {
+function DiskCard({ disk, elevated }: { disk: DiskInfo; elevated: boolean }) {
   const used = disk.totalBytes > 0 ? (disk.usedBytes / disk.totalBytes) * 100 : 0;
   const health = healthTone(disk.health);
   const reason = healthReason(disk.health);
@@ -58,13 +65,13 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
   const percent = smart?.healthPercent ?? null;
   const ringTone = disk.health.status === 'critical' ? 'bad' : disk.health.status === 'warning' ? 'warn' : disk.health.status === 'good' ? 'good' : 'accent';
   const count = (value: number | null | undefined, warnAbove = 0) =>
-    value === null || value === undefined ? null : { text: value.toLocaleString(), tone: value > warnAbove ? 'var(--warn)' : undefined };
+    value === null || value === undefined ? null : { text: value.toLocaleString(locale()), tone: value > warnAbove ? 'var(--warn)' : undefined };
   // Only rows the drive actually reported; nothing is shown as a fake zero.
   const rows: { label: string; value: string; tone: string | undefined }[] = [];
   const push = (label: string, value: string | null | undefined, tone?: string) => value !== null && value !== undefined && rows.push({ label, value, tone });
   if (smart) {
     push('Temperature', smart.temperatureC !== null ? `${smart.temperatureC} °C` : null, smart.temperatureC !== null && smart.temperatureC >= 70 ? 'var(--warn)' : undefined);
-    push('Power-on hours', smart.powerOnHours !== null ? `${smart.powerOnHours.toLocaleString()} h` : null);
+    push('Power-on hours', smart.powerOnHours !== null ? `${smart.powerOnHours.toLocaleString(locale())} h` : null);
     push('Host reads', smart.dataReadBytes != null ? formatBytes(smart.dataReadBytes) : null);
     push('Host writes', smart.dataWrittenBytes != null ? formatBytes(smart.dataWrittenBytes) : null);
     push('Endurance used', smart.wearPercent !== null ? `${smart.wearPercent}%` : null);
@@ -74,8 +81,8 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
     push('Pending sectors', pending?.text, pending?.tone);
     const uncorrectable = count(smart.uncorrectableErrors);
     push(smart.source === 'NVMe health log' ? 'Media errors' : 'Uncorrectable sectors', uncorrectable?.text, uncorrectable?.tone);
-    push('Read errors', smart.readErrors !== null ? smart.readErrors.toLocaleString() : null);
-    push('Write errors', smart.writeErrors !== null ? smart.writeErrors.toLocaleString() : null);
+    push('Read errors', smart.readErrors !== null ? smart.readErrors.toLocaleString(locale()) : null);
+    push('Write errors', smart.writeErrors !== null ? smart.writeErrors.toLocaleString(locale()) : null);
     push('Failure prediction', smart.predictFailure === null ? null : smart.predictFailure ? 'Failure predicted' : 'No failure predicted', smart.predictFailure ? 'var(--bad)' : undefined);
   }
 
@@ -160,6 +167,7 @@ function DiskCard({ disk }: { disk: DiskInfo }) {
           </p>
         )}
       </div>
+      {!STORE && /^[a-z]:/i.test(disk.mount) && <DriveTools disk={disk} elevated={elevated} />}
     </section>
   );
 }
@@ -181,6 +189,7 @@ function SkeletonCard() {
 
 export function DisksPage() {
   const navigate = useUiStore((s) => s.navigate);
+  const elevated = useElevated();
   const [disks, setDisks] = useState<DiskInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -212,6 +221,8 @@ export function DisksPage() {
         </div>
       )}
 
+      {!STORE && elevated === false && <AdminBanner what="Checking and optimizing a drive needs them." rest="Looking works without." />}
+
       {disks === null && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
           <SkeletonCard />
@@ -228,9 +239,13 @@ export function DisksPage() {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-3">
         {disks?.map((disk) => (
-          <DiskCard key={disk.id} disk={disk} />
+          <DiskCard key={disk.id} disk={disk} elevated={elevated === true} />
         ))}
       </div>
+
+      <NewSpot id="windowsChecks">
+        <WindowsChecks />
+      </NewSpot>
 
       <div className="panel glass flex flex-wrap items-center justify-between gap-3 p-4">
         <p className="text-[13px] text-muted">See which folders and files fill these drives, with a treemap and right-click actions.</p>

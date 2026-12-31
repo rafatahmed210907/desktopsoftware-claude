@@ -54,6 +54,8 @@ const BATCH: Duration = Duration::from_millis(8);
 /// While a shown key is held, how often its release is looked for in case it
 /// went somewhere else (locked session, UAC prompt, elevated program).
 const CHECK: Duration = Duration::from_secs(1);
+/// The same while something is held: a key that stays lit is seen at once.
+const CHECK_HELD: Duration = Duration::from_millis(300);
 /// After a lock key is pressed, when its state is read.
 const AFTER_LOCK: Duration = Duration::from_millis(80);
 const MOUSE_USAGE: u16 = 2;
@@ -185,6 +187,7 @@ fn listen(tracker: &mut Tracker, send: &dyn Fn(Input)) {
     // u64 for the 8-byte alignment GetRawInputBuffer asks for.
     let mut buffer = vec![0u64; 1024];
     let mut checked = Instant::now();
+    let mut looked = checked;
     // When to read the lock keys again after a press.
     let mut reread: Option<Instant> = None;
     let locks = tracker.locks().next().is_some();
@@ -195,7 +198,9 @@ fn listen(tracker: &mut Tracker, send: &dyn Fn(Input)) {
     loop {
         let timeout = if reread.is_some() {
             AFTER_LOCK.as_millis() as u32
-        } else if tracker.holding() || locks {
+        } else if tracker.holding() {
+            CHECK_HELD.as_millis() as u32
+        } else if locks {
             CHECK.as_millis() as u32
         } else {
             u32::MAX
@@ -219,10 +224,11 @@ fn listen(tracker: &mut Tracker, send: &dyn Fn(Input)) {
             unsafe { DispatchMessageW(&message) };
         }
         let due = reread.is_some_and(|at| Instant::now() >= at);
+        if tracker.holding() && looked.elapsed() >= CHECK_HELD {
+            tracker.release_lost(is_down);
+            looked = Instant::now();
+        }
         if checked.elapsed() >= CHECK {
-            if tracker.holding() {
-                tracker.release_lost(is_down);
-            }
             read_locks(tracker);
             checked = Instant::now();
         }

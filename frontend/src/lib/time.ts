@@ -1,4 +1,5 @@
 /** "just now", "5 min ago", "3 h ago", "yesterday", then a short date. */
+import { locale } from '../lang/say';
 export function formatRelative(atMs: number, nowMs: number = Date.now()): string {
   const seconds = Math.max(0, Math.round((nowMs - atMs) / 1000));
   if (seconds < 45) return 'just now';
@@ -9,7 +10,7 @@ export function formatRelative(atMs: number, nowMs: number = Date.now()): string
   const days = Math.round(hours / 24);
   if (days === 1) return 'yesterday';
   if (days < 7) return `${days} days ago`;
-  return new Date(atMs).toLocaleDateString([], { month: 'short', day: 'numeric' });
+  return new Date(atMs).toLocaleDateString(locale(), { month: 'short', day: 'numeric' });
 }
 
 /** Whether two timestamps fall on the same local calendar day. */

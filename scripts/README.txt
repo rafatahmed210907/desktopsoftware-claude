@@ -9,3 +9,5 @@ test-elevated-start.ps1  CI only: installs the app with the widgets, updates it
 
 test-widgets.ps1         Runs the tests of the widgets program in the workflows,
                          gives a failure a second chance and reports the reason.
+
+build-msix.ps1           Builds the edition for the Microsoft Store (docs/microsoft-store.md).

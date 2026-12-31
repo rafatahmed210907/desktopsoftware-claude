@@ -287,6 +287,16 @@ pub fn kept(place: Option<Place>, top: bool) -> i32 {
     place.filter(|p| p.on_it && p.side == if top { Side::Top } else { Side::Bottom }).map_or(0, |p| p.thick)
 }
 
+/// Utility: how much of the lower edge a taskbar takes that is not hidden. One that hides itself takes nothing.
+pub fn foot(m: &crate::util::Monitor) -> i32 {
+    let seen = explorer_bars().into_iter().any(|h| unsafe { IsWindowVisible(h) }.as_bool() && screen_of(h) == m.id);
+    if seen {
+        kept(place(m), false)
+    } else {
+        0
+    }
+}
+
 /// It is being given back, so nobody may hide it again.
 static RETURNED: AtomicBool = AtomicBool::new(false);
 

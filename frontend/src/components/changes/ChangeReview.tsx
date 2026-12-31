@@ -1,3 +1,4 @@
+import { told, valueSaid } from '../../lang/say';
 import { Check, ChevronDown, ChevronUp, GitCompareArrows, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useChanges, type ChangeKind } from '../../stores/changesStore';
@@ -100,19 +101,19 @@ export function ChangeReview() {
                     const kind = KIND[change.kind];
                     const detail =
                       change.before !== undefined && change.after !== undefined
-                        ? `${change.before} → ${change.after}`
-                        : (change.after ?? change.before ?? '');
+                        ? `${valueSaid(change.before)} → ${valueSaid(change.after)}`
+                        : valueSaid(change.after ?? change.before ?? '');
                     return (
                       <div key={change.id} className="flex items-center gap-2 py-1">
                         <div className="min-w-0 flex-1">
                           <p className="flex items-center gap-1.5 text-[12px] text-text">
-                            <span className="truncate">{change.label}</span>
+                            <span className="truncate">{told(change.label)}</span>
                             <Badge tone={kind.tone}>{kind.label}</Badge>
                           </p>
                           {detail && <p className="truncate text-[11px] text-muted">{detail}</p>}
                         </div>
-                        <IconButton icon={Check} label={`Save ${change.label}`} size={14} className="h-7 w-7 text-good" onClick={() => void save(change.id)} />
-                        <IconButton icon={X} label={`Discard ${change.label}`} size={14} className="h-7 w-7 text-bad" onClick={() => discard(change.id)} />
+                        <IconButton icon={Check} label={`Save ${told(change.label)}`} size={14} className="h-7 w-7 text-good" onClick={() => void save(change.id)} />
+                        <IconButton icon={X} label={`Discard ${told(change.label)}`} size={14} className="h-7 w-7 text-bad" onClick={() => discard(change.id)} />
                       </div>
                     );
                   })}

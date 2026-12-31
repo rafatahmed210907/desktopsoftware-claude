@@ -1,3 +1,4 @@
+import { language, told } from '../../lang/say';
 import { Monitor as MonitorIcon, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
 import { useSettingsStore } from '../../stores/settingsStore';
@@ -145,8 +146,8 @@ export function DisplayColorPage() {
         <div className="flex min-w-0 flex-col gap-4">
           {GROUPS.map((group) => (
             <GlassCard
-              key={group} title={group === 'Shadows, midtones, highlights' ? 'Tones' : group}
-              subtitle={group === 'Shadows, midtones, highlights' ? group : undefined}
+              key={group} title={group === 'Shadows, midtones, highlights' ? 'Tones' : group === 'Light' && language() !== 'en' ? told('Light (tones)') : told(group)}
+              subtitle={group === 'Shadows, midtones, highlights' ? told(group) : undefined}
             >
               {group === 'Colour balance' && (
                 <SegmentedControl<Channel> size="sm" label="Channel" className="mb-3 self-start" value={channel} onChange={setChannel} options={CHANNELS} />

@@ -1,3 +1,4 @@
+import { told } from '../lang/say';
 import { AlignVerticalSpaceAround, Rows3, StretchHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { createContext, useContext, useState, type ReactNode } from 'react';
@@ -149,7 +150,7 @@ export function OverlayControls({
           const on = metrics.filter((metric) => settings.metrics.includes(metric.id)).length;
           return (
             <Cell key={group} span="">
-              <Block title={group === 'FPS' ? 'Frame rate' : group} hint={`${on} of ${metrics.length} shown · live values from this PC`}>
+              <Block title={group === 'FPS' ? 'Frame rate' : told(group)} hint={`${on} of ${metrics.length} shown · live values from this PC`}>
                 <ul className="flex flex-col divide-y divide-[var(--border)]">
                   {metrics.map((metric) => {
                     const checked = settings.metrics.includes(metric.id);

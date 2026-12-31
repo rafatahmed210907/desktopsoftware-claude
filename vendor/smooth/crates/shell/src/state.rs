@@ -69,6 +69,13 @@ pub enum Quick {
     Bluetooth,
     /// Utility: what a second screen shows.
     Displays,
+    /// Utility: which keyboard to type with, and the tiles of quick settings in their order.
+    Keyboard,
+    Tiles,
+    /// Utility: the tiles that were taken away, to bring them back.
+    AddTile,
+    /// Utility: who is listening or watching, and the switch for all microphones.
+    Microphone,
     Sound,
     Power,
 }
@@ -93,6 +100,8 @@ pub enum Menu {
     Power,
     /// The languages to choose from.
     Language,
+    /// Utility: the hour at which the quiet hours begin (`true`) or end.
+    Quiet(bool),
     Stash(u64),
     /// Utility: a notification in the home panel.
     Note(u32),
@@ -316,6 +325,10 @@ pub enum Act {
     Device(u128, bool),
     /// Utility: what the connected screens show.
     Display(os::displays::Show),
+    /// Utility: type with this keyboard of the list.
+    Keyboard(usize),
+    /// Utility: mute every microphone, or let them hear again.
+    MuteMicrophones(bool),
     Connect(String, bool),
     Disconnect,
     Output(String),
@@ -499,6 +512,10 @@ pub struct State {
     pub net: os::net::Net,
     /// Utility: what the screens show, and how many are connected.
     pub displays: (Option<os::displays::Show>, usize),
+    /// Utility: the tile of quick settings that hangs on the pointer, and the order it would leave.
+    pub tile_drag: Option<(smooth_core::config::Tile, Vec<smooth_core::config::Tile>)>,
+    /// Utility: the keyboards set up in Windows, and the one in use.
+    pub keyboards: (Vec<os::keyboards::Keyboard>, Option<usize>),
     /// Utility: how much higher the pill is while it says something long.
     pub said_more: f32,
     /// Utility: wireless devices and their batteries, and the one that is being named.
@@ -719,6 +736,8 @@ impl State {
             mixer: false,
             net: Default::default(),
             displays: (None, 1),
+            tile_drag: None,
+            keyboards: (vec![], None),
             said_more: 0.0,
             devices: vec![],
             downloads: vec![],
@@ -835,6 +854,14 @@ impl State {
     }
     pub fn clock(&self, minutes: i64) -> String {
         smooth_core::date::clock(minutes, self.h24())
+    }
+    /// Utility: the time on the bar, with the seconds for who wants them. `secs`: local time in seconds.
+    pub fn bar_clock(&self, secs: i64) -> String {
+        if self.cfg.bar.clock_seconds {
+            smooth_core::date::clock_seconds(secs, self.h24())
+        } else {
+            self.clock(minutes(secs))
+        }
     }
     pub fn draft(&self, f: Field) -> &str {
         self.drafts.get(&f).map_or("", |t| t.text.as_str())

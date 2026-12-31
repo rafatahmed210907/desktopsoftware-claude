@@ -3,6 +3,7 @@
 
 //! Typed IPC surface between the WebView2 frontend and the Rust backend.
 
+pub mod care;
 pub mod color;
 pub mod commands;
 pub mod debloat;

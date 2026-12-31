@@ -19,6 +19,13 @@ pub const APP_NAME: &str = if STORE {
     "Windows All-in-One Utility"
 };
 
+/// The same where there is little room.
+pub const SHORT_NAME: &str = if STORE {
+    "Desktop Utility"
+} else {
+    "All-in-One Utility"
+};
+
 const fn is_store(edition: Option<&str>) -> bool {
     match edition {
         Some(name) => matches!(name.as_bytes(), b"store"),

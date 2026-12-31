@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { texts } from './lang/texts.mjs';
 import tailwindcss from '@tailwindcss/vite';
 
 // The Tauri dev server expects a fixed port and a clear terminal.
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [texts(import.meta.dirname), react(), tailwindcss()],
   clearScreen: false,
   server: {
     port: 5173,

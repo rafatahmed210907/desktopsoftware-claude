@@ -17,12 +17,12 @@ type KeysOf<V> = { [K in OptionKey]: WidgetOptions[K] extends V ? K : never }[Op
 /** Controls that are more than a switch, a choice or a slider (SettingControl.tsx). */
 export type OwnControl =
   | 'idleOverlays' | 'accent' | 'barColour' | 'startIcon' | 'idleLyrics' | 'language' | 'name' | 'font' | 'github' | 'town' | 'calendars' | 'aiSources' | 'hiddenApps' | 'muted'
-  | 'gauges' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'autostart' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups';
+  | 'gauges' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'autostart' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
 
 export type Control =
   | { kind: 'toggle'; key: KeysOf<boolean> }
   | { kind: 'choice'; key: KeysOf<string | number>; choices: [value: string | number, label: string][] }
-  | { kind: 'slider'; key: KeysOf<number>; min: number; max: number; step: number; unit: 'percent' | 'pixels' | 'share' | 'seconds' }
+  | { kind: 'slider'; key: KeysOf<number>; min: number; max: number; step: number; unit: 'percent' | 'pixels' | 'share' | 'seconds' | 'time' | 'points' }
   | { kind: 'own'; id: OwnControl };
 
 /** What an option depends on. Without it the control is shown, but can't be used. */
@@ -67,19 +67,21 @@ const toggle = (key: KeysOf<boolean>, title: string, more: More = {}): Setting =
 const choose = <K extends KeysOf<string | number>>(key: K, title: string, choices: [WidgetOptions[K] & (string | number), string][], more: More = {}): Setting => ({
   title, keys: [key], control: { kind: 'choice', key, choices }, ...more,
 });
-const slide = (key: KeysOf<number>, title: string, [min, max, step]: [number, number, number], unit: 'percent' | 'pixels' | 'share' | 'seconds', more: More = {}): Setting => ({
+const slide = (key: KeysOf<number>, title: string, [min, max, step]: [number, number, number], unit: 'percent' | 'pixels' | 'share' | 'seconds' | 'time' | 'points', more: More = {}): Setting => ({
   title, keys: [key], control: { kind: 'slider', key, min, max, step, unit }, ...more,
 });
 const own = (id: OwnControl, keys: OptionKey[], title: string, more: Omit<Setting, 'title' | 'keys' | 'control'> = {}): Setting => ({ title, keys, control: { kind: 'own', id }, ...more });
 
 const GLASS: Need = { ok: ({ glass }) => glass !== 'solid', text: 'Only while the widgets have glass.' };
 const SHADOW: Need = { ok: ({ shadow }) => shadow, text: 'The shadow is off.' };
+const QUIET: Need = { ok: ({ quietHours }) => quietHours, text: 'Quiet hours are off.', fix: { label: 'Switch on', patch: { quietHours: true } } };
 const NOTE_ISLAND: Need = { ok: ({ noteIsland }) => noteIsland, text: 'Only for notifications at the top of the screen.' };
 const NOTCH: Need = { ok: ({ notchOn }) => notchOn, text: 'The motion island is off. Its switch is at the top of this page.' };
 const IN_PILL: Need = { ok: ({ alertsInPill, noteIsland }) => alertsInPill || noteIsland, text: 'Notifications are not shown at all now.', fix: { label: 'Show them', patch: { alertsInPill: true } } };
 /** 16:29 or 4:29 PM; also beside the clock card in the editor. */
 export const CLOCKS: [WidgetOptions['clock'], string][] = [['auto', 'Automatic'], ['h24', '24-hour'], ['h12', '12-hour']];
 
+const WHEEL: Need = { ok: ({ wheelVolume }) => wheelVolume, text: 'Scrolling for the volume is off.', fix: { label: 'Switch on', patch: { wheelVolume: true } } };
 const ALT_TAB: Need = { ok: ({ altTab }) => altTab, text: 'Windows has its own switcher now.', fix: { label: 'Use this one', patch: { altTab: true } } };
 const AI: Need = { ok: ({ islands }) => islands.includes('ai'), text: 'AI limits are not on the bar. You switch them on under Bar.' };
 
@@ -89,7 +91,9 @@ export const SETTING_PAGES: SettingPage[] = [
     groups: [
       {
         title: 'Widgets on the bar', hint: 'From left to right. You can also drag them on the bar itself.', wide: true,
-        settings: [own('islands', ['islands', 'shrink', 'showPill', 'showWeather', 'showQuick', 'showClock'], 'Widgets on the bar', { wide: true, words: 'islands order add remove hide greeting good morning pill clock date weather battery wifi disks memory processor network github screen time wallpaper tray show desktop task manager batteries voice chat discord call music song cover search button browser make room fit shrink' })],
+        settings: [
+          own('forms', ['forms'], 'Size, room and corners of each widget', { hint: 'Click a widget in the picture above, or the sliders beside its name.', wide: true, words: 'editor customize customise style padding spacing margin gap radius rounded square corner bigger smaller cramped taskbar' }),
+          own('islands', ['islands', 'shrink', 'showPill', 'showWeather', 'showQuick', 'showClock'], 'Widgets on the bar', { wide: true, words: 'islands order add remove hide greeting good morning pill clock date weather battery wifi disks memory processor network github screen time wallpaper tray show desktop task manager batteries voice chat discord call music song cover search button browser make room fit shrink' })],
       },
       {
         title: 'Combined widgets', hint: 'Several widgets in one pill, each its own section. Click one to open it, and the next one slides in.', wide: true,
@@ -165,11 +169,23 @@ export const SETTING_PAGES: SettingPage[] = [
         ],
       },
       {
+        title: 'Volume with the mouse', hint: 'Turn the wheel over the bar, or click the volume icon with the wheel.',
+        settings: [
+          toggle('wheelVolume', 'Scroll to change the volume', { hint: 'Off: the mouse wheel changes nothing on the bar and on the motion island.', words: 'mouse wheel sound louder quieter taskbar volume control' }),
+          toggle('wheelEverywhere', 'Anywhere on the bar', { hint: 'Off: only over the greeting and the clock.', words: 'mouse wheel scroll volume sound whole taskbar', needs: WHEEL }),
+          slide('wheelStep', 'Volume for each notch of the wheel', [1, 10, 1], 'points', { words: 'mouse wheel sound scroll step percent', needs: WHEEL }),
+          toggle('wheelCtrl', 'Scroll only while Ctrl is held', { hint: 'So that the wheel changes nothing by accident.', words: 'mouse wheel volume sound modifier key', needs: WHEEL }),
+          toggle('middleMutes', 'Middle click on the volume icon mutes', { hint: 'The icon beside the clock. Once more brings the sound back.', words: 'mouse wheel button mute sound off' }),
+        ],
+      },
+      {
         title: 'More',
         settings: [
           toggle('trayAuto', 'Show new tray icons by themselves', { hint: 'Those you switch off in quick settings stay off.', words: 'background automatic pin notification area systray' }),
           toggle('trayFolded', 'Fold the icons in the background', { hint: 'Quick settings show only how many there are. The arrow beside them does the same.', words: 'minimise minimize hide collapse tray apps list quick settings win a' }),
           own('gauges', ['gauges'], 'Bars of the task manager', { wide: true, hint: 'What the Task Manager widget shows on the bar, from left to right.', words: 'gpu graphics cpu processor memory ram disk order reorder task manager widget', needs: { ok: ({ islands }) => islands.includes('task-manager'), text: 'The task manager is not on the bar. You switch it on above.' } }),
+          toggle('clockSeconds', 'Show seconds', { hint: 'On the clock of the bar.', words: 'clock time seconds bar taskbar', needs: { ok: ({ showClock }) => showClock, text: 'The clock is not on the bar now.' } }),
+          own('quickTiles', ['quickTiles', 'quickTilesOff'], 'Tiles of quick settings', { wide: true, hint: 'The first four are large. A right click on a tile, or the pencil in quick settings, does the same. Power needs a battery, and the keyboard more than one language in Windows.', words: 'rearrange order move big large tiles wifi bluetooth displays power keyboard language win a control center' }),
           toggle('floatingPanels', 'Floating panels', { hint: 'Panels open above the bar, so nothing on it moves.', words: 'popover' }),
           choose('diskShows', 'On the disk widget', [['free', 'Free space'], ['activity', 'Activity']], {
             words: 'disks', needs: { ok: ({ islands }) => islands.includes('disk'), text: 'Disks are not on the bar now.' },
@@ -307,6 +323,7 @@ export const SETTING_PAGES: SettingPage[] = [
         title: 'What it shows', hint: 'What you switch off here stays where it was before, on the bar or in the pill.',
         settings: [
           own('activities', ['notchShow'], 'Kinds of news', { wide: true, needs: NOTCH, words: 'motion island calls discord music downloads messages airpods battery timer agents' }),
+          own('notchLyrics', [], 'Lyrics in the island', { needs: NOTCH, hint: 'While a song plays, the pill shows the line that is sung right now, and a click on it opens more of them. They come from lrclib.net, a free library, which gets title and artist. Not every song has them.', words: 'motion island lyrics words song music karaoke sync spotify youtube apple music' }),
           toggle('notchBarToo', 'Keep it all on the bar, too', { hint: 'Otherwise it moves up from the bar and the pill while the island is on.', words: 'motion island both double', needs: NOTCH }),
         ],
       },
@@ -387,6 +404,9 @@ export const SETTING_PAGES: SettingPage[] = [
         title: 'Quiet',
         settings: [
           toggle('doNotDisturb', 'Do not disturb', { hint: 'New notifications wait quietly behind the clock. The same as Quiet in quick settings.', words: 'quiet silent focus' }),
+          toggle('quietHours', 'Quiet hours', { hint: 'Do not disturb switches itself on between two times, every day. A night that runs past midnight is fine: end before start.', words: 'schedule night sleep automatic silent timetable bedtime dnd' }),
+          slide('quietFrom', 'From', [0, 1410, 30], 'time', { needs: QUIET, words: 'quiet hours start begin night' }),
+          slide('quietTo', 'Until', [0, 1410, 30], 'time', { needs: QUIET, words: 'quiet hours end morning' }),
           own('muted', ['muted'], 'Muted programs', { hint: 'You mute a program with a right-click on its notification behind the clock. Remove it here to hear from it again.', wide: true, words: 'silent block' }),
         ],
       },
@@ -502,6 +522,8 @@ export function toDefaults(options: WidgetOptions, defaults: WidgetOptions, keys
 /** "62 %", "26 px"; `share` counts from the least to the most. */
 export function shownValue(value: number, { unit, min, max }: Pick<Extract<Control, { kind: 'slider' }>, 'unit' | 'min' | 'max'>): string {
   if (unit === 'pixels') return `${Math.round(value)} px`;
+  if (unit === 'points') return `${Math.round(value)} %`;
+  if (unit === 'time') return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.round(value % 60)).padStart(2, '0')}`;
   if (unit === 'seconds') return value >= 60 ? `${Math.floor(value / 60)} min${value % 60 ? ` ${Math.round(value % 60)} s` : ''}` : `${Math.round(value)} s`;
   return `${Math.round((unit === 'share' ? (value - min) / (max - min) : value) * 100)} %`;
 }

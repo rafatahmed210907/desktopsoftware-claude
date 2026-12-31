@@ -1,3 +1,4 @@
+import { locale } from '../../lang/say';
 import { ArchiveRestore, Search, ShieldCheck, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { invoke } from '../../lib/bridge';
@@ -96,7 +97,7 @@ export function QuarantinePage() {
     <div className="flex flex-col gap-4">
       <GlassCard
         title={entries ? `${formatBytes(totalBytes)} in quarantine` : 'Quarantine'}
-        subtitle={`${(entries?.length ?? 0).toLocaleString()} item${entries?.length === 1 ? '' : 's'} · each is kept ${RETENTION_DAYS} days, then deleted automatically`}
+        subtitle={`${(entries?.length ?? 0).toLocaleString(locale())} item${entries?.length === 1 ? '' : 's'} · each is kept ${RETENTION_DAYS} days, then deleted automatically`}
         actions={
           <Button variant="danger" size="sm" icon={Trash2} disabled={!entries || entries.length === 0} onClick={() => setConfirmPurge(true)}>
             Empty quarantine

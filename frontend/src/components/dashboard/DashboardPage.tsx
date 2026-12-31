@@ -238,7 +238,7 @@ function StorageTile() {
               <span className="tabular font-semibold text-text">{used === null ? '–' : `${Math.round(used)}%`}</span>
             </div>
             <ProgressBar value={used} label={`${system.mount} used space`} />
-            {disks && disks.length > 1 && <p className="mt-1.5 text-[11px] text-faint">+{disks.length - 1} more drive{disks.length > 2 ? 's' : ''}</p>}
+            {disks && disks.length > 1 && <p className="mt-1.5 text-[11px] text-faint">{`+${disks.length - 1} more`}</p>}
           </>
         ) : disks === null ? (
           <Skeleton className="h-6 w-full" />

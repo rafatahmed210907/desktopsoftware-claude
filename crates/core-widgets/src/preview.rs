@@ -233,9 +233,15 @@ pub(crate) struct Look<'a> {
 /// the page again takes no time.
 pub(crate) fn render(exe: &Path, folder: &Path, look: Look) -> Result<Rendering, WidgetError> {
     let hex = hex_of(&look)?;
+    // Another program may paint something else, or say more about it.
+    let program = std::fs::metadata(exe).map_err(failed)?;
+    let since = program.modified().ok();
+    let since = since.and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok());
     let key = format!(
-        "{} {} {} {}",
-        env!("CARGO_PKG_VERSION"),
+        "{} {} {} {} {} {}",
+        program.len(),
+        since.unwrap_or_default().as_secs(),
+        look.clock,
         if look.dark { "dark" } else { "light" },
         if look.battery { "battery" } else { "desktop" },
         hex.to_ascii_lowercase()
