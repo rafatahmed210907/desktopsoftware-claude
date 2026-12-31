@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.3] - 2027-01-01
+
+The app speaks nine languages, each widget on the bar looks the way you want, and Windows itself can be repaired. Most of it was asked for
+by you on GitHub: thank you.
+
 ### Added
 
 - **Your language**: the whole app in English, French, Spanish, German, Italian, Portuguese, Japanese, Korean or Chinese. It asks on the

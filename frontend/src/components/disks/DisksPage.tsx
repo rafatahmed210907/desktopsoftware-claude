@@ -10,6 +10,7 @@ import { useUiStore } from '../../stores/uiStore';
 import { STORE } from '../../lib/edition';
 import { AdminBanner } from '../drivers/AdminBanner';
 import { useElevated } from '../drivers/hooks';
+import { NewSpot } from '../ui/NewMark';
 import { DriveTools } from './DriveTools';
 import { WindowsChecks } from './WindowsChecks';
 
@@ -242,7 +243,9 @@ export function DisksPage() {
         ))}
       </div>
 
-      <WindowsChecks />
+      <NewSpot id="windowsChecks">
+        <WindowsChecks />
+      </NewSpot>
 
       <div className="panel glass flex flex-wrap items-center justify-between gap-3 p-4">
         <p className="text-[13px] text-muted">See which folders and files fill these drives, with a treemap and right-click actions.</p>

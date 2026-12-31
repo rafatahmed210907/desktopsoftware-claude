@@ -18,6 +18,7 @@ import { GlassCard } from '../ui/GlassCard';
 import { AdminBanner } from './AdminBanner';
 import { FixReportDialog } from './FixReportDialog';
 import { NetworkFixDialog, type NetworkExtras } from './NetworkFixDialog';
+import { NewSpot } from '../ui/NewMark';
 import { RepairWindowsCard } from './RepairWindowsCard';
 import { useElevated } from './hooks';
 import { CATEGORY_META } from './meta';
@@ -150,7 +151,9 @@ export function DriverToolsPage() {
         </motion.div>
       </div>
 
-      <RepairWindowsCard disabled={elevated !== true} />
+      <NewSpot id="repairWindows">
+        <RepairWindowsCard disabled={elevated !== true} />
+      </NewSpot>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <ToolCard icon={Ghost} title="Clean invalid device data" body="Remove disconnected devices Windows still remembers." busy={running === 'ghosts'} onRun={() => void openGhosts()} />

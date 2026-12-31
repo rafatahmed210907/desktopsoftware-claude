@@ -311,7 +311,9 @@ export function SettingsPage() {
       </Section>
 
       <Section title="Move to another PC">
-        <TransferRows row={Row} />
+        <NewSpot id="transfer">
+          <TransferRows row={Row} />
+        </NewSpot>
       </Section>
 
       {!STORE && <Section title="Administrator">

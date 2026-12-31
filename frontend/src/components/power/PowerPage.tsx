@@ -11,6 +11,7 @@ import { notify } from '../../stores/notificationStore';
 import { Button, IconButton } from '../ui/Button';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { GlassCard } from '../ui/GlassCard';
+import { NewSpot } from '../ui/NewMark';
 import { SleepCards } from './SleepCards';
 
 interface RemovedPlan {
@@ -183,7 +184,9 @@ export function PowerPage() {
         </GlassCard>
       )}
 
-      <SleepCards />
+      <NewSpot id="sleep" className="flex flex-col gap-4">
+        <SleepCards />
+      </NewSpot>
 
       <ConfirmDialog
         open={confirm !== null}
