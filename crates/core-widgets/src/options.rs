@@ -346,6 +346,20 @@ const FIELDS: &[Field] = &[
     // Ours: a long one opens, so that all of it can be read.
     field("alertsFull", "alerts", "full", Kind::Switch(true)),
     field("alertSeconds", "alerts", "seconds", Kind::Whole(6, 2, 60)),
+    // Ours: hours of the day in which new ones wait quietly, as minutes after midnight.
+    field("quietHours", "alerts", "quiet", Kind::Switch(false)),
+    field(
+        "quietFrom",
+        "alerts",
+        "quiet_from",
+        Kind::Whole(22 * 60, 0, 1439),
+    ),
+    field(
+        "quietTo",
+        "alerts",
+        "quiet_to",
+        Kind::Whole(7 * 60, 0, 1439),
+    ),
     field("loginCodes", "alerts", "codes", Kind::Switch(true)),
     field("screenshots", "alerts", "shots", Kind::Switch(true)),
     field(

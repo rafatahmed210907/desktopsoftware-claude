@@ -1,6 +1,12 @@
 Changes to Smooth 0.6.0 for Windows All-in-One Utility
 ======================================================
 
+2026-12-31
+- Quiet hours: between two times of the day, every day, new notifications wait by themselves, as under do not disturb
+  (core config.rs Alerts::quiet_at, shell app.rs `quiet`). The two hours are chosen from a menu of every half hour, told by the
+  clock of this computer (state.rs Menu::Quiet, views/menu.rs, views/settings.rs). The app sets the same: quietHours, quietFrom,
+  quietTo (core-widgets options.rs, frontend widgets settings.ts, widgetDefaults.ts, types/widgets.ts).
+
 2026-12-30
 - The clock always has its own panel (shell state.rs, overlay.rs, views/home.rs, views/bar.rs). Paired headphones and speakers are
   connected in quick settings, after Smooth 0.7; what a second screen shows (platform displays.rs); icons in the background can be

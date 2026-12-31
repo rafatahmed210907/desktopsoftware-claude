@@ -93,6 +93,8 @@ pub enum Menu {
     Power,
     /// The languages to choose from.
     Language,
+    /// Utility: the hour at which the quiet hours begin (`true`) or end.
+    Quiet(bool),
     Stash(u64),
     /// Utility: a notification in the home panel.
     Note(u32),

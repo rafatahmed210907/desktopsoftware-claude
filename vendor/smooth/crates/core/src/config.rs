@@ -603,6 +603,24 @@ pub struct Alerts {
     pub island_speed: NoteSpeed,
     /// Utility: one that does not fit opens up, so that all of it can be read.
     pub full: bool,
+    /// Utility: between `quiet_from` and `quiet_to` new ones wait quietly by themselves, every day.
+    pub quiet: bool,
+    /// Utility: minutes after midnight. An end before the beginning means the hours go over midnight.
+    pub quiet_from: u16,
+    pub quiet_to: u16,
+}
+
+impl Alerts {
+    /// Utility: are the quiet hours on, `minute` after midnight? Hours that end where they begin are none at all.
+    pub fn quiet_at(&self, minute: u16) -> bool {
+        self.quiet
+            && if self.quiet_from <= self.quiet_to {
+                (self.quiet_from..self.quiet_to).contains(&minute)
+            } else {
+                // Over midnight: the evening part and the morning part are two pieces of one night.
+                minute >= self.quiet_from || minute < self.quiet_to
+            }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -776,6 +794,9 @@ impl Default for Alerts {
             island_on: NoteOn::Active,
             island_speed: NoteSpeed::Smooth,
             full: true,
+            quiet: false,
+            quiet_from: 22 * 60,
+            quiet_to: 7 * 60,
         }
     }
 }
@@ -1253,5 +1274,18 @@ mod tests {
         let odd = Config::parse("[bar]\nall_folders = [\"x\", { id = 1, name = \"n\", apps = [\"a\", \"b\"] }]\n");
         assert_eq!(odd.bar.all_folders.folders().map(|f| f.id).collect::<Vec<_>>(), [AMONG_ALL]);
         assert_eq!(odd.bar.all_folders.0.len(), 1);
+    }
+
+    /// Utility: the quiet hours of the night are two pieces, one on each side of midnight.
+    #[test]
+    fn quiet_hours_go_over_midnight() {
+        let at = |from: u16, to: u16, minute: u16| Alerts { quiet: true, quiet_from: from, quiet_to: to, ..Default::default() }.quiet_at(minute);
+        let night = |minute| at(22 * 60, 7 * 60, minute);
+        assert!(night(23 * 60) && night(2 * 60) && night(22 * 60), "the evening, the small hours and the very first minute");
+        assert!(!night(7 * 60) && !night(12 * 60) && !night(21 * 60 + 59), "it ends on the minute, and the day is loud");
+        let day = |minute| at(9 * 60, 17 * 60, minute);
+        assert!(day(9 * 60) && day(16 * 60 + 59) && !day(17 * 60) && !day(8 * 60 + 59), "hours inside one day keep to it");
+        assert!(!at(22 * 60, 22 * 60, 22 * 60), "hours that end where they begin are none at all");
+        assert!(!Alerts::default().quiet_at(23 * 60), "and nothing is quiet until somebody asks for it");
     }
 }

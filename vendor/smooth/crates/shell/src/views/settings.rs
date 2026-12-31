@@ -589,6 +589,13 @@ fn rows(l: &mut List, p: Page) {
         Page::Alerts => {
             l.section(tr("Notifications"));
             l.toggle(tr("Do not disturb"), tr("New ones wait quietly in the home panel"), cfg.alerts.do_not_disturb, |c| c.alerts.do_not_disturb ^= true);
+            l.toggle(tr("Quiet hours"), tr("The same, every day between these two"), cfg.alerts.quiet, |c| c.alerts.quiet ^= true);
+            if cfg.alerts.quiet {
+                // Half past ten in the evening is the widest the clock becomes, in either way of telling it.
+                let widest = l.ui.p.measure(&st.clock(22 * 60 + 30), 13.0, 600);
+                l.select(tr("From"), "", &st.clock(cfg.alerts.quiet_from as i64), widest, Menu::Quiet(true));
+                l.select(tr("Until"), "", &st.clock(cfg.alerts.quiet_to as i64), widest, Menu::Quiet(false));
+            }
             l.toggle(tr("Show in the pill"), "", cfg.alerts.in_pill, |c| c.alerts.in_pill ^= true);
             l.toggle(tr("Open long ones"), tr("So that you can read all of it, and they stay a little longer"), cfg.alerts.full, |c| c.alerts.full ^= true);
             l.pick(tr("For how long"), "", picks!(cfg.alerts.seconds, alerts.seconds; tr("4 s") => 4, tr("6 s") => 6, tr("10 s") => 10, tr("20 s") => 20));

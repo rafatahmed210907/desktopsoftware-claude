@@ -22,7 +22,7 @@ export type OwnControl =
 export type Control =
   | { kind: 'toggle'; key: KeysOf<boolean> }
   | { kind: 'choice'; key: KeysOf<string | number>; choices: [value: string | number, label: string][] }
-  | { kind: 'slider'; key: KeysOf<number>; min: number; max: number; step: number; unit: 'percent' | 'pixels' | 'share' | 'seconds' }
+  | { kind: 'slider'; key: KeysOf<number>; min: number; max: number; step: number; unit: 'percent' | 'pixels' | 'share' | 'seconds' | 'time' }
   | { kind: 'own'; id: OwnControl };
 
 /** What an option depends on. Without it the control is shown, but can't be used. */
@@ -67,13 +67,14 @@ const toggle = (key: KeysOf<boolean>, title: string, more: More = {}): Setting =
 const choose = <K extends KeysOf<string | number>>(key: K, title: string, choices: [WidgetOptions[K] & (string | number), string][], more: More = {}): Setting => ({
   title, keys: [key], control: { kind: 'choice', key, choices }, ...more,
 });
-const slide = (key: KeysOf<number>, title: string, [min, max, step]: [number, number, number], unit: 'percent' | 'pixels' | 'share' | 'seconds', more: More = {}): Setting => ({
+const slide = (key: KeysOf<number>, title: string, [min, max, step]: [number, number, number], unit: 'percent' | 'pixels' | 'share' | 'seconds' | 'time', more: More = {}): Setting => ({
   title, keys: [key], control: { kind: 'slider', key, min, max, step, unit }, ...more,
 });
 const own = (id: OwnControl, keys: OptionKey[], title: string, more: Omit<Setting, 'title' | 'keys' | 'control'> = {}): Setting => ({ title, keys, control: { kind: 'own', id }, ...more });
 
 const GLASS: Need = { ok: ({ glass }) => glass !== 'solid', text: 'Only while the widgets have glass.' };
 const SHADOW: Need = { ok: ({ shadow }) => shadow, text: 'The shadow is off.' };
+const QUIET: Need = { ok: ({ quietHours }) => quietHours, text: 'Quiet hours are off.', fix: { label: 'Switch on', patch: { quietHours: true } } };
 const NOTE_ISLAND: Need = { ok: ({ noteIsland }) => noteIsland, text: 'Only for notifications at the top of the screen.' };
 const NOTCH: Need = { ok: ({ notchOn }) => notchOn, text: 'The motion island is off. Its switch is at the top of this page.' };
 const IN_PILL: Need = { ok: ({ alertsInPill, noteIsland }) => alertsInPill || noteIsland, text: 'Notifications are not shown at all now.', fix: { label: 'Show them', patch: { alertsInPill: true } } };
@@ -387,6 +388,9 @@ export const SETTING_PAGES: SettingPage[] = [
         title: 'Quiet',
         settings: [
           toggle('doNotDisturb', 'Do not disturb', { hint: 'New notifications wait quietly behind the clock. The same as Quiet in quick settings.', words: 'quiet silent focus' }),
+          toggle('quietHours', 'Quiet hours', { hint: 'Do not disturb switches itself on between two times, every day. A night that runs past midnight is fine: end before start.', words: 'schedule night sleep automatic silent timetable bedtime dnd' }),
+          slide('quietFrom', 'From', [0, 1410, 30], 'time', { needs: QUIET, words: 'quiet hours start begin night' }),
+          slide('quietTo', 'Until', [0, 1410, 30], 'time', { needs: QUIET, words: 'quiet hours end morning' }),
           own('muted', ['muted'], 'Muted programs', { hint: 'You mute a program with a right-click on its notification behind the clock. Remove it here to hear from it again.', wide: true, words: 'silent block' }),
         ],
       },
@@ -502,6 +506,7 @@ export function toDefaults(options: WidgetOptions, defaults: WidgetOptions, keys
 /** "62 %", "26 px"; `share` counts from the least to the most. */
 export function shownValue(value: number, { unit, min, max }: Pick<Extract<Control, { kind: 'slider' }>, 'unit' | 'min' | 'max'>): string {
   if (unit === 'pixels') return `${Math.round(value)} px`;
+  if (unit === 'time') return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.round(value % 60)).padStart(2, '0')}`;
   if (unit === 'seconds') return value >= 60 ? `${Math.floor(value / 60)} min${value % 60 ? ` ${Math.round(value % 60)} s` : ''}` : `${Math.round(value)} s`;
   return `${Math.round((unit === 'share' ? (value - min) / (max - min) : value) * 100)} %`;
 }

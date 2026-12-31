@@ -154,6 +154,11 @@ export interface WidgetOptions {
   /** Long notifications open, so that all of the text can be read. */
   alertsFull: boolean;
   alertSeconds: number;
+  /** Notifications wait quietly every day between quietFrom and quietTo. */
+  quietHours: boolean;
+  /** Minutes after midnight. An end before the beginning means the hours go over midnight. */
+  quietFrom: number;
+  quietTo: number;
   loginCodes: boolean;
   screenshots: boolean;
   agents: 'off' | 'needed' | 'all';

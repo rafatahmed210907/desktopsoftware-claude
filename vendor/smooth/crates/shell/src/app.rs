@@ -2662,8 +2662,11 @@ impl App {
         }
         self.dirty |= topic::NOTES;
     }
+    /// Nothing is said out loud: somebody asked for quiet, the hours for it have come, or a focus session runs.
     pub fn quiet(&self) -> bool {
-        self.st.cfg.alerts.do_not_disturb || self.st.timer.as_ref().is_some_and(|t| t.focus && t.paused.is_none())
+        let a = &self.st.cfg.alerts;
+        let now = smooth_core::date::minutes(self.st.now) as u16;
+        a.do_not_disturb || a.quiet_at(now) || self.st.timer.as_ref().is_some_and(|t| t.focus && t.paused.is_none())
     }
     /// Utility: on which screens the island for notifications shows the new one. Not over what is full screen.
     pub fn place_note(&mut self) {

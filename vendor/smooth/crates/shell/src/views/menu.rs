@@ -186,6 +186,20 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             v.extend(smooth_core::i18n::offered().map(|l| line(l.code, l.name())));
             v
         }
+        // Utility: every half hour of the day, said as the clock of this computer says it.
+        Menu::Quiet(from) => {
+            let from = *from;
+            let now = if from { st.cfg.alerts.quiet_from } else { st.cfg.alerts.quiet_to };
+            (0..48u16)
+                .map(|n| n * 30)
+                .map(|m| {
+                    let act = Act::Set(std::rc::Rc::new(move |c: &mut smooth_core::config::Config| {
+                        *(if from { &mut c.alerts.quiet_from } else { &mut c.alerts.quiet_to }) = m;
+                    }));
+                    i(if now == m { g::CHECK } else { NONE }, &st.clock(m as i64), act)
+                })
+                .collect()
+        }
         Menu::Power => vec![
             i(g::LOCK, tr("Lock"), Act::Session(Session::Lock)),
             i(g::MOON, tr("Sleep"), Act::Session(Session::Sleep)),
