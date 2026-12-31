@@ -498,6 +498,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let from = f.x;
                 // The clickable area goes under what is drawn, so reserve it first.
                 f.gap(9.0);
+                let under = f.ui.as_ref().map_or(0, |ui| ui.out.spots.len());
                 draw(f);
                 f.gap(9.0);
                 let r = rect(from, 4.0, f.x - from, f.h - 8.0);
@@ -505,6 +506,9 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     let s = ui.spot(r, label, 16.0, act);
                     s.alt = Act::Open(What::Menu(Menu::Bar));
                     s.detail = detail;
+                    // Whatever the drawing put inside answers for itself, so it belongs above the whole.
+                    let whole = ui.out.spots.pop().expect("just added");
+                    ui.out.spots.insert(under, whole);
                 }
             };
             let shown = &st.cfg.bar;
@@ -517,22 +521,56 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
             let now = format!("{}, {}", if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name }, percent(st.sound.volume));
             let quick = &mut |f: &mut Flow| {
-                if !st.in_use.microphone.is_empty() {
-                    f.icon(g::MIC, 13.0, c.warn);
-                    f.gap(7.0);
+                // Each icon answers for itself when pointed at, rather than all of them answering at once. Beside the glyph the
+                // bare value is plain enough, so none of them says its own name over again.
+                let part = |f: &mut Flow, label: &str, says: String, draw: &mut dyn FnMut(&mut Flow)| {
+                    let from = f.x;
+                    draw(f);
+                    let r = rect(from, 4.0, f.x - from, f.h - 8.0);
+                    if let Some(ui) = &mut f.ui {
+                        let s = ui.spot(r, label, 14.0, Act::Toggle(What::Quick(Quick::Main)));
+                        s.alt = Act::Open(What::Menu(Menu::Bar));
+                        s.tip = Some(says.clone());
+                        s.detail = says;
+                    }
+                };
+                if let Some(m) = st.in_use.microphone.first() {
+                    part(f, tr("Microphone"), tr("{} is listening").replace("{}", &st.app_name(m)), &mut |f| {
+                        f.icon(g::MIC, 13.0, c.warn);
+                        f.gap(7.0);
+                    });
                 }
-                if !st.in_use.camera.is_empty() {
-                    f.icon(g::CAMERA, 13.0, c.good);
-                    f.gap(7.0);
+                if let Some(x) = st.in_use.camera.first() {
+                    part(f, tr("Camera in use"), st.app_name(x), &mut |f| {
+                        f.icon(g::CAMERA, 13.0, c.good);
+                        f.gap(7.0);
+                    });
                 }
-                f.icon(net_glyph(st), 15.0, if st.net.online { c.text } else { c.dim });
-                f.gap(8.0);
-                f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text });
+                let net = if st.net.name.is_empty() { tr("Not connected").to_string() } else { st.net.name.clone() };
+                part(f, tr("Network"), net, &mut |f| {
+                    f.icon(net_glyph(st), 15.0, if st.net.online { c.text } else { c.dim });
+                    f.gap(4.0);
+                });
+                let loud = if st.sound.muted { tr("Muted").to_string() } else { percent(st.sound.volume) };
+                part(f, tr("Volume"), loud, &mut |f| {
+                    f.gap(4.0);
+                    f.icon(volume_glyph(st), 15.0, if st.sound.muted { c.dim } else { c.text });
+                });
                 if let Some(b) = &st.battery {
-                    f.gap(8.0);
-                    f.icon(battery_glyph(b), 17.0, if b.percent <= 10 && !b.plugged { c.bad } else { c.text });
-                    f.gap(3.0);
-                    f.sized(&smooth_core::i18n::percent(b.percent), "88%", 12.5, 400, c.dim);
+                    // How long it has left is nowhere on the bar; while it is charging there is no such hour.
+                    let more = if b.charging {
+                        format!(" · {}", tr("Charging"))
+                    } else if b.plugged {
+                        format!(" · {}", tr("Plugged in"))
+                    } else {
+                        b.minutes.map(|m| format!(" · {}", span(m as i64 * 60))).unwrap_or_default()
+                    };
+                    part(f, tr("Battery"), smooth_core::i18n::percent(b.percent) + &more, &mut |f| {
+                        f.gap(8.0);
+                        f.icon(battery_glyph(b), 17.0, if b.percent <= 10 && !b.plugged { c.bad } else { c.text });
+                        f.gap(3.0);
+                        f.sized(&smooth_core::i18n::percent(b.percent), "88%", 12.5, 400, c.dim);
+                    });
                 }
             };
             if shown.show_quick {
