@@ -30,7 +30,7 @@ folder with `cargo build --release -p smooth-shell`, and note every change there
 
 ## Which branch
 
-Work for the next version comes together on a branch named after it, now `1.6.3`. Start from there, and
+Work for the next version comes together on a branch named after it, now `1.6.4`. Start from there, and
 open your pull request against it, not against `main`. When a version is ready, the maintainer merges its
 branch into `main` with a merge commit, so your commits keep your name. Releases are only made from `main`.
 

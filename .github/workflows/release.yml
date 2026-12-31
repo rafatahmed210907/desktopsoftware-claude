@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   # A release only comes from main. Work for the next version is on a branch of
-  # its own (1.6.3), and a tag there must not publish anything.
+  # its own (such as 1.6.4), and a tag there must not publish anything.
   from-main:
     runs-on: ubuntu-latest
     env:
