@@ -22,6 +22,7 @@ pub mod layout;
 pub mod looks;
 pub mod lyrics;
 pub mod notch;
+pub mod phone;
 pub mod placement;
 pub mod quickadd;
 pub mod release;

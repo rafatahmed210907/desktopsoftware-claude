@@ -41,6 +41,8 @@ mod mouse_names;
 pub mod net;
 pub mod notify;
 pub mod package;
+/// Utility: the music of a phone.
+pub mod phone;
 pub mod power;
 pub mod privacy;
 pub mod procs;

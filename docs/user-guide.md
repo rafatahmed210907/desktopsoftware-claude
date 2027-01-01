@@ -102,6 +102,10 @@ Replaces the Windows taskbar and Start with a floating glass bar and panels.
 - **The editor of the bar** (Widgets > Bar): click a widget in the picture, or the sliders beside its name in the
   list, and set its size, padding, spacing and corner radius. The picture shows it while you slide; your desktop
   changes when you press **Save**. *Same for all widgets* gives the others the same look.
+- **Phone music**, a widget for the bar, controls the music on your Android phone over Bluetooth:
+  play, skip, position and volume. It needs the free Barcontrol app on the phone. Switch it on
+  under *Bar*; [phone-music.md](phone-music.md) has the steps.
+- **Network** on the bar shows how fast you download and upload right now; a click opens the graph.
 - **What's inside** lists everything the widgets can do, such as the colour picker, and
   all their shortcuts.
 - With several monitors, **Screens with the bar** chooses which of them get the bar.

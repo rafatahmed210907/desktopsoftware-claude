@@ -33,7 +33,8 @@ the frontend owns dragging and the caption buttons.
 - **Programs of their own:** the widgets (`utility-widgets.exe`, `vendor/smooth`,
   under a different licence), Utility Updater (`utility-updater.exe`) and the
   uninstaller are separate executables, not threads of the app. See
-  [widgets.md](widgets.md) and [utility-updater.md](utility-updater.md).
+  [widgets.md](widgets.md) and [utility-updater.md](utility-updater.md). Phone music in the widgets
+  talks to a paired phone over Bluetooth, see [phone-music.md](phone-music.md).
 - **Least privilege:** no `requireAdministrator` manifest. Operations that need
   administrator rights are marked and fail with a readable error when the app does
   not have them. There is no separate helper: the app can restart itself as

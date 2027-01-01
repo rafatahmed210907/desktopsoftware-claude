@@ -6,6 +6,17 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Phone music on the bar**: play, skip and change the volume of what your Android phone plays, over Bluetooth. A click opens the cover,
+  the position, and your other apps and phones. It needs the [Barcontrol](https://github.com/Andre3728/Barcontrol) app on the
+  phone, and is off until you switch it on under Widgets > Bar. Set-up and details: `docs/phone-music.md`.
+
+### Changed
+
+- **The processor widget on the bar** shows only its icon and the percentage, so it takes less room. Its graph is in the panel that
+  opens with a click.
+
 ## [1.6.4] - 2027-01-01
 
 Your wishes and bug reports of the first day with 1.6.3. Thank you all for writing them down so well.

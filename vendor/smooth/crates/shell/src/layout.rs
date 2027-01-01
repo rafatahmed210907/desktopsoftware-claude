@@ -37,6 +37,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         // What the island at the top shows has left the bar.
         Island::Downloads => !st.downloads.is_empty() && !st.cfg.notch.takes(Activity::Downloads) || open == Some(*i),
         Island::Steam => st.steam.is_some(),
+        Island::Phone => st.phone.is_some(),
         Island::Voice => st.voice.is_some() && !st.cfg.notch.takes(Activity::Voice),
         // This one stays: who has put it on the bar wants it there, whatever the island at the top shows.
         Island::Music => st.music_here(),
@@ -627,9 +628,9 @@ mod tests {
                 st.cfg.bar.toggle_tray_pin(&icon.pin_key);
                 st.tray.push(icon);
             }
-            // Utility: without downloads, which are only there now and then and are not made room for, and without one of those that
+            // Utility: without downloads and a phone, which are only there now and then, and without one of those that
             // measure: all of them together need more than the smallest of these screens has.
-            st.cfg.bar.order = Island::ALL.iter().copied().filter(|i| !matches!(i, Island::Downloads | Island::Steam | Island::Gpu | Island::Heat)).collect();
+            st.cfg.bar.order = Island::ALL.iter().copied().filter(|i| !matches!(i, Island::Downloads | Island::Steam | Island::Phone | Island::Gpu | Island::Heat)).collect();
             // Utility: music and the voice chat take room only while there are any.
             let (at, text) = (std::time::Instant::now(), String::new);
             st.track = Some(smooth_platform::media::Track { app: text(), title: text(), artist: text(), cover: None, playing: true, position: 0.0, duration: 0.0, at, can_next: false, can_prev: false, can_seek: false, source: None, sources: 1 });

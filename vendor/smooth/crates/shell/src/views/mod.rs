@@ -7,6 +7,7 @@ pub mod home;
 pub mod letters;
 pub mod menu;
 pub mod notch;
+pub mod phone;
 pub mod player;
 pub mod quick;
 pub mod settings;
@@ -58,6 +59,8 @@ pub mod topic {
     pub const VERSE: u32 = 1 << 29;
     /// Utility: the next second, for the clock on the bar alone.
     pub const SECONDS: u32 = 1 << 28;
+    /// Utility: the music of a phone.
+    pub const PHONE: u32 = 1 << 30;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -109,6 +112,8 @@ pub fn topics(w: &What) -> u32 {
         // It knows by itself when it would look different.
         What::Notch(_) => ALL,
         What::Island(I::Voice) => VOICE,
+        What::Island(I::Phone) => PHONE | VIEW,
+        What::Widget(I::Phone) => PHONE | VIEW,
         What::Island(I::Music) => MEDIA | ICONS,
         What::Player | What::Widget(I::Music) => MEDIA | VERSE | SOUND | ICONS | VIEW,
         What::Widget(I::Voice) => VOICE | ICONS | VIEW,
@@ -198,6 +203,8 @@ pub fn key(st: &State, w: &What) -> Key {
         What::Widget(I::TaskManager) => ("tasks".into(), format!("{:?}", st.tm.sheet)),
         // Like Start: typing turns one panel into another.
         What::Widget(I::Find) => (format!("find{}{}", st.draft(Field::Search).is_empty(), st.web_ask.is_some()), String::new()),
+        // Another song fades in, as in the player.
+        What::Widget(I::Phone) => (format!("phone{}", phone::words(st)), String::new()),
         What::Widget(I::Downloads) => ("downloads".into(), st.download_shown().map_or(String::new(), |d| d.key.clone())),
         What::Note => (st.toast.as_ref().map_or(String::new(), |t| format!("note{}{}{}", st.note_step == crate::notes::Step::Said, t.note.id, t.note.title)), String::new()),
         What::Notch(f) => (notch::key(st, f), String::new()),

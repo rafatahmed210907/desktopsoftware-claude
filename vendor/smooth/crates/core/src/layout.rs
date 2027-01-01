@@ -42,7 +42,7 @@ fn usual(i: Island, tray: usize) -> f32 {
         // Start and eight apps.
         Island::Apps => 388.0,
         Island::Memory => 134.0,
-        Island::Cpu => 135.0,
+        Island::Cpu => 75.0,
         Island::Gpu => 126.0,
         Island::Heat => 124.0,
         Island::Disk => 134.0,
@@ -58,6 +58,7 @@ fn usual(i: Island, tray: usize) -> f32 {
         Island::Voice | Island::Find | Island::Music => 40.0,
         Island::Downloads => 230.0,
         Island::Steam => 98.0,
+        Island::Phone => 130.0,
     }
 }
 /// Utility: about how many places in it have room between two things.
@@ -66,9 +67,10 @@ fn spaces(i: Island, tray: usize) -> f32 {
         Island::Apps => 8.0,
         Island::Tray => tray.saturating_sub(1) as f32,
         Island::Status | Island::Downloads => 3.0,
-        Island::Pill | Island::Cpu | Island::Gpu | Island::Heat | Island::Network | Island::Github | Island::TaskManager | Island::Batteries => 2.0,
+        Island::Pill | Island::Gpu | Island::Heat | Island::Network | Island::Github | Island::TaskManager | Island::Batteries => 2.0,
         Island::Memory | Island::Disk => 1.7,
-        Island::ScreenTime | Island::Steam => 1.0,
+        Island::ScreenTime | Island::Steam | Island::Cpu => 1.0,
+        Island::Phone => 2.6,
         Island::Ai | Island::Wallpaper | Island::ShowDesktop | Island::Voice | Island::Find | Island::Music => 0.0,
     }
 }
@@ -341,10 +343,10 @@ mod tests {
     fn what_has_no_room_on_its_side_goes_to_the_other() {
         use Island::*;
         // As it was on a real desktop: seven on the left, three on the right.
-        let order = [Memory, Cpu, Disk, Network, Github, ScreenTime, Wallpaper, Pill, Apps, Tray, Status, Ai];
+        let order = [Memory, Gpu, Disk, Network, Github, ScreenTime, Wallpaper, Pill, Apps, Tray, Status, Ai];
         let shown = balanced(&order, &pinned(6), 1920.0 / 0.87, &ALONE);
         // The two at the end go first; then a small one evens it out.
-        assert_eq!(shown[..], [Disk, Network, Github, ScreenTime, Pill, Apps, Tray, Status, Ai, Memory, Cpu, Wallpaper]);
+        assert_eq!(shown[..], [Disk, Network, Github, ScreenTime, Pill, Apps, Tray, Status, Ai, Memory, Gpu, Wallpaper]);
         assert_eq!(balanced(&order, &pinned(6), 4000.0, &ALONE), order, "with enough room everything stays where it was put");
         // The corner stays the corner, and it works both ways.
         let order = [Apps, Memory, Cpu, Disk, Network, Github, ShowDesktop];

@@ -110,6 +110,19 @@ SOFTWARE.
   `vendor/smooth/crates/compose/src/glass.rs` the glass goes on above the edge of the
   screen, so that only its lower corners are round. The rest of the island is our own.
 
+## Barcontrol
+
+- Source: https://github.com/Andre3728/Barcontrol
+- Copyright (c) 2026 Barcontrol contributors. Thank you.
+- License: MIT. Permission is hereby granted, free of charge, to any person
+  obtaining a copy of this software, to deal in it without restriction, subject
+  to the copyright notice and this permission notice being included. It is
+  provided "as is", without warranty of any kind.
+- Usage in this project: only in the widgets program (`vendor/smooth`). Its
+  message format, and its rules for which phone is shown and for the volume, are written
+  anew in `vendor/smooth/crates/core/src/phone.rs` and `crates/platform/src/phone.rs`
+  there. Its Android app is not shipped.
+
 ## LRCLIB
 
 - Source: https://github.com/tranxuanthang/lrclib, service: https://lrclib.net

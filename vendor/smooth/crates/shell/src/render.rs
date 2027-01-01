@@ -88,8 +88,9 @@ pub fn run(args: &[String]) -> Result<()> {
                 if has("desktop") {
                     st.battery = None;
                 }
-                st.cfg.bar.order.splice(0..0, [Island::Network, Island::ScreenTime, Island::Gpu, Island::Heat, Island::TaskManager, Island::Batteries, Island::Downloads]);
+                st.cfg.bar.order.splice(0..0, [Island::Network, Island::ScreenTime, Island::Gpu, Island::Heat, Island::TaskManager, Island::Batteries, Island::Downloads, Island::Phone]);
                 steam(&mut st);
+                phone(&mut st);
                 call(&mut st, false);
                 downloads(&mut st, 1);
                 tray(&mut st);
@@ -732,6 +733,22 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 return Some(vec![]);
             }
             What::Widget(Island::Music)
+        }
+        "bar-phone" | "bar-phone-loud" | "bar-phone-small" | "bar-phone-small-loud" | "bar-phone-idle" | "widget-phone" | "widget-phone-idle" => {
+            phone(st);
+            st.cfg.bar.order = vec![Island::Cpu, Island::Network, Island::Pill, Island::Apps, Island::Phone, Island::Status];
+            st.phone_loud = name.ends_with("loud").then(|| Instant::now() + Duration::from_secs(60));
+            st.cfg.phone.keys = !name.contains("small");
+            if name.ends_with("idle") {
+                let n = st.phone.as_mut().unwrap();
+                n.phone.sessions.clear();
+                n.all.truncate(1);
+                st.phone_cover = None;
+            }
+            if name.starts_with("bar") {
+                return Some(vec![]);
+            }
+            What::Widget(Island::Phone)
         }
         "widget-steam" => {
             steam(st);
@@ -1527,6 +1544,18 @@ fn steam_with(st: &mut State, own: Vec<os::steam::Game>) {
     if !st.cfg.bar.order.contains(&Island::Steam) {
         st.cfg.bar.put(Island::Steam);
     }
+}
+/// Utility: a phone that plays a song, and another one.
+pub fn phone(st: &mut State) {
+    st.phone = os::phone::Now::of(&smooth_core::phone::sample(Instant::now()), &[]);
+    let at = |x: u32, y: u32| (x as f32 / 96.0, y as f32 / 96.0);
+    let cover = (0..96 * 96u32).flat_map(|i| {
+        let (x, y) = at(i % 96, i / 96);
+        let sun = 1.0 - ((x - 0.5).hypot(y - 0.42) / 0.22).clamp(0.0, 1.0);
+        [(70.0 + 60.0 * y + 40.0 * sun) as u8, (96.0 + 90.0 * sun - 30.0 * y) as u8, (226.0 - 90.0 * y + 29.0 * sun) as u8, 255]
+    });
+    let cover = Arc::new(Pixels { w: 96, h: 96, bgra: cover.collect() });
+    st.phone_cover = Some((cover.clone(), Bitmap::new(96, 96, cover.bgra.clone()), smooth_core::color::accent(&cover.rgba())));
 }
 /// Utility: a voice chat on the bar, in which somebody speaks or is muted.
 pub fn call(st: &mut State, muted: bool) {

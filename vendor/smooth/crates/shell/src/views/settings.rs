@@ -263,6 +263,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Downloads => tr("Downloads"),
         Island::Steam => "Steam",
         Island::Music => tr("Music"),
+        Island::Phone => tr("Phone music"),
     }
 }
 

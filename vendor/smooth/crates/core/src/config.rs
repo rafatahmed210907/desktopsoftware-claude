@@ -175,6 +175,8 @@ pub enum Island {
     Gpu,
     /// Utility: how warm the processor and the graphics card are.
     Heat,
+    /// Utility: the music of a phone. Takes no room while none is connected.
+    Phone,
 }
 
 impl Island {
@@ -201,6 +203,7 @@ impl Island {
         Island::Music,
         Island::Gpu,
         Island::Heat,
+        Island::Phone,
     ];
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
@@ -226,6 +229,8 @@ pub struct Config {
     pub desktop: crate::desk::Desktop,
     /// Utility: what the downloads island watches.
     pub downloads: Downloads,
+    /// Utility: the music of a phone.
+    pub phone: Phone,
     /// Utility: the island at the top of the screen.
     pub notch: crate::notch::Notch,
 }
@@ -261,6 +266,24 @@ pub struct Downloads {
 impl Default for Downloads {
     fn default() -> Self {
         Self { sources: DownloadSource::ALL.to_vec(), tell: true, ring: false }
+    }
+}
+/// Utility: the music of a phone, by the companion app of Barcontrol.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Phone {
+    /// The one to stay with, as Windows calls it; empty for whichever plays.
+    pub pinned: String,
+    /// Previous, play and next on the bar, beside the cover.
+    pub keys: bool,
+    /// The wheel over it changes how loud the phone is.
+    pub wheel: bool,
+    /// Look for it among all paired devices. Some tablets do not say what they are.
+    pub every: bool,
+}
+impl Default for Phone {
+    fn default() -> Self {
+        Self { pinned: String::new(), keys: true, wheel: true, every: false }
     }
 }
 
@@ -1052,6 +1075,7 @@ impl Config {
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
             downloads: section(&t, "downloads"),
+            phone: section(&t, "phone"),
             desktop: section(&t, "desktop"),
             notch: section(&t, "notch"),
         };
@@ -1288,6 +1312,14 @@ mod tests {
         assert!(!bar.tray_seen(&keys(&["app:new:1"])));
     }
 
+    #[test]
+    fn what_is_set_for_the_phone_is_read_again() {
+        let c = Config::parse("[bar]\norder = [\"phone\", \"pill\"]\n[phone]\npinned = \"Bluetooth#1\"\nkeys = false");
+        assert!(c.bar.order.contains(&Island::Phone));
+        assert_eq!(c.phone, Phone { pinned: "Bluetooth#1".into(), keys: false, ..Phone::default() });
+        assert_eq!(Config::parse(&toml::to_string(&c).unwrap()).phone, c.phone);
+        assert!(!Config::parse("").bar.order.contains(&Island::Phone), "nobody has it who has not asked for it");
+    }
     #[test]
     fn the_search_button_and_its_browser() {
         let c = Config::parse("[bar]\norder = [\"search\", \"voice\", \"pill\"]\n[search]\nbrowser = \"opera-gx\"\nwindow = \"large\"");

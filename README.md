@@ -148,6 +148,8 @@ marked with *GitHub only* is not in the [Microsoft Store version](#microsoft-sto
 - Downloads of Steam, Epic, the Microsoft Store, browsers and more on the bar, with
   speed and time left; a voice chat button while you are on Discord or in another call;
   and a search button that opens your browser in a small window.
+- The music of your Android phone on the bar, over Bluetooth: play, skip, position and volume,
+  with the [Barcontrol](https://github.com/Andre3728/Barcontrol) app on the phone. [How it works](docs/phone-music.md).
 - **Motion island** at the top of the screen, if you switch it on: music with its volume,
   calls, downloads, messages, timer, headphones and more, up to four at once, and only
   while they go on.
@@ -372,6 +374,7 @@ motion are that work.
 | Part | By | License |
 | --- | --- | --- |
 | Widgets: [Smooth](https://github.com/fursonek/smooth) | [fursonek](https://github.com/fursonek) | GPL-3.0 |
+| Music of a phone: [Barcontrol](https://github.com/Andre3728/Barcontrol) (its Android app, format and rules) | [Andre3728](https://github.com/Andre3728) | MIT |
 | Fast way into the Recycle Bin: [RustyFiles](https://github.com/gelenmedya/rustyfiles) | [Özer Güzel (gelenmedya)](https://github.com/gelenmedya) | MIT |
 | Lyrics of songs: [LRCLIB](https://github.com/tranxuanthang/lrclib) (its free service, no code) | [tranxuanthang](https://github.com/tranxuanthang) | MIT |
 | Debloat list: [Win11Debloat](https://github.com/Raphire/Win11Debloat) | [Raphire](https://github.com/Raphire) | MIT |

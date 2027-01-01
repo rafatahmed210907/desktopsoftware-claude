@@ -708,6 +708,14 @@ impl App {
                 let _ = self.to.voice.send(smooth_platform::voice::Cmd::Volume(v));
                 self.dirty |= topic::VOICE;
             }
+            Slide::PhoneSeek => {
+                if let Some(n) = &mut self.st.phone {
+                    let to = n.phone.now().map_or(0.0, |s| s.duration()) * v as f64;
+                    n.phone.move_to(to, Instant::now());
+                    self.dirty |= topic::PHONE;
+                }
+            }
+            Slide::PhoneVolume => self.to.phone.send(smooth_platform::phone::Cmd::Volume(v)),
             Slide::Notch => {
                 let (least, most) = smooth_core::notch::Notch::SIZE;
                 self.set(|c| c.notch.size = ((least + (most - least) * v) * 20.0).round() / 20.0)
@@ -719,6 +727,9 @@ impl App {
         // A song is moved once, when the finger lifts.
         if let (Slide::Seek, Some(t)) = (s, &self.st.track) {
             let _ = self.to.media.send(smooth_platform::media::Cmd::Seek(t.position));
+        }
+        if let (Slide::PhoneSeek, Some(n)) = (s, &self.st.phone) {
+            self.to.phone.send(smooth_platform::phone::Cmd::Seek(n.phone.position(Instant::now())));
         }
     }
 
@@ -842,6 +853,19 @@ impl App {
                 if steps != 0 {
                     self.volume(steps);
                 }
+            }
+            return;
+        }
+        // Utility: over the phone it is that of the phone. Its steps are larger, so there is one for each notch.
+        let phone = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Phone) | What::Widget(Island::Phone)));
+        if phone && self.st.cfg.phone.wheel {
+            self.turned += delta;
+            let steps = self.turned / 120;
+            if steps != 0 {
+                self.turned -= steps * 120;
+                self.to.phone.send(smooth_platform::phone::Cmd::Step(steps));
+                self.st.phone_loud = Some(Instant::now() + Duration::from_millis(1500));
+                self.dirty |= topic::PHONE;
             }
             return;
         }

@@ -110,6 +110,7 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Github => (400.0, 260.0),
             Island::Downloads => super::downloads::size(st, max),
             Island::Steam => super::steam::size(st, max),
+            Island::Phone => super::phone::size(st, max),
             Island::Batteries => (340.0, PAD * 2.0 + 34.0 + if st.devices.is_empty() { 96.0 } else { (st.devices.len() as f32 * 54.0).min(max - 90.0) }),
             Island::Voice => (300.0, PAD * 2.0 + 44.0 + 22.0 + if st.voice.as_ref().is_some_and(|c| c.volume.is_some()) { 44.0 } else { 0.0 } + 34.0 * 3.0 + 8.0 * 3.0),
             Island::Tray => super::quick::tray_size(st, ctx),
@@ -152,6 +153,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Widget(Island::TaskManager) => return super::taskman::draw(ui),
         What::Widget(Island::Downloads) => return super::downloads::draw(ui),
         What::Widget(Island::Steam) => return super::steam::draw(ui),
+        What::Widget(Island::Phone) => return super::phone::draw(ui),
         What::Widget(i) => *i,
         _ => return,
     };

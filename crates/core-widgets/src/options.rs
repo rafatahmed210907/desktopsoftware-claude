@@ -492,6 +492,10 @@ const FIELDS: &[Field] = &[
     ),
     field("downloadsTell", "downloads", "tell", Kind::Switch(true)),
     field("downloadsRing", "downloads", "ring", Kind::Switch(false)),
+    // Ours: the music of a phone. Which one to stay with is chosen on the bar.
+    field("phoneKeys", "phone", "keys", Kind::Switch(true)),
+    field("phoneWheel", "phone", "wheel", Kind::Switch(true)),
+    field("phoneEvery", "phone", "every", Kind::Switch(false)),
     // Ours: the motion island at the top of the screen.
     field("notchOn", "notch", "on", Kind::Switch(false)),
     field("notchShow", "notch", "show", Kind::Activities),
@@ -621,6 +625,7 @@ const ISLANDS: &[&str] = &[
     "music",
     "gpu",
     "heat",
+    "phone",
 ];
 const SIDES: &[&str] = &["left", "middle", "right"];
 const GAUGES: &[&str] = &["cpu", "memory", "disk", "gpu"];

@@ -19,6 +19,8 @@
    the widgets. Answers are data: versions, names and links. Links only open on the
    maker's own domain, and nothing downloaded is run except Windows packages that pass
    the checksum and the signature check.
+4. **Phone → widgets.** What a paired phone says over Bluetooth, once Phone music is on the bar. It is data to be
+   shown, limited in size, in a program that never runs elevated.
 
 ## Threats and mitigations
 
@@ -35,6 +37,7 @@
 | A tampered copy of the widgets arrives with an update | They are inside the setup and the zip, which are covered by the signed `SHA256SUMS` |
 | A manipulated driver from the Microsoft Update Catalog | HTTPS from Microsoft's hosts only, SHA-256 from the catalog, and `pnputil` refuses packages without a valid signature |
 | A crafted program id reaches the winget command line | Ids are checked letter by letter and passed as separate arguments |
+| A paired phone sends the widgets something crafted | Only paired devices are asked, and only while Phone music is on the bar. Lengths, lists and texts are limited, covers count only if asked for, and no message can make the PC do anything. See [phone-music.md](phone-music.md#safety-and-privacy) |
 | Data exfiltration | No telemetry; logs local; a driver scan sends chip numbers to Microsoft, never what is installed; no other network use except the update check, Windows Update, version lists and what the user sets up in the widgets (weather, calendars, GitHub activity) |
 
 ## Non-goals

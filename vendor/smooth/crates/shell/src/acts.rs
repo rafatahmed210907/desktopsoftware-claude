@@ -176,6 +176,8 @@ impl App {
             Act::Browser(id) => self.web_picked(id, at.monitor),
             Act::VoiceMute(on) if self.st.voice.as_ref().is_some_and(|c| smooth_platform::voice::by_shortcut(c.name)) => self.voice_keys(false, on),
             Act::VoiceDeafen(on) if self.st.voice.as_ref().is_some_and(|c| smooth_platform::voice::by_shortcut(c.name)) => self.voice_keys(true, on),
+            Act::Phone(smooth_platform::phone::Cmd::Show(id)) if !self.st.cfg.phone.pinned.is_empty() => self.set(|c| c.phone.pinned = id),
+            Act::Phone(c) => self.to.phone.send(c),
             Act::VoiceMute(m) => {
                 if let Some(c) = &mut self.st.voice {
                     c.muted = m;

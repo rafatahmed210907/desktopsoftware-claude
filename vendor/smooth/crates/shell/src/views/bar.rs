@@ -148,14 +148,18 @@ fn paint(ui: &mut Ui, i: Island, form: Form) {
     if let Some(whole) = whole(st, i) {
         let a = ui.p.area();
         let s = ui.spot(a, &whole.0, a.h / 2.0 * form.corners, whole.1);
-        s.alt = Act::Open(What::Menu(if i == Island::Find { Menu::Search } else { Menu::Bar }));
+        s.alt = Act::Open(What::Menu(match i {
+            Island::Find => Menu::Search,
+            Island::Phone => Menu::Phone,
+            _ => Menu::Bar,
+        }));
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
         // Without words on it, it says them when pointed at.
         s.tip = match i {
             Island::Ai if st.cfg.ai.detail == Detail::Rings => Some(s.detail.clone()),
             Island::ShowDesktop => Some(s.label.clone()),
-            Island::TaskManager | Island::Batteries | Island::Voice | Island::Downloads | Island::Music => Some(s.detail.clone()).filter(|t| !t.is_empty()),
+            Island::TaskManager | Island::Batteries | Island::Voice | Island::Downloads | Island::Music | Island::Phone => Some(s.detail.clone()).filter(|t| !t.is_empty()),
             Island::Find => Some(s.label.clone()),
             _ => None,
         };
@@ -212,6 +216,7 @@ fn detail(st: &State, i: Island) -> String {
         Island::Voice => st.voice.as_ref().map_or(String::new(), |c| st.voice_state().off().map_or(c.name.into(), |off| format!("{}, {off}", c.name))),
         Island::Downloads => super::downloads::words(st),
         Island::Music => st.track.as_ref().map_or(String::new(), |t| if t.artist.is_empty() { t.title.clone() } else { format!("{} – {}", t.title, t.artist) }),
+        Island::Phone => super::phone::words(st),
         Island::Steam => tr(if st.steam.as_ref().is_some_and(|s| s.online) { "Online" } else { "Offline" }).into(),
         Island::Batteries => st.devices.iter().map(|d| format!("{} {}", st.device_name(d), device_level(d))).collect::<Vec<_>>().join(", "),
         _ => String::new(),
@@ -417,6 +422,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Find => Some((tr("Search").into(), Act::Web)),
         Island::Downloads => w("Downloads"),
         Island::Music => w("Music"),
+        Island::Phone => st.phone.as_ref().and_then(|_| w("Phone music")),
         Island::Steam => w("Steam"),
         Island::Ai => w("AI limits"),
         Island::Github => w("GitHub"),
@@ -781,6 +787,28 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
             return;
         }
+        // Utility: the cover with its buttons. For a moment the volume stands in their place, as wide as they are.
+        Island::Phone => {
+            use super::phone;
+            if st.phone.is_none() {
+                return;
+            }
+            f.gap(5.0);
+            f.add(30.0, |ui, r| phone::dot(ui, r));
+            f.gap(5.0);
+            if phone::song(st).is_some() && st.cfg.phone.keys {
+                if phone::is_loud(st) {
+                    f.add(3.0 * phone::KEY + 2.0 * f.form.spacing, |ui, r| phone::loud(ui, r));
+                } else {
+                    for n in 0..3 {
+                        f.space(1.0);
+                        f.add(phone::KEY, |ui, r| phone::key(ui, r, n));
+                    }
+                }
+                f.gap(6.0);
+            }
+            return;
+        }
         Island::Find => {
             f.add(f.h, |ui, r| ui.p.icon(g::SEARCH, r, 16.0, c.text));
             return;
@@ -815,16 +843,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.icon(g::CPU, 15.0, c.dim);
             f.gap(7.0);
             f.sized(&percent(v), "88%", 13.0, 600, c.text);
-            f.gap(8.0);
-            f.add(52.0, |ui, r| {
-                let mut h: Vec<f32> = st.cpu.iter().copied().collect();
-                while h.len() < 30 {
-                    h.insert(0, 0.0);
-                }
-                ui.p.chart(rect(r.x, 11.0, r.w, r.h - 22.0), &h[h.len() - 30..], 1.6, load_color(&c, v), true);
-            });
         }
-        // Utility: like the processor, with a picture of its own to tell the two apart.
+        // Utility: with a graph, and a picture of its own to tell it from the processor.
         Island::Gpu => {
             let card = st.stats.gpus.first();
             let v = card.map_or(0.0, |g| g.load);
@@ -1453,6 +1473,7 @@ mod tests {
     fn islands_take_the_form_the_user_gives_them() {
         use super::*;
         let mut st = crate::render::demo(true, None, None);
+        crate::render::phone(&mut st);
         crate::render::com_stays();
         let _queue = unsafe {
             use windows::Win32::System::WinRT::*;

@@ -15,20 +15,20 @@ describe('room on the bar', () => {
     expect(barFit(WIDGET_DEFAULTS.islands, 0, NORMAL, 1920)).toEqual({ size: 1, full: false });
     // All of them, which nobody has, need a little more than a screen of 1920.
     expect(barFit(all, 6, NORMAL, 1920).full).toBe(true);
-    const full = barFit(all, 6, NORMAL, 2200);
+    const full = barFit(all, 6, NORMAL, 2400);
     expect(full.size).toBeGreaterThan(LEAST_FIT);
     expect(full.size).toBeLessThan(0.95);
     expect(barFit(all, 6, NORMAL, 3200).size).toBe(1);
     expect(barFit(all, 6, NORMAL, 1000)).toEqual({ size: LEAST_FIT, full: true });
-    expect(barFit(all, 6, { ...NORMAL, size: 'larger' }, 2200).size).toBeLessThan(full.size);
+    expect(barFit(all, 6, { ...NORMAL, size: 'larger' }, 2400).size).toBeLessThan(full.size);
     expect(smaller(0.89)).toBe('11%');
   });
 });
 
 describe('the apps in the middle', () => {
   it('sends what has no room on its side to the other one, like the widgets do', () => {
-    const order = ['memory', 'cpu', 'disk', 'network', 'github', 'screen-time', 'wallpaper', 'pill', 'apps', 'tray', 'status', 'ai'];
-    expect(balanced(order, 6, 1920 / 0.87)).toEqual(['disk', 'network', 'github', 'screen-time', 'pill', 'apps', 'tray', 'status', 'ai', 'memory', 'cpu', 'wallpaper']);
+    const order = ['memory', 'gpu', 'disk', 'network', 'github', 'screen-time', 'wallpaper', 'pill', 'apps', 'tray', 'status', 'ai'];
+    expect(balanced(order, 6, 1920 / 0.87)).toEqual(['disk', 'network', 'github', 'screen-time', 'pill', 'apps', 'tray', 'status', 'ai', 'memory', 'gpu', 'wallpaper']);
     expect(balanced(order, 6, 4000)).toEqual(order);
     expect(balanced(['apps', 'memory', 'cpu', 'disk', 'network', 'show-desktop'], 0, 1000).at(-1)).toBe('show-desktop');
   });
