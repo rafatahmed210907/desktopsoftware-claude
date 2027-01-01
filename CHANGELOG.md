@@ -6,6 +6,90 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.6.4] - 2027-01-01
+
+Your wishes and bug reports of the first day with 1.6.3. Thank you all for writing them down so well.
+
+### Added
+
+- **A temperature widget for the bar**: the graphics card, and the processor while a program runs that tells it. A click shows the
+  drives as well. Asked for by meinhoonkhushal.
+- **Left, middle or right for every widget** (Widgets > Bar > Place, with *Widgets at the edges*): also Start and your apps. Thanks to itMax86.
+- **Tray icons as you like them**: the pinned ones, those with an arrow that opens the others, or only one small button. Thanks to
+  New-President and SadmanHadi.
+- **See a window before you click it**: point at an app, then at one of the small pictures, and that window appears in its place, also when
+  it is minimised. Thanks to Alex-2030.
+- **More rest while you are away**: hide the bar, hide the mouse pointer, and wake only by a click or a key instead of every movement of the
+  mouse. Three switches under Widgets > Desktop & lock screen. Thanks to itMax86.
+- **Use the task manager of Windows**, also by a click on its widget: a switch for everybody who likes that one more, or has another program in its place. Thanks to New-President.
+- **The network and the volume icon can open all of quick settings**, each with its own switch. Thanks to renzherebro.
+- **FPS in the overlay without administrator rights and without RivaTuner**: give your account one permission on the Overlay page, once, and our
+  own counter works. Also in the edition from the Microsoft Store.
+- **CPU temperature from Core Temp and HWiNFO**, too, not only from MSI Afterburner: keep one of them running and it shows in the overlay and the
+  widgets. The Overlay page says so where it is missing.
+- **Hide the banners of Windows** (Widgets > Notifications): see each notification once, in the motion island or the pill. Alarms, reminders and
+  calls keep theirs, because only those buttons can answer them. Not in the edition from the Microsoft Store. Thanks to RrfKey.
+- **Previews in "More apps"**: point at an app there and its windows appear, as on the bar. Thanks to RrfKey.
+- **Deafen**: in a voice chat one button mutes your microphone and the call.
+- **One panel for everything** (Widgets > Bar): the clock opens music, timer, kept things, to-dos, calendar and notifications together, the
+  greeting leaves the bar, and Start grows out of the apps. Your greeting can come now and then instead, on the clock or in the motion island: every
+  so many minutes, when the mouse comes to the bar, or when the bar comes back. Thanks to RrfKey.
+- **A shortcut on the desktop** for the edition from the Microsoft Store, on Windows 11. Windows makes it with the installation and takes it away
+  with the app.
+- **Small updates**: from this version on, Utility Updater downloads only what has changed and builds the new version from yours, about 1 to 3 MB
+  instead of 8 to 10. Each file is compared with the signed release before it is used, and if anything does not fit, the whole download follows as
+  before. You will see it with the first update after 1.6.4.
+- **Keep the mouse off the bottom edge** (Widgets > Bar), for who also uses another taskbar program whose bar comes out there and covers this one.
+  Thanks to reasealf for finding out how.
+- **A dot on the button of the tray icons** when a program behind it has sent a notification. Thanks to New-President.
+
+### Changed
+
+- **The motion island always has its buttons**: during a call or a download you still get to your music, your notifications and today. Thanks
+  to Alex-2030.
+- **Larger previews of windows in their own shape**, with less around them: a tall window is tall, a wide one wide. Thanks to RrfKey.
+- **Lyrics are on from the start.** While they can be seen, the title and artist of what plays go to [LRCLIB](https://lrclib.net), and the
+  [privacy text](PRIVACY.md) says so. Who had them off keeps them off. The motion island has a switch of its own for them.
+- **Lyrics move like in a music app**: the next line grows and slides into its place while the last one gets small, in the large player, in the
+  motion island and on the desktop, and the light runs evenly through each word, as fast as the song is sung. The island gets as wide as the line. Thanks to Alex-2030.
+- **Open windows disappear while you are away**, when the background is blurred: only your wallpaper and your widgets are left. A switch brings
+  the old look back.
+- Muting yourself in Discord uses its own shortcut, so the others in the call see it, and your microphone stays on for everybody else. For
+  other voice programs only what they record is muted.
+
+### Fixed
+
+- **The tray icons could be missing on small screens**: when the bar was too full, they were among the first to go. Now they fold into one
+  pill and stay. Found by bruno90x.
+- **Combined widgets follow *Floating panels***: their panels open above the bar as well. Thanks to itMax86.
+- **One of several combined widgets could keep a background of its own.** Thanks to New-President for the very good report.
+- **The screen could stay on** although Windows was told to switch it off, while the widgets did something by themselves. And where only a click
+  or a key ends idle mode, a mouse that moves a little no longer keeps the screen and the PC on: idle mode follows the times of your power
+  plan. A film, a game or a program that needs the PC still does. Thanks to itMax86.
+- **The load of the processor is right, for each program and for all of them**: in the task manager of the widgets, on the bar, on the Dashboard and
+  under Processes. It is counted in cycles now, like in the Task Manager of Windows. Before, a program with steady short work could show 0 % in
+  one second and 21 % in the next. Thanks to renzherebro for not letting go.
+- **Buttons under the row with *Reset to default* could be clicked through it** on the pages of the widgets: what scrolled below it lay above
+  it, and a click hit that instead.
+- **Less work in the background**: the load of the graphics card for the history takes a third of the time, the overlay asks the card only for the
+  values it shows, and idle mode no longer looks at every key many times a second.
+- **The task manager of the widgets counts what belongs to an app with it**, such as its service, as the one of Windows does.
+- **Minimised windows show their last picture** in the previews, not only an icon. Found by RrfKey.
+- **"More apps" closes when nothing is left in it.** Found by RrfKey.
+- **Notifications of the Clock** said `ms-resource:TimerDoneText`, and now what they mean. Found by RrfKey.
+- **With *Hide the bar*, the blurred background was gone with the bar**, and the open windows stayed where they were.
+- **Removing the app while idle mode had hidden your desktop icons** left them hidden. They were never lost, only invisible. Everything is given
+  back now when Windows removes or renews the app.
+- **The blurred background did not come while music played** in a browser, even in a minimised one, as soon as a call or another program kept the
+  display on. Now only a video that can be seen holds it back. And windows that are always on top no longer stay above it.
+- **The search for lyrics could wait a whole minute** after one failed question, also when that was for the song before. Now it asks again after
+  three seconds.
+- **Lyrics of a music video came too early or too late.** The video of a song often begins later than the song on the album. The times of the video
+  are used now where the library has them, and among several the ones that most agree on.
+- **Muting Discord could undo itself at once.** Thanks to Alex-2030.
+- **Programs started from the bar worked in the folder of this app**: they could leave their own files there and keep it from being updated.
+- **Old log files are deleted** after 14 days, and the list of actions has a limit. Before, both only grew.
+
 ## [1.6.3] - 2027-01-01
 
 The app speaks nine languages, each widget on the bar looks the way you want, and Windows itself can be repaired. Most of it was asked for

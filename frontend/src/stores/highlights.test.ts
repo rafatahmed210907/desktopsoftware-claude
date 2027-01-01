@@ -10,7 +10,7 @@ const load = async () => {
   return (await import('./highlights')).useHighlights;
 };
 const of = (version: string) => HIGHLIGHTS.filter((item) => item.version === version).map((item) => item.id);
-const newest = of('1.6.3');
+const newest = [...of('1.6.3'), ...of('1.6.4')];
 const all = HIGHLIGHTS.map((item) => item.id);
 const pages = Object.values(import.meta.glob<string>('../components/*/*.tsx', { query: '?raw', import: 'default', eager: true })).join('\n');
 
@@ -54,8 +54,8 @@ describe('what an update has brought', () => {
     expect((await load()).getState().on).toBe(false);
     store.getState().see(all);
     store.getState().again();
-    expect(store.getState()).toMatchObject({ on: true, fresh: newest });
-    expect((await load()).getState()).toMatchObject({ on: true, fresh: newest });
+    expect(store.getState()).toMatchObject({ on: true, fresh: of('1.6.4') });
+    expect((await load()).getState()).toMatchObject({ on: true, fresh: of('1.6.4') });
   });
 
   it('names things that are really there', () => {

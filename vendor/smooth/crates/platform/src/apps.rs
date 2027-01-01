@@ -509,6 +509,29 @@ pub fn sender_name(id: &str) -> String {
     let own = [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE].into_iter().find_map(|root| reg_text(root, &key, "DisplayName"));
     own.filter(|n| !n.is_empty() && !n.starts_with("ms-resource:") && !n.starts_with('@')).or_else(|| unsafe { item(id).ok()?.GetDisplayName(SIGDN_NORMALDISPLAY).ok().map(take) }).unwrap_or_default()
 }
+/// Utility: words that an app has only named, as `ms-resource:TimerDoneText`, in the language of Windows. The Clock writes such
+/// notifications. `None` if nobody knows them.
+pub fn words(app: &str, named: &str) -> Option<String> {
+    let package = prop(&item(app).ok()?.cast().ok()?, &PACKAGE_NAME);
+    resource_names(named).into_iter().filter(|_| !package.is_empty()).find_map(|n| {
+        let mut buf = [0u16; 1024];
+        unsafe { SHLoadIndirectString(&HSTRING::from(format!("@{{{package}?{n}}}")), &mut buf, None) }.ok()?;
+        Some(crate::util::text(&buf)).filter(|t| !t.trim().is_empty() && !t.starts_with("ms-resource:") && !t.starts_with('@'))
+    })
+}
+/// Where it may be: without a place of its own it is among the "Resources".
+fn resource_names(named: &str) -> Vec<String> {
+    let Some(name) = named.trim().strip_prefix("ms-resource:") else { return vec![] };
+    if name.starts_with("//") {
+        return vec![named.trim().into()];
+    }
+    let name = name.trim_start_matches('/');
+    let mut all = vec![format!("ms-resource:///Resources/{name}"), format!("ms-resource:///{name}")];
+    if name.contains('.') {
+        all.push(format!("ms-resource:///Resources/{}", name.replace('.', "/")));
+    }
+    all
+}
 /// Who hears about clicks on the notifications of a program: a class it names in the registry, in its package or in its
 /// shortcut.
 pub fn listener(id: &str) -> Option<GUID> {
@@ -922,6 +945,28 @@ pub fn watch(post: Post<()>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn named_words_are_looked_for_where_they_may_be() {
+        assert_eq!(resource_names("ms-resource:TimerDoneText"), ["ms-resource:///Resources/TimerDoneText", "ms-resource:///TimerDoneText"]);
+        assert_eq!(resource_names("ms-resource://Some.App/Resources/a"), ["ms-resource://Some.App/Resources/a"]);
+        assert_eq!(resource_names("ms-resource:Title.Text").len(), 3);
+        assert!(resource_names("Timer").is_empty());
+        assert_eq!(words("No.Such.App_x!App", "ms-resource:Name"), None);
+    }
+    /// The name of an app in its manifest is such a word.
+    #[test]
+    #[ignore = "asks the apps of this computer"]
+    fn named_words_of_this_computer() {
+        unsafe {
+            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+        }
+        for app in installed().into_iter().filter(|a| a.id.contains('!')).take(40) {
+            let Some(place) = item(&app.id).ok().and_then(|i| i.cast::<IShellItem2>().ok()).map(|i| prop(&i, &PACKAGE_PLACE)) else { continue };
+            let Some(text) = crate::util::read(Path::new(&place).join("AppxManifest.xml")) else { continue };
+            let Some(name) = text.split("DisplayName=\"").nth(1).and_then(|r| r.split('"').next()).filter(|n| n.starts_with("ms-resource:")) else { continue };
+            println!("{}: {name} -> {:?} ({})", app.id, words(&app.id, name), app.name);
+        }
+    }
     #[test]
     fn reads_the_number_of_a_class() {
         let g = GUID::from_u128(0x849d5497_0c74_4be8_a4e0_6f1b2a4f2c11);

@@ -2,9 +2,9 @@
 //! come back. No icon is ever moved, taken out or loaded again: only the list of Explorer they are in is hidden, as Windows
 //! does it for "Show desktop icons". So each is where it was, with its picture. A mark on that list says that it was
 //! us, for whoever has to bring it back: this program, the next one, or the guard.
-use crate::idle::{self, idle};
+use crate::idle;
 use crate::util::hwnd;
-use std::sync::atomic::{AtomicIsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -36,6 +36,8 @@ pub struct Wish {
     pub smooth: bool,
     /// The display is on and nobody is locked out.
     pub awake: bool,
+    /// Utility: see `idle::quiet`.
+    pub clicks: bool,
 }
 
 /// To the thread that looks after it. There is none while the icons just stay.
@@ -64,6 +66,16 @@ pub fn restore() {
     }
 }
 
+/// Utility: this program ends, so they come back and stay, whoever is there or not. Nobody may be left to do it later: when a Store
+/// app is removed, Windows ends all of its programs at once. Nothing happens if it was not this program that looked after them.
+pub fn end() {
+    ENDED.store(true, SeqCst);
+    if KEEPER.lock().unwrap_or_else(|e| e.into_inner()).is_some() {
+        restore();
+    }
+}
+static ENDED: AtomicBool = AtomicBool::new(false);
+
 /// Should they be gone now, and when is it time to look again?
 fn rest(w: Wish, idle: u32) -> (bool, Duration) {
     match w.mode {
@@ -83,7 +95,14 @@ fn keep(from: &Receiver<Wish>) {
         while let Ok(n) = from.try_recv() {
             w = n;
         }
-        let (gone, wait) = rest(w, idle());
+        let limit = match w.mode {
+            Mode::Idle(s) => s.saturating_mul(1000),
+            _ => 0,
+        };
+        if ENDED.load(SeqCst) {
+            w.mode = Mode::Show;
+        }
+        let (gone, wait) = rest(w, if limit > 0 { idle::quiet(limit, w.clicks) } else { 0 });
         let due = done.is_none_or(|(was, at)| was != gone || at.elapsed() > Duration::from_secs(3));
         done = done.filter(|_| !due).or(Some((gone, std::time::Instant::now())));
         if let Some(d) = due.then(Desk::find).flatten().filter(|d| d.marked() != gone && (!gone || d.visible())) {
@@ -93,7 +112,8 @@ fn keep(from: &Receiver<Wish>) {
             let quiet = !gone || !w.smooth || !w.awake || plain || busy();
             // Whoever touches the mouse meanwhile turns it round.
             let still = || match w.mode {
-                Mode::Idle(s) => (idle() >= s.saturating_mul(1000)) == gone,
+                _ if ENDED.load(SeqCst) => !gone,
+                Mode::Idle(s) => (idle::quiet(s.saturating_mul(1000), w.clicks) >= s.saturating_mul(1000)) == gone,
                 _ => true,
             };
             if quiet {
@@ -422,7 +442,7 @@ mod tests {
 
     #[test]
     fn they_go_when_nobody_has_touched_anything_for_so_long() {
-        let w = |mode| Wish { mode, smooth: true, awake: true };
+        let w = |mode| Wish { mode, smooth: true, awake: true, clicks: false };
         assert_eq!(rest(w(Mode::Idle(30)), 0), (false, Duration::from_millis(30_015)));
         assert_eq!(rest(w(Mode::Idle(30)), 29_000), (false, Duration::from_millis(1015)));
         assert!(rest(w(Mode::Idle(30)), 30_000).0);

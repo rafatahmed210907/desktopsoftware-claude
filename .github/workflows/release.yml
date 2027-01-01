@@ -104,9 +104,28 @@ jobs:
           # Chocolatey's NSIS package doesn't put makensis on PATH.
           "${env:ProgramFiles(x86)}\NSIS" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
 
+      # For the small updates: 1.6.4 is the first version whose updater knows
+      # them, and who has one of the last three gets only what has changed.
+      - name: Get the last versions
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force before | Out-Null
+          $mine = [version]($env:RELEASE_TAG.TrimStart('v') -split '-')[0]
+          $releases = gh release list --repo $env:GITHUB_REPOSITORY --exclude-drafts --exclude-pre-releases --limit 20 --json tagName | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $releases.tagName |
+            Where-Object { $_ -match '^v\d+\.\d+\.\d+$' -and [version]$_.TrimStart('v') -ge [version]'1.6.4' -and [version]$_.TrimStart('v') -lt $mine } |
+            Sort-Object { [version]$_.TrimStart('v') } -Descending | Select-Object -First 3 |
+            ForEach-Object {
+              gh release download $_ --repo $env:GITHUB_REPOSITORY --pattern '*-portable.zip' --dir before
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            }
+
       - name: Package portable and installer
         shell: pwsh
-        run: ./scripts/package-release.ps1 -Version "$env:RELEASE_TAG"
+        run: ./scripts/package-release.ps1 -Version "$env:RELEASE_TAG" -Before before
 
       - name: Sign checksums
         if: env.HAS_SIGNING_KEY == 'true'
@@ -143,8 +162,9 @@ jobs:
           if (-not $written) { throw 'Portable mode did not write into its data folder.' }
           if (-not (Get-ChildItem dist -Filter '*-setup.exe')) { throw 'No installer was packaged.' }
 
+      # It may write to the releases, so it is pinned to the commit that was looked at. Dependabot offers newer ones.
       - name: Upload release assets
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           # v1.6.2-beta.1: only for those who chose Beta under updates, and never "latest".
@@ -156,6 +176,7 @@ jobs:
           files: |
             dist/*.zip
             dist/*.exe
+            dist/*.update
             dist/SHA256SUMS
             dist/SHA256SUMS.sig
           fail_on_unmatched_files: false

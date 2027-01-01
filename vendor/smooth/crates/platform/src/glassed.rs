@@ -462,6 +462,10 @@ pub fn on_top() -> Vec<(isize, Place)> {
 }
 /// Is so little left of `p` behind the others that nobody would see its glass?
 pub fn covered(p: &Place, above: &[Place]) -> bool {
+    seen(p, above) < 0.04
+}
+/// Utility: how much of `p` the others leave to be seen, 0 to 1.
+pub fn seen(p: &Place, above: &[Place]) -> f32 {
     let mut left = vec![(p.x, p.y, p.x + p.w, p.y + p.h)];
     for a in above {
         let (l, t, r, b) = (a.x - 2, a.y - 2, a.x + a.w + 2, a.y + a.h + 2);
@@ -478,7 +482,7 @@ pub fn covered(p: &Place, above: &[Place]) -> bool {
             .collect();
     }
     let area: i64 = left.iter().map(|q| (q.2 - q.0) as i64 * (q.3 - q.1) as i64).sum();
-    area * 25 < p.w as i64 * p.h as i64
+    area as f32 / (p.w as f32 * p.h as f32).max(1.0)
 }
 /// Is `below` the next window under `h` that can be seen?
 pub fn under(below: isize, h: isize) -> bool {

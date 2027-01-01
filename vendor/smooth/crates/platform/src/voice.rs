@@ -135,8 +135,10 @@ pub struct Call {
     /// Its name, such as `Discord`, and the path of its program.
     pub name: &'static str,
     pub exe: String,
-    /// The microphone it records from is muted in Windows. What is muted inside the program cannot be seen.
+    /// What it records is muted in Windows, or the microphone is. What is muted inside the program cannot be seen.
     pub muted: bool,
+    /// Nothing of it is to be heard, because of `Cmd::Deafen`.
+    pub deaf: bool,
     /// Sound is coming in from the microphone.
     pub talking: bool,
     /// How loud, 0–20.
@@ -153,8 +155,10 @@ pub enum Cmd {
     Mics(Vec<String>),
     /// Somebody looks, so levels are wanted; `panel`: at the panel, which also shows the volume.
     Look { seen: bool, panel: bool },
-    /// Mute or unmute the microphone the call uses, for all programs, as Windows does.
+    /// Mute or unmute what the program records, never the microphone itself: issue 36. Not for Discord: see `shortcut`.
     Mute(bool),
+    /// Hear nothing of the call, and say nothing either.
+    Deafen(bool),
     Volume(f32),
 }
 
@@ -163,6 +167,98 @@ struct Live {
     control: IAudioSessionControl2,
     meter: Option<IAudioMeterInformation>,
     mic: Option<IAudioEndpointVolume>,
+    /// The recording of this program alone.
+    own: ISimpleAudioVolume,
+}
+impl Live {
+    fn silent(&self) -> bool {
+        unsafe { self.own.GetMute() }.is_ok_and(|m| m.as_bool()) || self.all()
+    }
+    fn all(&self) -> bool {
+        self.mic.as_ref().is_some_and(|v| unsafe { v.GetMute() }.is_ok_and(|m| m.as_bool()))
+    }
+    fn mute(&self, on: bool) {
+        let none = std::ptr::null();
+        let before = self.all();
+        unsafe {
+            let _ = self.own.SetMute(on, none);
+            // With some drivers that mutes the microphone for everybody. Then it is rather not muted at all. And whoever
+            // wants to be heard again wants the microphone on, whoever has muted it.
+            if on && !before && self.all() {
+                let _ = self.own.SetMute(false, none);
+            }
+            if (!on || !before) && self.all() {
+                if let Some(v) = &self.mic {
+                    let _ = v.SetMute(false, none);
+                }
+            }
+        }
+    }
+}
+/// Discord takes a recording that Windows has muted for a broken microphone, and says so across its window. It has shortcuts of its
+/// own, which also tell the others in the call, but they only work in its window. So it comes to the front for a moment, and
+/// whoever was there before comes back. `h`: its window. Blocks for up to a second and a half.
+pub fn shortcut(h: isize, deafen: bool) -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT};
+    use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, IsIconic, IsWindowVisible, ShowWindowAsync, SW_MINIMIZE};
+    let w = crate::util::hwnd(h);
+    let until = |time: u64, done: &dyn Fn() -> bool| {
+        let since = Instant::now();
+        while !done() {
+            if since.elapsed() > Duration::from_millis(time) {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        true
+    };
+    // Keys that are held would make another shortcut of it.
+    let free = || [VK_CONTROL, VK_SHIFT, VK_MENU, VK_LWIN, VK_RWIN].iter().all(|k| unsafe { GetAsyncKeyState(k.0 as i32) } >= 0);
+    unsafe {
+        if !IsWindowVisible(w).as_bool() || !until(600, &free) {
+            return false;
+        }
+        let (before, small) = (crate::util::id(GetForegroundWindow()), IsIconic(w).as_bool());
+        if before != h {
+            crate::wins::activate(h);
+        }
+        let there = until(700, &|| crate::util::id(GetForegroundWindow()) == h && !IsIconic(w).as_bool());
+        // It has to notice that it has the keyboard.
+        std::thread::sleep(Duration::from_millis(if before == h { 0 } else { 90 }));
+        // Never into another window.
+        let sent = there && crate::util::id(GetForegroundWindow()) == h && crate::keys::ctrl_shift(VIRTUAL_KEY(if deafen { b'D' } else { b'M' } as u16));
+        std::thread::sleep(Duration::from_millis(90));
+        if small {
+            let _ = ShowWindowAsync(w, SW_MINIMIZE);
+        }
+        if before != h && before != 0 {
+            crate::wins::activate(before);
+        }
+        sent
+    }
+}
+/// Has this program such shortcuts?
+pub fn by_shortcut(name: &str) -> bool {
+    name == "Discord"
+}
+
+/// Something of a call is muted because of us. Windows remembers that for a program, so it must not be left behind.
+static DEAF: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// When the program ends: wait for a moment until the call can be heard again.
+pub fn give_back(to: &Sender<Cmd>) {
+    use std::sync::atomic::Ordering::Relaxed;
+    if DEAF.load(Relaxed) && to.send(Cmd::Deafen(false)).is_ok() {
+        let since = Instant::now();
+        while DEAF.load(Relaxed) && since.elapsed() < Duration::from_millis(500) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+}
+fn hush(e: &IMMDeviceEnumerator, name: &str, on: bool) {
+    for v in plays(e, name) {
+        let _ = unsafe { v.SetMute(on, std::ptr::null()) };
+    }
+    DEAF.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
 /// The sessions of the program that plays it, on every output.
@@ -188,7 +284,7 @@ fn find(e: &IMMDeviceEnumerator, since: Option<(&str, Instant)>) -> Option<(Call
     unsafe {
         let all = e.EnumAudioEndpoints(eCapture, DEVICE_STATE_ACTIVE).ok()?;
         for d in (0..all.GetCount().ok()?).filter_map(|i| all.Item(i).ok()) {
-            for (c, _, _) in controls(&d).unwrap_or_default() {
+            for (c, own, _) in controls(&d).unwrap_or_default() {
                 if c.GetState() != Ok(AudioSessionStateActive) {
                     continue;
                 }
@@ -196,8 +292,8 @@ fn find(e: &IMMDeviceEnumerator, since: Option<(&str, Instant)>) -> Option<(Call
                 let meter = c.cast::<IAudioMeterInformation>().ok().or_else(|| d.Activate(CLSCTX_ALL, None).ok());
                 let mic: Option<IAudioEndpointVolume> = d.Activate(CLSCTX_ALL, None).ok();
                 let since = since.filter(|s| s.0 == name).map_or_else(Instant::now, |s| s.1);
-                let call = Call { name, exe, muted: false, talking: false, level: 0, volume: None, since };
-                return Some((call, Live { control: c, meter, mic }));
+                let call = Call { name, exe, muted: false, deaf: false, talking: false, level: 0, volume: None, since };
+                return Some((call, Live { control: c, meter, mic, own }));
             }
         }
     }
@@ -211,11 +307,12 @@ fn level(peak: f32) -> u8 {
 
 /// Whether it is muted, and for the panel how loud it plays, which takes more looking for.
 fn read(e: &IMMDeviceEnumerator, call: &mut Call, live: &Live, panel: bool) {
-    unsafe {
-        call.muted = live.mic.as_ref().is_some_and(|v| v.GetMute().is_ok_and(|m| m.as_bool()));
-    }
+    call.muted = live.silent();
     if panel {
-        call.volume = plays(e, call.name).first().and_then(|v| unsafe { v.GetMasterVolume().ok() });
+        let all = plays(e, call.name);
+        call.volume = all.first().and_then(|v| unsafe { v.GetMasterVolume().ok() });
+        // The mixer of Windows may have brought it back.
+        call.deaf &= all.iter().all(|v| unsafe { v.GetMute() }.is_ok_and(|m| m.as_bool()));
     }
 }
 
@@ -257,12 +354,23 @@ pub fn start(post: Post<Option<Call>>) -> Sender<Cmd> {
                 }
                 Some(Cmd::Mute(m)) => {
                     if let Some((c, l)) = now.as_mut() {
-                        if let Some(v) = &l.mic {
-                            let _ = unsafe { v.SetMute(m, std::ptr::null()) };
+                        l.mute(m);
+                        // Whoever speaks again wants to hear the others, too.
+                        if !m && std::mem::take(&mut c.deaf) {
+                            hush(&e, c.name, false);
                         }
                         read(&e, c, l, panel);
                     }
                 }
+                Some(Cmd::Deafen(on)) => match now.as_mut() {
+                    Some((c, l)) => {
+                        l.mute(on);
+                        hush(&e, c.name, on);
+                        c.deaf = on;
+                        read(&e, c, l, panel);
+                    }
+                    None => DEAF.store(false, std::sync::atomic::Ordering::Relaxed),
+                },
                 Some(Cmd::Volume(x)) => {
                     if let Some((c, _)) = now.as_mut() {
                         for v in plays(&e, c.name) {
@@ -272,6 +380,9 @@ pub fn start(post: Post<Option<Call>>) -> Sender<Cmd> {
                             }
                         }
                         c.volume = Some(x.clamp(0.0, 1.0));
+                        if std::mem::take(&mut c.deaf) {
+                            DEAF.store(false, std::sync::atomic::Ordering::Relaxed);
+                        }
                     }
                 }
                 None => {}
@@ -281,9 +392,24 @@ pub fn start(post: Post<Option<Call>>) -> Sender<Cmd> {
                 again = true;
             }
             if again {
-                let since = now.as_ref().map(|(c, _)| (c.name, c.since));
+                let was = now.take();
+                let since = was.as_ref().map(|(c, _)| (c.name, c.since));
                 now = if worth_a_look(&mics) { find(&e, since) } else { None };
+                // What was muted for a call is not muted for the next one.
+                if let Some((c, l)) = was.as_ref().filter(|(c, _)| now.as_ref().is_none_or(|n| n.0.name != c.name)) {
+                    let _ = unsafe { l.own.SetMute(false, std::ptr::null()) };
+                    if c.deaf {
+                        hush(&e, c.name, false);
+                    }
+                }
                 if let Some((c, l)) = &mut now {
+                    // The same call on another microphone.
+                    if let Some((w, _)) = was.as_ref().filter(|(w, _)| w.name == c.name) {
+                        c.deaf = w.deaf;
+                        if w.muted && !l.silent() {
+                            l.mute(true);
+                        }
+                    }
                     read(&e, c, l, panel);
                 }
             }

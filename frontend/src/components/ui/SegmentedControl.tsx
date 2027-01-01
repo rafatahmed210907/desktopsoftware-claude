@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string | number>({
     onChange(next.value);
   };
   return (
-    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className={cn('glass-pill inline-flex p-[3px]', className)}>
+    <div role="radiogroup" aria-label={label} onKeyDown={onKeyDown} className={cn('glass-pill isolate inline-flex p-[3px]', className)}>
       {options.map((option, index) => {
         const selected = option.value === value;
         const Icon = option.icon;

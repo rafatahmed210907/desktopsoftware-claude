@@ -157,7 +157,7 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 i(g::APPS, tr("Icon of the Start button"), Act::Open(What::Menu(Menu::StartIcon))),
                 i(g::ADD, tr("New app folder on the desktop"), Act::Desk(crate::desk::Do::NewFolder(String::new(), vec![]))),
                 None,
-                i(g::SPEED, tr("Task Manager"), Act::Open(What::Widget(smooth_core::config::Island::TaskManager))),
+                i(g::SPEED, tr("Task Manager"), st.taskman()),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
                 None,
                 i(g::CLOSE, tr("Quit"), Act::Quit),

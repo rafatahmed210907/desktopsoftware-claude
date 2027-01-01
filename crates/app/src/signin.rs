@@ -114,6 +114,9 @@ pub fn before_start() {
     if core_model::STORE {
         return;
     }
+    if let Some(code) = core_system::frame_rights::answer_argument() {
+        std::process::exit(code);
+    }
     let Some(start) = ElevatedStart::current() else {
         return;
     };

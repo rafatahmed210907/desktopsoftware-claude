@@ -41,6 +41,10 @@ fn strip(i: i32, total: f32, k: f32) -> (f32, f32) {
 fn tile(k: f32) -> f32 {
     (TILE * k).round() / k
 }
+/// Utility: how a list follows what belongs into its middle. The lines of a song move in the same time.
+fn slow(cx: &Cx) -> Option<Spring> {
+    cx.motion.follow().map(|s| Spring::new(s.omega * 0.55, 1.0))
+}
 /// How much an icon grows right under the pointer.
 const GROWTH: f32 = 1.4;
 
@@ -112,6 +116,8 @@ struct Body {
     pins: HashMap<Tile, (Layer, Rect, bool)>,
     /// Utility: what was brought into the middle last.
     centre: Option<Rect>,
+    /// Utility: the lines of a song, which move by themselves.
+    verses: crate::verses::Verses,
     out: Out,
 }
 
@@ -158,6 +164,7 @@ impl Body {
             pushed: None,
             pins: HashMap::new(),
             centre: None,
+            verses: Default::default(),
             out: Out::default(),
         })
     }
@@ -189,6 +196,7 @@ impl Body {
             l.paint(self.area.w, h, k, |p| {
                 p.inner(rect(0.0, -y, self.area.w, self.total), |p| {
                     let mut ui = Ui::new(p, cx.st, cx.ctx);
+                    ui.live = true;
                     views::body(&mut ui, w);
                     *out = ui.out;
                 })
@@ -202,6 +210,10 @@ impl Body {
                 kids.InsertAtBottom(&l.visual)?;
             }
         }
+        // A list that has only just come has nothing to move from.
+        let spring = self.centre.and(slow(cx));
+        let view = crate::verses::View { kids: &kids, scroller: &self.scroller.cast()?, scroll: self.scroll, high: self.area.h, total: self.total, soft: if self.limit() > 0.0 { 26.0 } else { 0.0 } };
+        self.verses.show(cx, &view, &self.out.verses, spring)?;
         if !self.pins.is_empty() || !self.out.pin_cells.is_empty() && cx.st.pin_drag.is_some() {
             self.moving_pins(cx)?;
         }
@@ -246,7 +258,7 @@ impl Body {
         }
         (self.scroll, self.pushed) = (to, None);
         self.paint(cx, w, false)?;
-        let spring = cx.motion.follow().filter(|_| before.is_some()).map(|s| Spring::new(s.omega * 0.55, 1.0));
+        let spring = before.and(slow(cx));
         glide(&self.scroller, 0.0, -(to * cx.scale).round(), spring)
     }
     fn moving_pins(&mut self, cx: &Cx) -> Result<()> {

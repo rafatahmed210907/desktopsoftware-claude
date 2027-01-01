@@ -62,6 +62,12 @@ saving. On a desktop PC all of that is left out, including the Power tile.
 | Widgets at the edges (Bar) | `bar.at_edges`: the apps, what shares their glass and the greeting beside them stay in the middle, the rest goes to the margins (`layout::spread`, `grow_apart`). Without room for that the row is as it always was |
 | Size, room and corners of each widget (Bar) | `[bar.forms.<name>]` with `scale`, `padding`, `spacing` and `corners`; only what differs is written (`Form` in `core/src/config.rs`, the same limits in `options.rs` and `forms.ts`). An island is painted in its own scale, and all that lies on it goes along (`bar::draw`, `Out::grow`). A group is as round as its least round section. `--render layers` says where a widget has room between two things (`cuts`), so the picture in the editor follows a slider without painting anything anew. Kept as a draft (`stores/barEditor.ts`) until Save |
 | Quick settings (Bar) | `bar.tiles` and `bar.tiles_off`: the tiles in their order, the first four of them large. The pencil in the panel arranges the same ones |
+| Left, middle or right (Bar) | `[bar.sides]` with `left`, `middle` or `right` for an island, only while `bar.at_edges` is on (`Bar::flank`, `layout::flanks`, the same in `sides.ts`). Islands of one pill go together. Without an entry it stays on its side |
+| Tray icons on the bar (Bar) | `bar.tray_shows`: `pins` (default), `arrow` (the pinned ones and an arrow for the others) or `pill` (only their number, all of them in a panel). Without enough room for the icons this happens by itself (`Ctx::tray_small`), and the tray is the last widget to leave the bar |
+| Temperature (Bar) | The island `heat` (`platform/src/heat.rs`): the graphics card, the processor and, in its panel, the drives. Windows tells nobody without a driver how warm a processor is: shown is what MSI Afterburner, Core Temp or HWiNFO share while they run, or a thermal zone of the firmware, or nothing. Asked only while the island can be seen |
+| Show a window while pointing at its picture (Bar) | `bar.peek`, on by default: a live picture of the window in its place, in a window of ours below the bar (`shell/src/peek.rs`). The window itself is not touched |
+| Network icon, Volume icon opens all of quick settings (Bar) | `bar.net_opens_all`, `bar.sound_opens_all` |
+| Use the task manager of Windows (Keys) | `general.their_taskman`: the bar, the search and the System card start `taskmgr.exe`, so a program that has taken its place opens |
 | Volume with the mouse (Bar) | `bar.wheel_volume`, `wheel_everywhere`, `wheel_step`, `wheel_ctrl` and `middle_mutes` |
 | Fold the icons in the background (Bar) | `bar.tray_folded`: quick settings show only their number |
 | Bars of the task manager (Bar) | `bar.gauges`: `cpu`, `memory`, `disk` and `gpu`, in this order. The graphics card is only asked while it has one and the bar can be seen |
@@ -115,7 +121,11 @@ What this can and cannot know:
   the icon and not by the level of the microphone. Discord keeps recording while you are
   muted, so the island stays. If Discord has no icon there, or for other programs, the
   level of the microphone decides who speaks, and *muted* means muted in Windows.
-- *Mute microphone* does the same as the switch in the Sound settings, for every program.
+- *Mute microphone* and *Deafen* use the shortcuts of Discord itself (Ctrl + Shift + M and D). They work only in its window, so it comes
+  to the front for a moment and the window from before comes back (`voice::shortcut`). Muting its recording in Windows makes Discord
+  say that the microphone is broken.
+- For other voice programs what they record is muted, as the mixer of Windows does. The microphone itself is never muted, and both
+  end with the call and when the widgets are closed.
 - The time counts from when the call was first noticed, so from the start of the
   widgets if a call already ran.
 - A program that records outside a call, such as Discord's microphone test, looks
@@ -288,9 +298,10 @@ that one stays with Windows: the widgets could not see when you let go of Alt.
 
 ## Lyrics
 
-With *Lyrics of the song* on (`home.lyrics`, off at first), the widgets ask
+With *Lyrics of the song* on (`home.lyrics`, on by default since 1.6.4), the widgets ask
 [lrclib.net](https://lrclib.net) for the words of what is playing, 0.9 seconds after it has begun
-and once for each song (`core/src/lyrics.rs`). It gets title and artist, nothing else. Everything
+and once for each song (`core/src/lyrics.rs`), but only while the words can be seen: in the large player,
+in the motion island (which has a switch of its own, `notch.lyrics`) or as a card. It gets title and artist, nothing else. Everything
 that tells Windows what it plays works, so all browsers and players. A browser only knows the title
 of a page and the name of a channel; so up to four questions are asked, with the artist from the
 title, too. A recording counts if it is as long as what is playing, within three seconds. Of another
@@ -302,6 +313,12 @@ A card of the kind `lyrics` shows them on the desktop, and shows nothing at all 
 
 Videos have no words there. For them the player has a button for the live captions of Windows 11,
 a program of Windows that listens to the sound of the PC and writes on the PC itself.
+
+## What else rests when idle
+
+`desktop.hide_bar` and `desktop.hide_pointer` take away the bar and the mouse pointer (`MagShowSystemCursor`, which Windows undoes
+by itself if the widgets end). With `desktop.wake_click` only a key or a button of the mouse ends it (`idle::quiet`); icons, cards,
+blur and the overlays of the app follow the same rule.
 
 ## Idle, screen by screen
 
@@ -391,7 +408,7 @@ wallpaper is used that Wallpaper Engine names in its `config.json` for that scre
 
 There is no account and no telemetry. What you copy is remembered in a folder on
 the PC, which can be switched off under Keys & privacy. Weather, calendars,
-GitHub activity and lyrics use the network only once you switch them on. Looking for
+and GitHub activity use the network only once you switch them on, lyrics while they can be seen. Looking for
 your town sends the name you type to Open-Meteo (`towns.rs`). The program does not
 look for new versions of itself.
 

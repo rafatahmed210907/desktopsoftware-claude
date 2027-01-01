@@ -119,6 +119,17 @@ fn sampler_loop(app: AppHandle, tx: Sender<MetricSample>, stop: Arc<AtomicBool>)
             (false, false) => Graphics::Load,
             (false, true) => Graphics::Nothing,
         });
+        // The controls of the overlay show every value there is.
+        let controls = app
+            .get_webview_window(crate::overlay::PANEL_LABEL)
+            .is_some();
+        let parts = app
+            .try_state::<OverlayStore>()
+            .filter(|_| !now && !controls)
+            .map_or(core_metrics::GpuParts::ALL, |overlay| {
+                overlay.graphics_parts()
+            });
+        sampler.set_graphics_parts(parts);
         // Asking for the temperature costs Windows more than all the rest.
         sampler.set_watched(
             now || app

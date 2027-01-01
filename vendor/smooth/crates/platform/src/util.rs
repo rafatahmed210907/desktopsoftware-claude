@@ -339,6 +339,14 @@ pub fn monitor_at(x: i32, y: i32) -> isize {
 }
 
 /// Open anything the shell can open: a path, a link, `ms-settings:` pages.
+/// Utility: work in the system folder, as Explorer does, so that whatever is started from here does not work in ours.
+pub fn leave_own_folder() {
+    let mut b = [0u16; 260];
+    let n = unsafe { windows::Win32::System::SystemInformation::GetSystemDirectoryW(Some(&mut b)) } as usize;
+    if n > 0 && n < b.len() {
+        let _ = std::env::set_current_dir(String::from_utf16_lossy(&b[..n]));
+    }
+}
 pub fn open(target: &str) -> bool {
     run(target, "", false)
 }
@@ -375,12 +383,21 @@ pub fn foreground(w: HWND) {
         // Windows grants the right to do so to whoever sent the last input. While some games run it takes no input from
         // programs; then only the way Alt+Tab goes is open.
         let nothing = [INPUT { r#type: INPUT_MOUSE, ..Default::default() }];
-        if SendInput(&nothing, size_of::<INPUT>() as i32) == 1 {
+        if nobody_there(crate::idle::idle()) {
+            // Utility: an input is also what tells Windows that somebody is there. Sent while nobody is, it would start the time
+            // anew after which the display goes off: issue 41.
+            let _ = SetForegroundWindow(w);
+        } else if SendInput(&nothing, size_of::<INPUT>() as i32) == 1 {
             let _ = SetForegroundWindow(w);
         } else {
             SwitchToThisWindow(w, true);
         }
     }
+}
+
+/// Utility: without an input for so long, in milliseconds, a window comes to the front for a reason of our own, not for a user.
+fn nobody_there(idle: u32) -> bool {
+    idle > 4000
 }
 
 pub fn thread(name: &str, f: impl FnOnce() + Send + 'static) {
@@ -551,7 +568,7 @@ pub fn end_process(code: u32) -> ! {
 }
 
 /// Utility: switch the screens off, after Smooth 0.7.
-fn screens_off() {
+pub fn screens_off() {
     // The hand is still on the mouse, and moving it would switch the screens on again.
     std::thread::sleep(std::time::Duration::from_millis(700));
     unsafe {

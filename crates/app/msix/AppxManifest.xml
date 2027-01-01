@@ -6,8 +6,9 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   xmlns:uap7="http://schemas.microsoft.com/appx/manifest/uap/windows10/7"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop7="http://schemas.microsoft.com/appx/manifest/desktop/windows10/7"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  IgnorableNamespaces="uap uap3 uap7 desktop rescap">
+  IgnorableNamespaces="uap uap3 uap7 desktop desktop7 rescap">
   <Identity Name="{{NAME}}" Publisher="{{PUBLISHER}}" Version="{{VERSION}}" ProcessorArchitecture="{{ARCH}}" />
   <Properties>
     <DisplayName>Desktop Utility &amp; Widgets</DisplayName>
@@ -39,6 +40,11 @@
         <desktop:Extension Category="windows.startupTask" Executable="utility-widgets.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="Widgets" Enabled="false" DisplayName="Desktop Utility &amp; Widgets: the widgets" />
         </desktop:Extension>
+        <!-- Windows puts it on the desktop when the app is installed and takes it away with the app. Windows 10 does
+             not know this (it came with build 19645) and ignores it. -->
+        <desktop7:Extension Category="windows.shortcut">
+          <desktop7:Shortcut File="[{Desktop}]\Desktop Utility &amp; Widgets.lnk" Icon="[{Package}]\windows-all-in-one-utility.exe" />
+        </desktop7:Extension>
       </Extensions>
     </Application>
   </Applications>

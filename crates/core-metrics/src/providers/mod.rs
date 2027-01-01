@@ -8,11 +8,14 @@
 //! the UI never has to guess whether `0` means "idle" or "no sensor".
 
 pub mod afterburner;
+pub mod core_temp;
 pub mod cpu_clock;
 pub mod disk;
 pub mod frames;
 pub mod gpu;
 pub mod gpu_load;
+pub mod hwinfo;
+pub mod shared;
 pub mod smart;
 pub mod smart_native;
 pub mod thermal;
@@ -23,6 +26,31 @@ use core_model::{DiskInfo, GpuSnapshot};
 pub trait GpuProvider: Send {
     /// Samples the GPU. Never fails: unsupported metrics carry a reason.
     fn sample(&mut self) -> GpuSnapshot;
+
+    /// What is shown of it. Each value is a question of its own to the driver.
+    fn want(&mut self, _parts: GpuParts) {}
+}
+
+/// The values of a graphics card besides its name and how busy it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GpuParts {
+    pub temperature: bool,
+    pub power: bool,
+    pub memory: bool,
+    pub core_clock: bool,
+    pub memory_clock: bool,
+    pub fan: bool,
+}
+
+impl GpuParts {
+    pub const ALL: Self = Self {
+        temperature: true,
+        power: true,
+        memory: true,
+        core_clock: true,
+        memory_clock: true,
+        fan: true,
+    };
 }
 
 /// Source of disk health information.

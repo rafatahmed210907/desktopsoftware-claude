@@ -44,6 +44,7 @@ fn usual(i: Island, tray: usize) -> f32 {
         Island::Memory => 134.0,
         Island::Cpu => 135.0,
         Island::Gpu => 126.0,
+        Island::Heat => 124.0,
         Island::Disk => 134.0,
         Island::Network => 168.0,
         Island::Github => 192.0,
@@ -65,7 +66,7 @@ fn spaces(i: Island, tray: usize) -> f32 {
         Island::Apps => 8.0,
         Island::Tray => tray.saturating_sub(1) as f32,
         Island::Status | Island::Downloads => 3.0,
-        Island::Pill | Island::Cpu | Island::Gpu | Island::Network | Island::Github | Island::TaskManager | Island::Batteries => 2.0,
+        Island::Pill | Island::Cpu | Island::Gpu | Island::Heat | Island::Network | Island::Github | Island::TaskManager | Island::Batteries => 2.0,
         Island::Memory | Island::Disk => 1.7,
         Island::ScreenTime | Island::Steam => 1.0,
         Island::Ai | Island::Wallpaper | Island::ShowDesktop | Island::Voice | Island::Find | Island::Music => 0.0,
@@ -168,6 +169,24 @@ pub fn spread<K: Copy>(row: &mut [Placed<K>], who: &dyn Fn(K) -> bool, width: f3
     }
     let end = row.len();
     for (part, x) in [(0..p, from), (p..q + 1, ((width - own) / 2.0).clamp(least, most)), (q + 1..end, to - after)] {
+        let by = row.get(part.start).map_or(0.0, |f| (x - f.x).round());
+        row[part].iter_mut().for_each(|p| p.x += by);
+    }
+    true
+}
+/// Utility: the same with a place for each: 0 is at the left edge, 1 in the middle of the screen, 2 at the right edge. The row is
+/// in that order already.
+pub fn flanks<K: Copy>(row: &mut [Placed<K>], of: &dyn Fn(K) -> u8, width: f32, from: f32, to: f32, gap: f32) -> bool {
+    let (p, q) = (row.iter().take_while(|p| of(p.kind) == 0).count(), row.iter().take_while(|p| of(p.kind) < 2).count());
+    let long = |all: &[Placed<K>]| all.first().zip(all.last()).map_or(0.0, |(a, b)| b.x + b.w - a.x);
+    let (before, own, after) = (long(&row[..p]), long(&row[p..q]), long(&row[q..]));
+    let least = if before > 0.0 { from + before + gap } else { from };
+    let most = if after > 0.0 { to - after - gap } else { to } - own;
+    if least > most + if own > 0.0 { 0.0 } else { gap } {
+        return false;
+    }
+    let end = row.len();
+    for (part, x) in [(0..p, from), (p..q, ((width - own) / 2.0).min(most).max(least)), (q..end, to - after)] {
         let by = row.get(part.start).map_or(0.0, |f| (x - f.x).round());
         row[part].iter_mut().for_each(|p| p.x += by);
     }
@@ -300,7 +319,7 @@ mod tests {
             assert_eq!(bar_fit(&first, &pinned(0), centred, 1920.0, &ALONE), 1.0, "what everybody starts with has room");
             let fit = bar_fit(&all, &pinned(6), centred, 1920.0, &ALONE);
             assert!((LEAST_FIT..0.95).contains(&fit), "{fit}");
-            assert_eq!(bar_fit(&all, &pinned(6), centred, 2900.0, &ALONE), 1.0);
+            assert_eq!(bar_fit(&all, &pinned(6), centred, 3200.0, &ALONE), 1.0);
             assert_eq!(bar_fit(&all, &pinned(6), centred, 1000.0, &ALONE), LEAST_FIT);
         }
         assert_eq!(side(&[Island::Tray], &pinned(0)), 0.0, "nothing pinned, nothing there");

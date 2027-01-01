@@ -33,6 +33,16 @@ pub fn windows_build() -> Option<u32> {
     None
 }
 
+/// Programs that are started from here inherit the folder this one works in.
+/// Theirs would be ours then: they write their own files into it and keep it
+/// from being updated or removed. Windows' own programs work in its system
+/// folder, so what they start finds nothing else either.
+pub fn leave_own_folder() {
+    if let Some(folder) = system_folder() {
+        let _ = std::env::set_current_dir(folder);
+    }
+}
+
 /// The full path of a program that belongs to Windows. By its bare name the
 /// folder of this program would be searched first, and other programs of the
 /// user can write there, while this one may run as administrator.

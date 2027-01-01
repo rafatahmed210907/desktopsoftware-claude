@@ -5,5 +5,6 @@
 //! Windows services. Destructive actions refuse to touch the processes and
 //! services Windows itself depends on.
 
+pub mod cycles;
 pub mod processes;
 pub mod services;

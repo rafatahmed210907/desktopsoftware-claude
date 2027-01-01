@@ -230,6 +230,18 @@ impl OverlayStore {
                 .any(|id| id.starts_with("gpu") || id.starts_with("vram"))
     }
 
+    /// Which values of the graphics card it shows.
+    pub fn graphics_parts(&self) -> core_metrics::GpuParts {
+        core_metrics::GpuParts {
+            temperature: self.shows("gpuTemp"),
+            power: self.shows("gpuPower"),
+            memory: self.shows("vramUsed"),
+            core_clock: self.shows("gpuClock"),
+            memory_clock: self.shows("vramClock"),
+            fan: self.shows("gpuFan"),
+        }
+    }
+
     fn set(&self, settings: OverlaySettings) -> Result<(), String> {
         settings.validate()?;
         crate::store::write(&self.path, &settings).map_err(|error| error.to_string())?;
@@ -484,6 +496,43 @@ pub fn overlay_get(store: tauri::State<'_, OverlayStore>) -> OverlaySettings {
 #[tauri::command]
 pub fn overlay_hotkeys() -> Vec<&'static str> {
     HOTKEYS.to_vec()
+}
+
+/// Whether frames can be counted without administrator rights.
+#[derive(Debug, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FrameRightsInfo {
+    state: core_system::frame_rights::FrameRights,
+    /// What an administrator can type to change it.
+    command: Option<String>,
+}
+
+fn frame_rights() -> FrameRightsInfo {
+    use core_system::frame_rights::{self, FrameRights};
+    let state = frame_rights::state();
+    FrameRightsInfo {
+        command: frame_rights::command(state == FrameRights::Off),
+        state,
+    }
+}
+
+#[tauri::command]
+pub async fn overlay_frame_rights() -> Result<FrameRightsInfo, String> {
+    crate::jobs::blocking(|| Ok(frame_rights())).await
+}
+
+/// Windows asks for an administrator. The edition of the Store never does
+/// that: its page shows the command instead.
+#[tauri::command]
+pub async fn overlay_set_frame_rights(on: bool) -> Result<FrameRightsInfo, String> {
+    if core_model::STORE {
+        return Err("This edition never asks for administrator rights".to_owned());
+    }
+    crate::jobs::blocking(move || {
+        core_system::frame_rights::set(on)?;
+        Ok(frame_rights())
+    })
+    .await
 }
 
 // Commands that open or close windows, or (un)register the shortcut, are

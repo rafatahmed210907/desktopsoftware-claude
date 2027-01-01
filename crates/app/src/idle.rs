@@ -30,6 +30,8 @@ const FILLED: Duration = Duration::from_secs(2);
 static AWAY: AtomicBool = AtomicBool::new(false);
 /// Keys of the monitors that stay as they are, chosen with the widgets.
 static AWAKE: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// Only a key or a click ends it (`idleWakeClick` of the widgets).
+static CLICKS: AtomicBool = AtomicBool::new(false);
 static WATCH: Mutex<Option<Sender<Duration>>> = Mutex::new(None);
 
 /// The monitors that stay as they are while nobody is there. `None`: somebody is.
@@ -75,6 +77,7 @@ pub fn sync(app: &AppHandle) {
     }
     let after = Duration::from_secs(crate::ipc::widgets::idle_after().into());
     *AWAKE.lock().unwrap() = crate::ipc::widgets::idle_screens_off();
+    CLICKS.store(crate::ipc::widgets::wakes_by_click(), Ordering::Relaxed);
     if watch.as_ref().is_some_and(|to| to.send(after).is_ok()) {
         return;
     }
@@ -87,6 +90,7 @@ pub fn sync(app: &AppHandle) {
 
 fn run(mut after: Duration, wishes: &Receiver<Duration>) {
     let mut away = false;
+    let mut seen = None;
     let mut say = |now: bool| {
         if std::mem::replace(&mut away, now) != now {
             AWAY.store(now, Ordering::Relaxed);
@@ -94,7 +98,20 @@ fn run(mut after: Duration, wishes: &Receiver<Duration>) {
         }
     };
     loop {
-        let (now, wait) = next(after, quiet_for(), screen_filled);
+        // A mouse that was only moved does not end it then, as in the widgets.
+        // Without any input there was no key either, and asking for all of them
+        // takes longer than the rest of this.
+        let input = last_input();
+        let pressed = CLICKS.load(Ordering::Relaxed)
+            && std::mem::replace(&mut seen, input) != input
+            && pressed();
+        let rests = CLICKS.load(Ordering::Relaxed) && AWAY.load(Ordering::Relaxed) && !pressed;
+        let quiet = if rests {
+            quiet_for().max(after)
+        } else {
+            quiet_for()
+        };
+        let (now, wait) = next(after, quiet, screen_filled);
         say(now);
         match wishes.recv_timeout(wait) {
             Ok(wish) => after = wish,
@@ -113,22 +130,45 @@ fn next(after: Duration, quiet: Duration, filled: impl Fn() -> bool) -> (bool, D
     }
 }
 
+/// Is a key or a button held, or has one been since the last time?
+#[cfg(windows)]
+fn pressed() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+    // Safe: a plain query. All are asked, so that none counts later.
+    (1..255).fold(false, |was, key| {
+        was | (unsafe { GetAsyncKeyState(key) } as u16 & 0x8001 != 0)
+    })
+}
+#[cfg(not(windows))]
+fn pressed() -> bool {
+    false
+}
+
 /// How long there was neither a key nor the mouse.
 #[cfg(windows)]
 fn quiet_for() -> Duration {
     use windows::Win32::System::SystemInformation::GetTickCount;
+    last_input().map_or(Duration::ZERO, |last| {
+        // Safe: a plain query.
+        Duration::from_millis(unsafe { GetTickCount() }.wrapping_sub(last).into())
+    })
+}
+/// When the last one was, in the time of Windows.
+#[cfg(windows)]
+fn last_input() -> Option<u32> {
     use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
     let mut last = LASTINPUTINFO {
         cbSize: size_of::<LASTINPUTINFO>() as u32,
         dwTime: 0,
     };
     // Safe: a plain query with a struct of the size it says.
-    unsafe {
-        if !GetLastInputInfo(&mut last).as_bool() {
-            return Duration::ZERO;
-        }
-        Duration::from_millis(GetTickCount().wrapping_sub(last.dwTime).into())
-    }
+    unsafe { GetLastInputInfo(&mut last) }
+        .as_bool()
+        .then_some(last.dwTime)
+}
+#[cfg(not(windows))]
+fn last_input() -> Option<u32> {
+    None
 }
 #[cfg(not(windows))]
 fn quiet_for() -> Duration {

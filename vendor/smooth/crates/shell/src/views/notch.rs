@@ -222,6 +222,8 @@ struct Item<'a> {
     sign: Sign,
     join: Option<String>,
     act: Act,
+    /// Utility: its text gets the room it needs.
+    wide: bool,
 }
 
 /// The first, and how many more there are.
@@ -266,7 +268,7 @@ fn download_line(d: &Download) -> String {
 /// `says`: it is being said, not only there.
 fn item<'a>(st: &'a State, c: &Palette, a: Activity, says: bool) -> Option<Item<'a>> {
     let open = Act::Notch(Do::Open(Tab::One(a)));
-    let of = |pic, name: String, line: String| Item { what: a, pic, name, line, word: None, tone: None, sign: Sign::None, join: None, act: open.clone() };
+    let of = |pic, name: String, line: String| Item { what: a, pic, name, line, word: None, tone: None, sign: Sign::None, join: None, act: open.clone(), wide: false };
     Some(match a {
         Activity::Calls | Activity::Volume => return None,
         Activity::Voice => {
@@ -320,7 +322,8 @@ fn item<'a>(st: &'a State, c: &Palette, a: Activity, says: bool) -> Option<Item<
             let artist = if t.artist.is_empty() { st.app_name(&t.app) } else { t.artist.clone() };
             // Utility: while it is sung, the line says what.
             let artist = super::player::line(st).filter(|_| st.notch.sample.is_none()).map_or(artist, String::from);
-            Item { sign: Sign::Wave(t.playing), ..of(Pic::Cover, t.title.clone(), artist) }
+            let wide = st.notch.sample.is_none() && super::player::line(st).is_some();
+            Item { sign: Sign::Wave(t.playing), wide, ..of(Pic::Cover, t.title.clone(), artist) }
         }
         Activity::Events => {
             let (start, title, link) = next_event(st)?;
@@ -392,6 +395,7 @@ fn leads_to(t: &Toast) -> Act {
 fn steady(s: &str) -> String {
     s.chars().map(|c| if c.is_ascii_digit() { '8' } else { c }).collect()
 }
+const SUNG: f32 = 460.0;
 fn text_width(sh: &Shared, i: &Item, most: f32) -> f32 {
     let w = |s: &str, size, weight| sh.measure(&steady(s), size, weight, None).0.max(sh.measure(s, size, weight, None).0);
     (w(&i.name, NAME, 600).max(w(&i.line, LINE, 400)).ceil() + 2.0).min(most)
@@ -400,6 +404,8 @@ fn join_width(sh: &Shared) -> f32 {
     sh.measure(tr("Join"), 11.5, 600, None).0.ceil() + 24.0
 }
 fn width(sh: &Shared, i: &Item, most: f32) -> f32 {
+    // Utility: a line of a song is read to its end.
+    let most = if i.wide { most.max(SUNG) } else { most };
     let sign = if matches!(i.sign, Sign::None) { 0.0 } else { NEXT + SIGN };
     PIC + NEXT + text_width(sh, i, most) + sign + if i.join.is_some() { NEXT + join_width(sh) } else { 0.0 }
 }
@@ -667,6 +673,10 @@ pub fn pill(st: &State, now: Instant) -> Face {
         Face::Icons
     }
 }
+/// Utility: what it says while nothing goes on: the time, and now and then a greeting.
+fn at_rest(st: &State) -> String {
+    if st.greets_above() { super::bar::greeting(st) } else { st.clock(minutes(st.now)) }
+}
 /// How high the bubbles beside this are.
 pub fn beside(st: &State, f: &Face) -> f32 {
     match f {
@@ -687,7 +697,7 @@ pub fn size(st: &State, sh: &Shared, f: &Face) -> (f32, f32) {
             let song = *tab == Tab::One(Activity::Music) && track(st).is_some();
             (core::TALL.0, PAD * 2.0 + HEAD + 8.0 + if song { SONG } else { DAY_TALL })
         }
-        Face::Rest => (sh.measure(&steady(&st.clock(minutes(st.now))), NAME, 600, None).0.ceil() + 34.0, 26.0),
+        Face::Rest => (sh.measure(&steady(&at_rest(st)), NAME, 600, None).0.ceil() + 34.0, 26.0),
         Face::Bubble(_) => (HIGH, HIGH),
         Face::Icons => (icons_width(st, sh, &in_pill(st, &c)).ceil(), LITTLE),
         Face::Ringing => (340.0, 72.0),
@@ -704,7 +714,7 @@ pub fn size(st: &State, sh: &Shared, f: &Face) -> (f32, f32) {
         Face::Grown => (CARD, letter_height(st, sh)),
         Face::Open(tab) => {
             let w = match tab {
-                Tab::One(Activity::Music) if track(st).is_some() => WIDE + LOUD,
+                Tab::One(Activity::Music) if track(st).is_some() => WIDE + LOUD + more(st, sh),
                 Tab::Day | Tab::One(Activity::Music | Activity::Events) => WIDE,
                 _ => CARD,
             };
@@ -712,6 +722,14 @@ pub fn size(st: &State, sh: &Shared, f: &Face) -> (f32, f32) {
             (w, PAD * 2.0 + head + inside(st, sh, *tab))
         }
     }
+}
+/// Utility: how much wider the card of the song is for its words. In steps, or it would move with every line.
+fn more(st: &State, sh: &Shared) -> f32 {
+    if !super::player::in_island(st) || st.notch.sample.is_some() {
+        return 0.0;
+    }
+    let room = WIDE - PAD * 2.0 - 328.0 - 18.0;
+    (((super::player::wants(st, sh) - room) / 60.0).ceil() * 60.0).clamp(0.0, 240.0)
 }
 /// How high the tall cards are below their first row.
 const SONG: f32 = 366.0;
@@ -727,9 +745,10 @@ pub fn radius(f: &Face) -> f32 {
         Face::Grown | Face::Open(_) => 28.0,
     }
 }
-/// The row with the small tabs is not worth its room for one of them.
+/// Whether the row with the small tabs is there. Something made up to be tried has no others.
 fn has_head(st: &State, tab: Tab) -> bool {
-    matches!(tab, Tab::Day | Tab::Notes | Tab::One(Activity::Music | Activity::Events)) || st.notch.places.tabs(tab.activity()).len() > 1
+    // The way to the song, to what came in and to today is always there, also while there is only a call or a download: issue 36.
+    st.notch.sample.is_none() || matches!(tab, Tab::Day | Tab::Notes | Tab::One(Activity::Music | Activity::Events)) || st.notch.places.tabs(tab.activity()).len() > 1
 }
 /// How high the card is without that row.
 fn inside(st: &State, sh: &Shared, tab: Tab) -> f32 {
@@ -896,7 +915,12 @@ fn one(ui: &mut Ui, i: &Item, x: f32, w: f32, h: f32) {
         ui.text(&i.name, a, NAME, 600, c.text);
     } else {
         ui.text(&i.name, rect(t.x, t.y, t.w, 17.0), NAME, 600, c.text);
-        ui.text(&i.line, rect(t.x, t.y + 16.0, t.w, 15.0), LINE, 400, i.tone.unwrap_or(c.dim));
+        let r = rect(t.x, t.y + 16.0, t.w, 15.0);
+        if i.wide {
+            super::player::small(ui, r, LINE, i.tone.unwrap_or(c.dim));
+        } else {
+            ui.text(&i.line, r, LINE, 400, i.tone.unwrap_or(c.dim));
+        }
     }
 }
 fn line_up(ui: &mut Ui, items: &[Item], says: bool) {
@@ -977,7 +1001,7 @@ pub fn draw(ui: &mut Ui, f: &Face) {
         }
         Face::Rest => {
             let a = ui.p.area();
-            ui.center(&st.clock(minutes(st.now)), rect(a.x, a.y - 1.0, a.w, a.h), NAME, 600, c.text);
+            ui.center(&at_rest(st), rect(a.x, a.y - 1.0, a.w, a.h), NAME, 600, c.text);
             ui.spot(a, tr("Motion island"), 10.0, Act::Notch(Do::Open(Tab::Day))).alt = Act::Open(What::Settings(Page::Notch));
         }
         Face::Pill => {
@@ -1056,6 +1080,10 @@ fn head(ui: &mut Ui, mut a: Rect, open: Tab) {
     let mut tabs: Vec<Tab> = st.notch.places.tabs(open.activity()).into_iter().filter(|t| *t != Activity::Events).map(Tab::One).collect();
     if !tabs.contains(&open) && open != Tab::Day && open != Tab::Notes && open != Tab::One(Activity::Events) {
         tabs.insert(0, open);
+    }
+    // A song that waits is not one of the things that go on, but one to go back to.
+    if track(st).is_some() && st.cfg.notch.shows(Activity::Music) && !tabs.contains(&Tab::One(Activity::Music)) {
+        tabs.push(Tab::One(Activity::Music));
     }
     // What came in before, as long as anybody reads notifications here.
     if st.cfg.reads_notifications() {
@@ -1178,8 +1206,8 @@ fn music(ui: &mut Ui, mut a: Rect) {
     }
     // Utility: the words of the song, in place of the days.
     let mut bar = a.cut_top(26.0);
-    let on = st.cfg.home.lyrics;
-    let act = [(super::player::LYRICS, tr("Lyrics"), Act::Set(Rc::new(|c| c.home.lyrics ^= true)), on), ('\u{E740}', tr("Large player with lyrics"), Act::Open(What::Player), false)];
+    let on = super::player::in_island(st);
+    let act = [(super::player::LYRICS, tr("Lyrics"), super::player::switch_island(st), on), ('\u{E740}', tr("Large player with lyrics"), Act::Open(What::Player), false)];
     for (gl, label, act, lit) in act.into_iter().rev() {
         let r = bar.cut_right(28.0).center(26.0, 26.0);
         if lit {
@@ -1201,7 +1229,7 @@ fn music_tall(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
     let Some(t) = track(st) else { return };
     let tint = tune(st, &c);
-    let on = st.cfg.home.lyrics && st.notch.sample.is_none();
+    let on = super::player::in_island(st) && st.notch.sample.is_none();
     let top = a.cut_top(a.w);
     if on {
         ui.p.fill_gradient(top, 16.0, &[(0.0, tint.alpha(0.30)), (1.0, tint.alpha(0.08))], false);
@@ -1217,7 +1245,7 @@ fn music_tall(ui: &mut Ui, mut a: Rect) {
     }
     a.cut_top(9.0);
     let mut names = a.cut_top(36.0);
-    let keys = [(super::player::LYRICS, tr("Lyrics"), Act::Set(Rc::new(|c| c.home.lyrics ^= true)), on), ('\u{E740}', tr("Large player with lyrics"), Act::Open(What::Player), false)];
+    let keys = [(super::player::LYRICS, tr("Lyrics"), super::player::switch_island(st), on), ('\u{E740}', tr("Large player with lyrics"), Act::Open(What::Player), false)];
     for (gl, label, act, lit) in keys.into_iter().rev() {
         let r = names.cut_right(27.0).center(26.0, 26.0);
         if lit {
@@ -1448,11 +1476,15 @@ fn voice(ui: &mut Ui, mut a: Rect) {
         ui.p.fill(rect(meter.x, meter.y, (meter.w * v.level as f32 / 20.0).clamp(6.0, meter.w), meter.h), 3.0, if mic == Mic::Talking { c.good } else { c.dim });
     }
     a.cut_top(10.0);
-    let (gl, label) = if v.muted { (g::MIC, tr("Unmute")) } else { (g::MIC_OFF, tr("Mute")) };
+    let (muted, deaf) = (matches!(mic, Mic::Muted | Mic::Deaf), mic == Mic::Deaf);
+    let (gl, label) = if muted { (g::MIC, tr("Unmute")) } else { (g::MIC_OFF, tr("Mute")) };
     keys(
         ui,
         a.cut_top(32.0),
-        vec![(Some(gl), label.into(), if v.muted { Kind::Primary } else { Kind::Normal }, Act::VoiceMute(!v.muted)), (None, tr("Open {}").replace("{}", v.name), Kind::Normal, Act::VoiceOpen)],
+        vec![
+            (Some(gl), label.into(), if muted { Kind::Primary } else { Kind::Normal }, Act::VoiceMute(!muted)),
+            (Some(g::HEADPHONES), if deaf { tr("Undeafen") } else { tr("Deafen") }.into(), if deaf { Kind::Primary } else { Kind::Normal }, Act::VoiceDeafen(!deaf)),
+            (None, tr("Open {}").replace("{}", v.name), Kind::Normal, Act::VoiceOpen)],
     );
 }
 fn timer(ui: &mut Ui, mut a: Rect) {
@@ -1714,10 +1746,14 @@ pub fn facts(st: &State, f: &Face) -> String {
             // The line cannot be seen there, and seconds and speeds in it would only make work.
             let line = if *f == Face::Icons { i.word.as_deref().unwrap_or_default() } else { &i.line };
             out += &format!("{pic}|{}|{line}|{:?}|{sign}|{:?};", i.name, i.tone, i.join);
+            if i.wide && *f != Face::Icons {
+                // Utility: the line of a song comes in.
+                out += &super::player::turned(st).to_string();
+            }
         }
     };
     match f {
-        Face::Rest => out += &st.clock(minutes(st.now)),
+        Face::Rest => out += &at_rest(st),
         Face::Bubble(a) => line(*a, false),
         Face::Pill | Face::Icons => st.notch.places.pill.iter().for_each(|a| line(*a, false)),
         Face::Moment => match moment(st, now) {
@@ -1745,7 +1781,7 @@ pub fn facts(st: &State, f: &Face) -> String {
                 )
             );
             if *f == Face::Open(Tab::One(Activity::Music)) {
-                out += &format!("{:?}", (st.cfg.home.lyrics, super::player::step(st), st.lyrics.as_ref().map(|l| (l.timed, l.lines.len()))));
+                out += &format!("{:?}", (super::player::in_island(st), super::player::step(st), st.lyrics.as_ref().map(|l| (l.timed, l.lines.len()))));
             }
             out += &format!("{:?}", track(st).map(|t| sound_of(st, &t.app).map_or((st.sound.volume, st.sound.muted), |s| (s.volume, s.muted))));
             out += &format!(

@@ -8,23 +8,21 @@ import { OverlayControls } from '../../overlay/OverlayControls';
 import { OverlayPreview } from '../../overlay/OverlayPreview';
 import { prettyHotkey } from '../../overlay/keys';
 import { useOverlaySettings } from '../../overlay/useOverlaySettings';
-import { AdminBanner } from '../drivers/AdminBanner';
 import { Button } from '../ui/Button';
 import { Skeleton } from '../ui/Display';
 import { GlassCard } from '../ui/GlassCard';
 import { Switch } from '../ui/Switch';
-import { STORE } from '../../lib/edition';
+import { CpuTemperatureHint } from './CpuTemperatureHint';
+import { FrameRights } from './FrameRights';
 
 /** Overlay settings inside the app: the same controls as the Alt+W panel. */
 export function OverlayPage() {
   const { settings, update, error } = useOverlaySettings();
   const snapshot = useMetricsStore((s) => s.latest);
   const [hotkeys, setHotkeys] = useState<string[]>([]);
-  const [elevated, setElevated] = useState(true);
 
   useEffect(() => {
     invoke<string[]>('overlay_hotkeys').then(setHotkeys).catch(() => {});
-    invoke<boolean>('app_is_elevated').then((value) => setElevated(value === true)).catch(() => {});
   }, []);
 
   if (!settings) {
@@ -35,16 +33,10 @@ export function OverlayPage() {
     );
   }
 
-  // Without admin rights the frame rate can still come from RivaTuner.
-  const fpsBlocked = !elevated && settings.enabled && settings.metrics.includes('fps') && snapshot?.frameRate?.state === 'unavailable';
-
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-      {fpsBlocked && (
-        <div className="xl:col-span-12">
-          <AdminBanner what="Windows only lets administrators count a game’s frames, so FPS shows N/A." rest={STORE ? 'It shows here while RivaTuner is running. Everything else in the overlay works without them.' : 'Everything else in the overlay works without them.'} />
-        </div>
-      )}
+      <FrameRights wanted={settings.enabled && settings.metrics.includes('fps')} counted={snapshot?.frameRate?.state !== 'unavailable'} />
+      {settings.enabled && settings.metrics.includes('cpuTemp') && snapshot?.cpu.temperatureC.state === 'unavailable' && <CpuTemperatureHint />}
       {error && (
         <p className="callout callout-bad text-[12.5px] text-text xl:col-span-12" role="alert">
           {error}

@@ -7,7 +7,7 @@ use smooth_compose::Align;
 use smooth_platform::tray::Pace;
 use smooth_core::agents::Phase;
 use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, Count, Detail, DiskShows, Form, Gauge, Island, NoteSize};
+use smooth_core::config::{Ai, Count, Detail, DiskShows, Form, Gauge, Island, NoteSize, TrayShows};
 use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::feeds::Sky;
 use smooth_core::i18n::{plural, span, tr, weekday_short};
@@ -190,6 +190,10 @@ fn detail(st: &State, i: Island) -> String {
         Island::Memory if s.mem_total > 0 => format!("{}, {}", percent(s.mem_used as f32 / s.mem_total as f32), bytes(s.mem_used)),
         Island::Cpu => percent(s.cpu),
         Island::Gpu => s.gpus.first().map_or(String::new(), |g| format!("{} {}", g.name, percent(g.load)).trim().into()),
+        Island::Heat => {
+            let of = |name: &str, t: Option<f32>| t.map(|t| format!("{name} {}", super::taskman::heat(st, t)));
+            [of(tr("Processor"), s.heat.map(|h| h.0)), of(tr("Graphics card"), s.gpus.first().and_then(|g| g.celsius))].into_iter().flatten().collect::<Vec<_>>().join(", ")
+        }
         Island::Disk => s.disks.first().map_or(String::new(), |d| match st.cfg.bar.disk {
             DiskShows::Free => format!("{}: {}", d.letter, tr("{} free").replace("{}", &bytes(d.free))),
             DiskShows::Activity => format!("{}: {}", d.letter, tr("{} active").replace("{}", &percent(d.busy))),
@@ -403,8 +407,10 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::Memory => w("Memory"),
         Island::Cpu => w("Processor"),
         Island::Gpu => w("Graphics card"),
+        Island::Heat => w("Temperature"),
         Island::Disk => w("Disks"),
         Island::Network => w("Network"),
+        Island::TaskManager if st.cfg.general.their_taskman => Some((tr("Task Manager").to_string(), st.taskman())),
         Island::TaskManager => w("Task Manager"),
         Island::Batteries => w("Device batteries"),
         Island::Voice => st.voice.as_ref().and_then(|_| w("Voice chat")),
@@ -434,6 +440,21 @@ pub fn lately(past: Option<&std::collections::VecDeque<f32>>, n: usize) -> Vec<f
     std::iter::repeat_n(0.0, n - there).chain(last).collect()
 }
 /// Utility: a graphics card with its fan. The typefaces of Windows have no picture of one.
+/// Utility: a thermometer.
+pub(super) fn heat_sign(ui: &mut Ui, r: Rect, col: Color) {
+    let r = r.center(10.0, 17.0);
+    ui.p.stroke(rect(r.cx() - 2.4, r.y + 0.5, 4.8, 11.5), 2.4, 1.2, col);
+    ui.p.circle(r.cx(), r.bottom() - 3.8, 3.8, col);
+    ui.p.fill(rect(r.cx() - 0.7, r.y + 5.0, 1.4, 8.0), 0.7, col);
+}
+/// Utility: what is hot enough to be looked at.
+pub(super) fn heat_colour(c: &smooth_core::color::Palette, celsius: Option<f32>) -> Color {
+    match celsius {
+        Some(t) if t >= 90.0 => c.bad,
+        Some(t) if t >= 80.0 => c.warn,
+        _ => c.text,
+    }
+}
 fn card_sign(ui: &mut Ui, r: Rect, col: Color) {
     let r = r.center(18.0, 13.0);
     ui.p.fill(rect(r.x, r.y - 0.5, 1.4, r.h + 1.5), 0.7, col);
@@ -537,19 +558,75 @@ fn pinned_tray(st: &State) -> impl Iterator<Item = usize> + '_ {
     st.cfg.bar.tray_pins.iter().filter_map(|key| st.tray.iter().position(|t| t.available() && t.pin_key == *key))
 }
 
+/// Utility: as many of the pinned ones as the bar shows, and whether there are more.
+fn tray_shown(st: &State, ctx: Ctx) -> (Vec<usize>, usize) {
+    let mut pins: Vec<_> = pinned_tray(st).collect();
+    let (all, slots) = (pins.len(), ((ctx.w * 0.18 / 32.0) as usize).max(2));
+    let arrow = st.cfg.bar.tray_shows == TrayShows::Arrow;
+    if all > slots {
+        // The arrow has a place of its own.
+        pins.truncate(if arrow { slots } else { slots - 1 });
+    }
+    (pins, all)
+}
+/// Utility: what the panel of the tray shows: all of them, or those that are not on the bar.
+pub fn tray_others(st: &State, ctx: Ctx) -> Vec<usize> {
+    let all = super::quick::tray(st);
+    if st.cfg.bar.tray_shows != TrayShows::Arrow || ctx.tray_small {
+        return all;
+    }
+    let shown = tray_shown(st, ctx).0;
+    all.into_iter().filter(|i| !shown.contains(i)).collect()
+}
+/// Utility: a dot beside the arrow while the program of an icon that is not on the bar has said something.
+fn tray_dot(ui: &mut Ui, st: &State, ctx: Ctx, x: f32, y: f32) {
+    if !st.tray_calls.is_empty() && tray_others(st, ctx).iter().any(|i| st.tray_calls.contains(&st.tray[*i].pin_key)) {
+        ui.p.circle(x, y, 3.0, ui.c.accent);
+    }
+}
 fn tray(f: &mut Flow, st: &State, ctx: Ctx) {
     let pins: Vec<_> = pinned_tray(st).collect();
-    if pins.is_empty() {
+    // Utility: all of them in one pill, because somebody wants it so or because there is no room for more.
+    let all = super::quick::tray(st).len();
+    if st.cfg.bar.tray_shows == TrayShows::Pill && all > 0 || ctx.tray_small && !pins.is_empty() {
+        let (c, n) = (f.c, all.to_string());
+        let under = f.ui.as_ref().map_or(0, |ui| ui.out.spots.len());
+        f.gap(12.0);
+        f.icon(g::UP, 11.0, c.dim);
+        f.gap(6.0);
+        f.text(&n, 13.0, 600, c.text);
+        f.gap(12.0);
+        let (w, h) = (f.x, f.h);
+        if let Some(ui) = &mut f.ui {
+            tray_dot(ui, st, ctx, 23.0, h / 2.0 - 7.0);
+            ui.spot(rect(4.0, 4.0, w - 8.0, h - 8.0), tr("In the background"), 14.0, Act::Toggle(What::Widget(Island::Tray))).detail = n;
+            let whole = ui.out.spots.pop().expect("just added");
+            ui.out.spots.insert(under, whole);
+        }
         return;
     }
-    let slots = ((ctx.w * 0.18 / 32.0) as usize).max(2);
-    let visible = if pins.len() > slots { slots - 1 } else { pins.len() };
+    let arrow = st.cfg.bar.tray_shows == TrayShows::Arrow && !tray_others(st, ctx).is_empty();
+    if pins.is_empty() && !arrow {
+        return;
+    }
+    let (shown, _) = tray_shown(st, ctx);
+    let visible = shown.len();
     f.gap(5.0);
-    for &i in &pins[..visible] {
+    for &i in &shown {
         f.space(1.0);
         f.add(32.0, |ui, r| super::quick::tray_icon(ui, i, r.center(32.0, 32.0)));
     }
-    if visible < pins.len() {
+    if arrow {
+        // As on the taskbar of Windows. Issue 46.
+        f.space(1.0);
+        f.add(28.0, |ui, r| {
+            let q = r.center(28.0, 32.0);
+            ui.p.icon(g::UP, q, 11.0, ui.c.dim);
+            tray_dot(ui, st, ctx, q.cx() + 7.0, q.cy() - 7.0);
+            let s = ui.spot(q, tr("In the background"), 11.0, Act::Toggle(What::Widget(Island::Tray)));
+            s.tip = Some(tr("In the background").into());
+        });
+    } else if visible < pins.len() {
         f.space(1.0);
         f.add(36.0, |ui, r| {
             let q = r.center(36.0, 32.0);
@@ -569,6 +646,18 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
         Island::Tray => return tray(f, st, ctx),
         Island::Downloads => return downloads(f, st),
         Island::ShowDesktop => return f.add(H, |ui, r| ui.p.icon(g::SCREEN, r, 18.0, c.text)),
+        Island::Status if st.greets_on_bar() => {
+            f.gap(18.0);
+            f.add(8.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.5, c.accent));
+            f.gap(9.0);
+            f.text(&greeting(st), 13.5, 600, c.text);
+            f.gap(20.0);
+            let (w, h) = (f.x, f.h);
+            if let Some(ui) = &mut f.ui {
+                ui.spot(rect(4.0, 4.0, w - 8.0, h - 8.0), tr("Home"), 16.0, Act::Toggle(st.day())).alt = Act::Open(What::Menu(Menu::Bar));
+            }
+            return;
+        }
         Island::Status => {
             f.gap(6.0);
             let (first, round) = (f.x, f.form.corners);
@@ -607,6 +696,11 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 // Each icon answers for itself when pointed at, rather than all of them answering at once. Beside the glyph the
                 // bare value is plain enough, so none of them says its own name over again. A click opens its own page, and what is
                 // around them all of quick settings.
+                let whole = |page: Quick| match page {
+                    Quick::Wifi if st.cfg.bar.net_opens_all => Quick::Main,
+                    Quick::Sound if st.cfg.bar.sound_opens_all => Quick::Main,
+                    page => page,
+                };
                 let part = |f: &mut Flow, label: &str, page: Quick, says: String, draw: &mut dyn FnMut(&mut Flow)| {
                     // As much room before it as behind it, so that what lights up lies around its middle.
                     if f.x > start {
@@ -616,7 +710,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     draw(f);
                     let r = rect(from - APART / 2.0, 4.0, f.x - from + APART, f.h - 8.0);
                     if let Some(ui) = &mut f.ui {
-                        let s = ui.spot(r, label, 14.0 * round, Act::Toggle(What::Quick(page)));
+                        let s = ui.spot(r, label, 14.0 * round, Act::Toggle(What::Quick(whole(page))));
                         s.alt = Act::Open(What::Menu(Menu::Bar));
                         s.tip = Some(says.clone());
                         s.detail = says;
@@ -742,6 +836,23 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                 let past = card.map(|g| st.graphics.of(g.id));
                 ui.p.chart(rect(r.x, 11.0, r.w, r.h - 22.0), &lately(past, 24), 1.6, load_color(&c, v), true);
             });
+        }
+        // Utility: the processor beside a thermometer, the graphics card beside its sign. Whoever says nothing is not there.
+        Island::Heat => {
+            let (cpu, card) = (st.stats.heat.map(|h| h.0), st.stats.gpus.first().and_then(|g| g.celsius));
+            f.add(12.0, |ui, r| heat_sign(ui, r, c.dim));
+            f.gap(6.0);
+            if cpu.is_some() || card.is_none() {
+                f.sized(&cpu.map_or("–".into(), |t| super::taskman::degrees(st, t)), "88°", 13.0, 600, heat_colour(&c, cpu));
+            }
+            if let Some(t) = card {
+                if cpu.is_some() {
+                    f.gap(9.0);
+                }
+                f.add(19.0, |ui, r| card_sign(ui, r, c.dim));
+                f.gap(6.0);
+                f.sized(&super::taskman::degrees(st, t), "88°", 13.0, 600, heat_colour(&c, card));
+            }
         }
         Island::Disk => {
             let d = st.stats.disks.first().cloned().unwrap_or_default();
@@ -1320,7 +1431,7 @@ mod tests {
             CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })
         };
         let gfx = smooth_compose::Gfx::new().unwrap();
-        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
         let mut out = crate::ui::Out::default();
         let (w, h) = size(&st, &gfx.shared, ctx, Island::Status);
         gfx.offscreen(w.ceil() as u32, h as u32, 1.0, |p| {
@@ -1348,7 +1459,7 @@ mod tests {
             CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })
         };
         let gfx = smooth_compose::Gfx::new().unwrap();
-        let ctx = Ctx { apps: 5, monitor: 1, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { tray_small: false, apps: 5, monitor: 1, w: 1920.0, h: 1080.0 };
         let painted = |st: &State, i: Island| {
             let (w, h) = size(st, &gfx.shared, ctx, i);
             let mut out = crate::ui::Out::default();
@@ -1390,7 +1501,7 @@ mod tests {
         use super::*;
         let mut st = crate::render::demo(true, None, None);
         let sh = smooth_compose::Gfx::fonts().unwrap();
-        let ctx = Ctx { apps: 5, monitor: 1, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { tray_small: false, apps: 5, monitor: 1, w: 1920.0, h: 1080.0 };
         let wide = |st: &State| size(st, &sh, ctx, Island::Status).0;
         st.cfg.bar.show_weather = false;
         st.cfg.bar.show_quick = false;

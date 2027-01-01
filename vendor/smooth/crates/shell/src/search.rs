@@ -1,6 +1,7 @@
 //! What typing in Start finds.
 use crate::state::*;
 use crate::ui::g;
+#[cfg(test)]
 use smooth_core::config::Island;
 use smooth_core::i18n::tr;
 use smooth_core::removal::Remove;
@@ -67,7 +68,7 @@ pub fn with_app(st: &State, id: &str) -> [Vec<(char, &'static str, Act)>; 3] {
     if !id.starts_with("steam:") {
         run.push((g::SHIELD, tr("Run as administrator"), Act::Admin(id.into())));
     }
-    if is_task_manager(st, id) {
+    if is_task_manager(st, id) && !st.cfg.general.their_taskman {
         run.push((g::WINDOW, tr("Open the original"), Act::Url("taskmgr.exe".into())));
     }
     run.extend(place(st, id));
@@ -150,7 +151,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         ("Screenshot", g::PICTURE, Act::Url("ms-screenclip:".into())),
         ("Clipboard", g::STASH, Act::Open(What::Clips)),
         ("Colour picker", g::PICKER, Act::ColorPicker),
-        ("Task Manager", g::SPEED, Act::Open(What::Widget(Island::TaskManager))),
+        ("Task Manager", g::SPEED, st.taskman()),
         ("Weather", g::SUN, Act::Open(What::Weather)),
         ("Now playing", crate::views::player::LYRICS, Act::Open(What::Player)),
     ];

@@ -277,7 +277,7 @@ impl Pane {
             Ok(Pane {
                 m: m.clone(),
                 k,
-                ctx: Ctx { apps: 0, monitor: m.id, w: w as f32 / k, h: h as f32 / k },
+                ctx: Ctx { tray_small: false, apps: 0, monitor: m.id, w: w as f32 / k, h: h as f32 / k },
                 at,
                 berth,
                 floats,

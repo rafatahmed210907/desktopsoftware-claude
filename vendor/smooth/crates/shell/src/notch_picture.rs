@@ -323,7 +323,7 @@ fn paint(gfx: &Rc<Gfx>, st: &mut State, face: Face, scale: f32, ground: bool) ->
         all.iter_mut().for_each(|a| a.1.x -= left);
     }
     let h = all.iter().map(|a| a.1.bottom()).fold(0.0, f32::max) + if ground { BELOW } else { 0.0 };
-    let ctx = Ctx { apps: 0, monitor: 1, w: WIDE, h: 400.0 };
+    let ctx = Ctx { tray_small: false, apps: 0, monitor: 1, w: WIDE, h: 400.0 };
     let (pw, ph) = ((w * scale).ceil() as u32, (h * scale).ceil() as u32);
     let bgra = gfx.offscreen(pw, ph, scale, |p| {
         if ground {

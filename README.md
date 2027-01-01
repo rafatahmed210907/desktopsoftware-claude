@@ -97,8 +97,9 @@ marked with *GitHub only* is not in the [Microsoft Store version](#microsoft-sto
   history kept on your PC.
 - **Overlay**: on the monitors you choose, or the one your mouse is on: live FPS, GPU and CPU names, usage, temperatures, clocks,
   power, fan, VRAM, RAM, disk and network on top of games and apps,
-  click-through. FPS needs administrator rights and never touches the game;
-  CPU temperature comes from MSI Afterburner where Windows doesn't have it.
+  click-through. FPS needs one permission from you, once, and never touches the game;
+  CPU temperature comes from MSI Afterburner, Core Temp or HWiNFO while one of
+  them runs, because Windows doesn't tell it on most PCs.
   Stacked, linear or double layout anywhere on screen. Press **Alt+W** (or
   any shortcut you record) to open its controls from the left edge.
 - **Keyboard**: the keys you choose and the mouse, side buttons included, on
@@ -140,6 +141,7 @@ marked with *GitHub only* is not in the [Microsoft Store version](#microsoft-sto
 - **Make each widget look the way you want**: click it in the editor and set its size, padding,
   spacing and corner radius with sliders. You see it while you slide.
 - Quick settings you arrange as on a phone: drag the tiles, make them large, take some away.
+- A temperature widget, and every widget at the left, in the middle or at the right, as you like.
 - Scroll anywhere on the bar to change the volume, and middle-click its icon to mute.
 - Badges on the icons for unread messages, a line for how far a copy is, and a ring around
   your browser that fills with a download.
@@ -267,7 +269,7 @@ That version runs without administrator rights and does not offer programs of ot
 | **Debloat**, startup apps, services, visual effects | Yes | **No** |
 | **Driver Updater**: drivers, program updates, game components, fix tools | Yes | **No** |
 | Repair system files, check and optimize drives, hibernation, wake-up tasks | Yes | **No** |
-| FPS in the overlay | As administrator, or from RivaTuner | Only while RivaTuner is running |
+| FPS in the overlay | With one permission you give once, or as administrator | With one permission you give once: the Overlay page shows how |
 | Signed | Not yet, so scanners may warn | By Microsoft |
 | New versions | First, through Utility Updater | A little later, through the Store, so the newest features can be missing there for a while |
 
@@ -294,8 +296,9 @@ System tools should be careful. These rules apply to every feature:
 - No telemetry leaves the PC. The network is used for the update check and, in
   Driver Updater, to ask Microsoft, NVIDIA, AMD, Intel and makers of mice and
   controllers for the newest versions. Which programs you have is compared on the
-  PC and never sent. Weather, calendars, GitHub activity and lyrics in the widgets use the
-  internet once you switch them on.
+  PC and never sent. Weather, calendars and GitHub activity in the widgets use the
+  internet once you switch them on. Lyrics are on from the start: while they can be seen, the
+  title and artist of what plays go to lrclib.net. One switch turns them off.
 
 ## Privacy
 

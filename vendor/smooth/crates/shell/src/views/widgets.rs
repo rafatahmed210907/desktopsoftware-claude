@@ -9,29 +9,101 @@ use smooth_core::i18n::{capital, plural, span, tr, weekday, weekday_short};
 use smooth_core::stats::By;
 use smooth_core::usage::{seats, Plan, Window};
 use smooth_core::{rect, Rect};
+use smooth_platform::heat::Source;
 use smooth_platform::media::{Button, Cmd, Player};
 use smooth_platform::wins::Win;
 
 const PAD: f32 = 18.0;
 const TOP: usize = 6;
 const TRANSPORT: f32 = 44.0;
-/// One window among those of an app.
-pub const PREVIEW: (f32, f32) = (230.0, 170.0);
+/// Utility: the picture of a window is never larger than this, and keeps the shape of the window.
+const SHOT: (f32, f32) = (320.0, 200.0);
+/// Utility: what its card has around it: at the sides and below, and above for the name. That needs some room, too.
+const AROUND: f32 = 6.0;
+const NAME: f32 = 28.0;
+const NAMED: f32 = 150.0;
+/// Utility: between the cards, and around all of them.
+const BETWEEN: f32 = 4.0;
+const MARGIN: f32 = 8.0;
+
+/// Utility: one window among those of an app, with `k` of the largest size.
+fn card((w, h): (f32, f32), k: f32) -> (f32, f32) {
+    let s = (SHOT.0 * k / w.max(1.0)).min(SHOT.1 * k / h.max(1.0)).min(1.0);
+    ((w * s).max(NAMED * k.max(0.8)) + 2.0 * AROUND, (h * s).max(40.0) + NAME + AROUND)
+}
+/// Utility: all of them in rows, in the middle and standing on the same line, smaller if there are many. And how large that is.
+fn rows(shapes: &[(f32, f32)], wide: f32, high: f32) -> (Vec<Rect>, (f32, f32)) {
+    /// The cards of one row, how wide they are together, and how tall the tallest is.
+    type Row = (Vec<(f32, f32)>, f32, f32);
+    let mut k = 1.0;
+    loop {
+        let mut lines: Vec<Row> = vec![];
+        for c in shapes.iter().map(|s| card(*s, k)) {
+            match lines.last_mut().filter(|l| l.1 + BETWEEN + c.0 <= wide) {
+                Some(l) => {
+                    l.1 += BETWEEN + c.0;
+                    l.2 = l.2.max(c.1);
+                    l.0.push(c);
+                }
+                None => lines.push((vec![c], c.0, c.1)),
+            }
+        }
+        let w = lines.iter().fold(0.0f32, |w, l| w.max(l.1));
+        let h = lines.iter().map(|l| l.2 + BETWEEN).sum::<f32>() - BETWEEN;
+        if h > high && k > 0.35 {
+            k -= 0.05;
+            continue;
+        }
+        let (mut out, mut y) = (vec![], 0.0);
+        for (cards, all, tall) in lines {
+            let mut x = (w - all) / 2.0;
+            for (cw, ch) in cards {
+                out.push(rect(x, y + tall - ch, cw, ch));
+                x += cw + BETWEEN;
+            }
+            y += tall + BETWEEN;
+        }
+        return (out, (w, h.max(0.0)));
+    }
+}
+fn shape(st: &State, w: isize) -> (f32, f32) {
+    st.shapes.get(&w).copied().unwrap_or((1280.0, 800.0))
+}
+/// Utility: one of them alone, as it is carried somewhere.
+pub fn carried(st: &State, w: isize) -> (f32, f32) {
+    card(shape(st, w), 1.0)
+}
+/// Utility: the windows of an app, laid out for this screen. `less`: what else needs room in the panel.
+fn laid(st: &State, ctx: Ctx, id: &str, less: f32) -> (Vec<Rect>, (f32, f32)) {
+    let shapes: Vec<_> = st.windows_on(id, ctx.monitor).iter().map(|w| shape(st, w.hwnd)).collect();
+    rows(&shapes, (ctx.w - 120.0).min(1320.0), ctx.h - 90.0 - 2.0 * MARGIN - less)
+}
+/// Utility: the apps in "More apps", and how large the part with their icons is.
+fn more(st: &State, ctx: Ctx) -> (Vec<smooth_core::tasks::Task>, (f32, f32)) {
+    let mut all = st.tasks_on(ctx.monitor);
+    let rest = all.split_off(ctx.apps.min(all.len()));
+    let n = rest.len().max(1);
+    (rest, (n.min(5) as f32 * 84.0 + 24.0, n.div_ceil(5) as f32 * 86.0 + 24.0))
+}
+/// Utility: whose windows are shown there. Only while it has some, and is still there.
+fn looked_at<'a>(st: &'a State, rest: &[smooth_core::tasks::Task]) -> Option<&'a str> {
+    st.more.as_deref().filter(|id| rest.iter().any(|t| t.id == *id && !t.windows.is_empty()))
+}
 
 pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
     let max = ctx.h - 90.0;
     match w {
         What::Weather => (400.0, 376.0),
         What::Windows(id) => {
-            let n = st.windows_on(id, ctx.monitor).len().max(1);
-            let cols = n.min(4) as f32;
             let keys = if preview_player(st, id).is_some() { TRANSPORT } else { 0.0 };
-            (cols * 236.0 + 20.0, (n.div_ceil(4) as f32 * 176.0 + 20.0 + keys).min(max))
+            let (w, h) = laid(st, ctx, id, keys).1;
+            (w.max(NAMED) + 2.0 * MARGIN, (h + 2.0 * MARGIN + keys).min(max))
         }
         What::Widget(i) => match i {
             Island::Memory | Island::Cpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 34.0 + TOP as f32 * 38.0),
             Island::Gpu => (340.0, PAD * 2.0 + 30.0 + 92.0 + 30.0 + 34.0 + TOP as f32 * 38.0),
             Island::TaskManager => (super::taskman::SIZE.0.min(ctx.w - 24.0), super::taskman::SIZE.1.min(max)),
+            Island::Heat => (340.0, PAD * 2.0 + 30.0 + (2 + st.stats.warm.len()) as f32 * 54.0 + if st.stats.heat.is_none_or(|h| h.1 == Source::Zone) { 44.0 } else { 0.0 }),
             Island::Network => (340.0, PAD * 2.0 + 30.0 + 150.0 + 66.0),
             Island::Disk => (330.0, PAD * 2.0 + 34.0 + st.stats.disks.len().max(1) as f32 * 72.0 + 40.0),
             Island::Ai => (404.0, (PAD * 2.0 + 34.0 + if plans(st).next().is_none() { 210.0 } else { plans_height(st) - 10.0 }).min(max).min(620.0)),
@@ -39,13 +111,17 @@ pub fn size(st: &State, ctx: Ctx, w: &What) -> (f32, f32) {
             Island::Downloads => super::downloads::size(st, max),
             Island::Steam => super::steam::size(st, max),
             Island::Batteries => (340.0, PAD * 2.0 + 34.0 + if st.devices.is_empty() { 96.0 } else { (st.devices.len() as f32 * 54.0).min(max - 90.0) }),
-            Island::Voice => (300.0, PAD * 2.0 + 44.0 + 22.0 + if st.voice.as_ref().is_some_and(|c| c.volume.is_some()) { 44.0 } else { 0.0 } + 34.0 * 2.0 + 8.0 + 24.0),
+            Island::Voice => (300.0, PAD * 2.0 + 44.0 + 22.0 + if st.voice.as_ref().is_some_and(|c| c.volume.is_some()) { 44.0 } else { 0.0 } + 34.0 * 3.0 + 8.0 * 3.0),
+            Island::Tray => super::quick::tray_size(st, ctx),
             Island::Find => (FIND_W.min(ctx.w - 24.0), find_height(st).min(max)),
             Island::ScreenTime => (350.0, PAD * 2.0 + 40.0 + 60.0 + 118.0 + 8.0 + 6.0 * 38.0),
             Island::Wallpaper => (440.0, 460.0f32.min(max)),
             Island::Apps => {
-                let n = st.tasks_on(ctx.monitor).len().saturating_sub(ctx.apps).max(1);
-                (n.min(5) as f32 * 84.0 + 24.0, (n.div_ceil(5) as f32 * 86.0 + 24.0).min(max))
+                let (rest, (w, h)) = more(st, ctx);
+                // As wide as the widest of them needs it, or the icons would move away from the pointer.
+                let wide = rest.iter().filter(|t| !t.windows.is_empty()).map(|t| laid(st, ctx, &t.id, h).1 .0 + 2.0 * MARGIN).fold(w, f32::max);
+                let pictures = looked_at(st, &rest).map_or(0.0, |id| laid(st, ctx, id, h).1 .1 + MARGIN);
+                (wide, (h + pictures).min(max))
             }
             _ => (300.0, 200.0),
         },
@@ -123,6 +199,37 @@ pub fn draw(ui: &mut Ui, w: &What) {
             a.cut_top(10.0);
             top(ui, a, By::Gpu);
         }
+        // Utility: everything that says how warm it is.
+        Island::Heat => {
+            title(ui, &mut a, tr("Temperature"), "");
+            let s = &st.stats;
+            let card = s.gpus.first();
+            let mut all = vec![(tr("Processor").to_string(), s.heat.map(|h| h.0)), (card.map_or(tr("Graphics card").into(), |g| g.name.clone()), card.and_then(|g| g.celsius))];
+            all.extend(s.warm.iter().map(|(name, t)| (format!("{} {name}", tr("Disk")), Some(*t))));
+            for (name, t) in all {
+                let r = a.cut_top(54.0).inset(0.0, 3.0);
+                ui.card(r);
+                let r = r.inset(14.0, 0.0);
+                let ink = super::bar::heat_colour(&c, t);
+                let line = rect(r.x, r.cy() - 16.0, r.w, 20.0);
+                ui.right(&t.map_or("–".into(), |t| super::taskman::heat(st, t)), line, 14.0, 600, ink);
+                ui.text(&name, rect(line.x, line.y, line.w - 64.0, line.h), 12.5, 400, c.dim);
+                let b = rect(r.x, r.cy() + 9.0, r.w, 5.0);
+                ui.p.fill(b, 2.5, c.track);
+                if let Some(t) = t {
+                    // From a room to what none of them stands.
+                    let v = ((t - 20.0) / 80.0).clamp(0.02, 1.0);
+                    ui.p.fill(rect(b.x, b.y, (b.w * v).max(5.0), b.h), 2.5, if t >= 80.0 { ink } else { c.accent });
+                }
+            }
+            a.cut_top(6.0);
+            let said = match s.heat {
+                None => tr("Windows doesn't tell how warm this processor is. It shows here while MSI Afterburner, Core Temp or HWiNFO runs."),
+                Some((_, Source::Zone)) => tr("Measured for the whole computer. MSI Afterburner knows the processor itself."),
+                _ => "",
+            };
+            ui.p.text(said, a, smooth_compose::TextStyle { size: 11.5, weight: 400, align: smooth_compose::Align::Left, color: c.faint, wrap: true });
+        }
         Island::Network => {
             title(ui, &mut a, tr("Network"), if st.net.name.is_empty() { tr("Not connected") } else { &st.net.name });
             let r = a.cut_top(138.0);
@@ -170,6 +277,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         Island::Batteries => batteries(ui, a),
         Island::Voice => voice(ui, a),
         Island::Find => find(ui, a),
+        Island::Tray => super::quick::tray_panel(ui),
         Island::Wallpaper => {
             title(ui, &mut a, tr("Wallpaper"), "");
             a.cut_top(4.0);
@@ -179,10 +287,20 @@ pub fn draw(ui: &mut Ui, w: &What) {
             ui.out.body = Some((a, st.wallpapers.len().div_ceil(3) as f32 * 88.0));
         }
         Island::Apps => {
-            let tasks = st.tasks_on(ui.ctx.monitor);
-            let rest = &tasks[ui.ctx.apps.min(tasks.len())..];
+            let (rest, (w, h)) = more(st, ui.ctx);
+            let all = ui.p.area();
+            // The icons stay beside the bar, and the pictures come on their other side.
+            let below = st.cfg.bar.edge == smooth_core::config::Edge::Bottom;
+            let (left, top) = (((all.w - w) / 2.0).max(0.0), if below { all.h - h } else { 0.0 });
+            if let Some(id) = looked_at(st, &rest) {
+                let (cards, (pw, _)) = laid(st, ui.ctx, id, h);
+                let (x, y) = ((all.w - pw) / 2.0, if below { MARGIN } else { h });
+                for (w, r) in st.windows_on(id, ui.ctx.monitor).into_iter().zip(cards) {
+                    window_card(ui, w, r.offset(x, y), None);
+                }
+            }
             for (n, t) in rest.iter().enumerate() {
-                let r = rect(12.0 + (n % 5) as f32 * 84.0, 12.0 + (n / 5) as f32 * 86.0, 84.0, 86.0).inset(2.0, 2.0);
+                let r = rect(left + 12.0 + (n % 5) as f32 * 84.0, top + 12.0 + (n / 5) as f32 * 86.0, 84.0, 86.0).inset(2.0, 2.0);
                 let name = st.app_name(&t.id);
                 let s = ui.spot(r, &name, 14.0, Act::App(t.id.clone()));
                 s.alt = Act::Open(What::Menu(Menu::App(t.id.clone())));
@@ -556,7 +674,7 @@ fn preview_player<'a>(st: &'a State, id: &str) -> Option<&'a Player> {
 
 /// All windows of one app, as live pictures.
 fn app_windows(ui: &mut Ui, id: &str) {
-    let (st, c) = (ui.st, ui.c);
+    let st = ui.st;
     let list = st.windows_on(id, ui.ctx.monitor);
     let mut area = ui.p.area();
     let player = preview_player(st, id);
@@ -566,34 +684,42 @@ fn app_windows(ui: &mut Ui, id: &str) {
         let toggle = if p.playing { Button::Pause } else { Button::Play };
         super::home::transport_keys(ui, keys, p.playing, p.can_prev.then(|| cmd(Button::Previous)), p.can_play_pause.then(|| cmd(toggle)), p.can_next.then(|| cmd(Button::Next)));
     }
-    let rows = list.len().div_ceil(4).max(1);
-    let step = ((area.h - 20.0) / rows as f32).min(176.0);
-    for (n, w) in list.iter().enumerate() {
-        let r = rect(13.0 + (n % 4) as f32 * 236.0, 13.0 + (n / 4) as f32 * step, PREVIEW.0, step - 6.0);
-        let on = w.hwnd == st.active;
-        if on {
-            ui.p.fill(r, 15.0, c.accent.alpha(0.18));
-        }
-        ui.spot(r, &w.title, 15.0, Act::Window(w.hwnd)).role = Role::Radio(on);
-        preview(ui, w, r, true, player);
+    let keys = if player.is_some() { TRANSPORT } else { 0.0 };
+    let (cards, (w, _)) = laid(st, ui.ctx, id, keys);
+    let x = (area.w - w) / 2.0;
+    for (w, r) in list.into_iter().zip(cards) {
+        window_card(ui, w, r.offset(x, MARGIN), player);
     }
+}
+/// Utility: a window to click on.
+fn window_card(ui: &mut Ui, w: &Win, r: Rect, player: Option<&Player>) {
+    let on = w.hwnd == ui.st.active;
+    if on {
+        ui.p.fill(r, 13.0, ui.c.accent.alpha(0.18));
+    }
+    ui.spot(r, &w.title, 13.0, Act::Window(w.hwnd)).role = Role::Radio(on);
+    preview(ui, w, r, true, player);
 }
 /// The name of a window and what it looks like now. `closes`: with a button for that.
 fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool, player: Option<&Player>) {
-    let mut h = rect(r.x + 10.0, r.y + 4.0, r.w - 14.0, 28.0);
-    let x = h.cut_right(26.0);
+    let mut h = rect(r.x + AROUND + 3.0, r.y, r.w - 2.0 * AROUND, NAME);
+    let x = h.cut_right(24.0);
     if closes {
         ui.icon_button(x.center(24.0, 24.0), g::CLOSE, &format!("{} {}", tr("Close"), w.title), Act::CloseWindow(w.hwnd));
     }
     ui.text(&w.title, h, 12.0, 400, ui.c.text);
-    let shot = rect(r.x + 8.0, r.y + 34.0, r.w - 16.0, r.h - 42.0);
+    let shot = rect(r.x + AROUND, r.y + NAME, r.w - 2.0 * AROUND, r.h - NAME - AROUND);
     if shot.h <= 0.0 {
         return;
     }
     ui.p.fill(shot, 9.0, ui.c.card);
+    // Utility: the window manager keeps the last picture of a minimised one. It covers what is painted here, which is only seen
+    // for one that was never open.
+    ui.out.thumbs.push((w.hwnd, shot));
     if !w.minimized {
-        ui.out.thumbs.push((w.hwnd, shot));
-    } else if let Some(id) = ui.st.owner.get(&w.hwnd) {
+        return;
+    }
+    if let Some(id) = ui.st.owner.get(&w.hwnd) {
         if let (Some(p), Some(t), Some(cover)) = (player, &ui.st.track, &ui.st.cover) {
             if shot.h > 24.0 && p.app.eq_ignore_ascii_case(&t.app) {
                 let side = (shot.h - 16.0).min(104.0);
@@ -678,10 +804,13 @@ fn voice(ui: &mut Ui, mut a: Rect) {
         ui.slider(a.cut_top(36.0), v, Some(g::SPEAKER), tr("Volume"), Slide::Voice);
     }
     a.cut_top(10.0);
-    let (glyph, label) = if call.muted { (g::MIC, tr("Unmute microphone")) } else { (g::MIC_OFF, tr("Mute microphone")) };
-    ui.button(a.cut_top(34.0), Some(glyph), label, if call.muted { Kind::Primary } else { Kind::Normal }, Act::VoiceMute(!call.muted));
-    ui.center(tr("In Windows, for every program"), a.cut_top(20.0), 11.5, 400, c.faint);
-    a.cut_top(4.0);
+    let (muted, deaf) = (matches!(mic, Mic::Muted | Mic::Deaf), mic == Mic::Deaf);
+    let (glyph, label) = if muted { (g::MIC, tr("Unmute microphone")) } else { (g::MIC_OFF, tr("Mute microphone")) };
+    ui.button(a.cut_top(34.0), Some(glyph), label, if muted { Kind::Primary } else { Kind::Normal }, Act::VoiceMute(!muted));
+    a.cut_top(8.0);
+    let label = if deaf { tr("Undeafen") } else { tr("Deafen") };
+    ui.button(a.cut_top(34.0), Some(g::HEADPHONES), label, if deaf { Kind::Primary } else { Kind::Normal }, Act::VoiceDeafen(!deaf));
+    a.cut_top(8.0);
     ui.button(a.cut_top(34.0), None, &tr("Open {}").replace("{}", call.name), Kind::Normal, Act::VoiceOpen);
 }
 
@@ -790,6 +919,7 @@ fn which_browser(ui: &mut Ui, mut a: Rect) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use smooth_core::tasks::Task;
 
     fn example() -> State {
         let mut st = State::new(Default::default(), smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
@@ -842,15 +972,70 @@ mod tests {
     }
 
     #[test]
+    fn windows_keep_their_shape_and_stay_on_the_screen() {
+        let shapes = [(1900.0, 1000.0), (520.0, 980.0), (1280.0, 720.0), (300.0, 200.0), (4000.0, 300.0), (900.0, 900.0), (1000.0, 2000.0)];
+        for (wide, high) in [(1320.0, 900.0), (700.0, 500.0), (360.0, 420.0)] {
+            let (cards, (w, h)) = rows(&shapes, wide, high);
+            assert_eq!(cards.len(), shapes.len());
+            assert!(w <= wide.max(SHOT.0 + 2.0 * AROUND) && h <= high.max(1.0) * 1.6, "{w} {h}");
+            for (n, a) in cards.iter().enumerate() {
+                assert!(a.x >= -0.1 && a.y >= -0.1 && a.right() <= w + 0.1 && a.bottom() <= h + 0.1, "{a:?} in {w} {h}");
+                assert!(cards[n + 1..].iter().all(|b| a.right() <= b.x + 0.1 || a.bottom() <= b.y + 0.1), "none over another");
+            }
+        }
+        // As large as allowed, in its own shape, and never larger than it is.
+        assert_eq!(card((1280.0, 800.0), 1.0), (320.0 + 12.0, 200.0 + 34.0));
+        assert_eq!(card((500.0, 1000.0), 1.0), (150.0 + 12.0, 200.0 + 34.0));
+        assert_eq!(card((200.0, 100.0), 1.0), (200.0 + 12.0, 100.0 + 34.0));
+        assert_eq!(rows(&[], 500.0, 500.0), (vec![], (0.0, 0.0)));
+    }
+    #[test]
+    fn minimised_windows_ask_for_their_last_picture_and_more_apps_shows_windows() {
+        let mut st = example();
+        st.wins[0].minimized = true;
+        let id = st.owner[&st.wins[0].hwnd].clone();
+        let hwnd = st.wins[0].hwnd;
+        st.tasks = vec![Task { id: "First".into(), windows: vec![], pinned: true }, Task { id: id.clone(), windows: vec![hwnd], pinned: false }];
+        let ctx = Ctx { tray_small: false, w: 1366.0, h: 768.0, monitor: 1, apps: 1 };
+        let what = What::Widget(Island::Apps);
+        let plain = size(&st, ctx, &what);
+        st.more = Some(id.clone());
+        let open = size(&st, ctx, &what);
+        assert!(open.1 > plain.1 + 100.0 && open.0 == plain.0, "{plain:?} {open:?}: only its height changes, so that the icons stay");
+        // One that is on the bar again, or has no window any more, shows nothing.
+        st.more = Some("First".into());
+        assert_eq!(size(&st, ctx, &what), plain);
+        use windows::Win32::System::WinRT::*;
+        // The compositor wants one on its thread.
+        let queue = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
+        crate::render::com_stays();
+        let _queue = unsafe { CreateDispatcherQueueController(queue) }.unwrap();
+        for what in [What::Windows(id), what] {
+            st.more = Some(st.tasks[1].id.clone());
+            let gfx = smooth_compose::Gfx::new().unwrap();
+            let (w, h) = size(&st, ctx, &what);
+            let mut shown = vec![];
+            gfx.offscreen(w.ceil() as u32, h.ceil() as u32, 1.0, |p| {
+                p.inner(rect(0.0, 0.0, w, h), |p| {
+                    let mut ui = Ui::new(p, &st, ctx);
+                    draw(&mut ui, &what);
+                    shown = ui.out.thumbs.iter().map(|t| t.0).collect();
+                })
+            })
+            .unwrap();
+            assert_eq!(shown, [hwnd], "{what:?}");
+        }
+    }
+    #[test]
     fn preview_reserves_one_row_per_app_and_respects_screen_height() {
         let mut st = example();
-        let mut ctx = Ctx { w: 1366.0, h: 768.0, monitor: 1, apps: 1 };
+        let mut ctx = Ctx { tray_small: false, w: 1366.0, h: 768.0, monitor: 1, apps: 1 };
         let what = What::Windows("Player".into());
         let height = size(&st, ctx, &what).1;
         st.cfg.home.media = false;
         assert_eq!(height, size(&st, ctx, &what).1 + TRANSPORT);
         st.cfg.home.media = true;
         ctx.h = 300.0;
-        assert_eq!(size(&st, ctx, &what).1, 210.0);
+        assert!((120.0..=210.0).contains(&size(&st, ctx, &what).1), "smaller pictures, and all of it on the screen");
     }
 }

@@ -105,6 +105,10 @@ fn notes(db: &Db, now: i64, booted: i64, known: &[Note]) -> Option<Vec<Note>> {
         let values = if xml.contains('{') { db.rows(VALUES, id as i64).unwrap_or_default() } else { vec![] };
         let values: Vec<(String, String)> = values.into_iter().filter_map(|r| <[String; 2]>::try_from(r).ok()).map(|[k, v]| (k, v)).collect();
         let mut lines = lines(&xml, &values);
+        // Utility: some apps only name their words. What nobody knows is better left out than shown like that.
+        if lines.iter().any(|l| l.starts_with("ms-resource:")) {
+            lines = lines.into_iter().filter_map(|l| if l.starts_with("ms-resource:") { crate::apps::words(&sender, &l) } else { Some(l) }).collect();
+        }
         let title = if lines.is_empty() { String::new() } else { lines.remove(0) };
         out.push(Note {
             id,

@@ -13,6 +13,8 @@ pub struct Line {
 /// One recording of a song.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Song {
+    /// Utility: as the library has it, such as `Somebody - A Song (Official Video)`.
+    pub name: String,
     pub duration: f64,
     pub lines: Arc<[Line]>,
 }
@@ -45,6 +47,37 @@ pub fn parse(lrc: &str) -> Vec<Line> {
     out.iter_mut().for_each(|l| l.at = (l.at - offset).max(0.0));
     out.sort_by(|a, b| a.at.total_cmp(&b.at));
     out
+}
+
+/// Utility: which version of a song that is. The clip often begins later than the song on the album, and is as long all the same.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Album,
+    Clip,
+    Live,
+    /// A remix, a faster one, one without a voice.
+    Other,
+}
+/// What stands behind a title, in brackets or after a dash or a bar, says it.
+fn kind(title: &str) -> Kind {
+    let low = title.to_lowercase();
+    let mut more: Vec<&str> = low.split(['(', '[']).skip(1).map(|p| p.split([')', ']']).next().unwrap_or("")).collect();
+    more.extend(low.split(['|', '｜', '•']).skip(1));
+    more.extend(low.rsplit_once(" - ").map(|t| t.1));
+    let any = |begin: &[&str]| more.iter().flat_map(|m| m.split(|c: char| !c.is_alphanumeric())).any(|w| begin.iter().any(|b| w.starts_with(b)));
+    let word = |all: &[&str]| more.iter().flat_map(|m| m.split(|c: char| !c.is_alphanumeric())).any(|w| all.contains(&w));
+    if any(&["remix", "sped", "slowed", "nightcore", "instrumental", "karaoke", "acoustic", "cover", "reverb", "mashup"]) {
+        Kind::Other
+    } else if word(&["live", "concert", "session", "sessions"]) {
+        Kind::Live
+    } else if any(&["lyric", "audio", "áudio", "visuali"]) {
+        // A picture or the words, and the song as it is on the album.
+        Kind::Album
+    } else if any(&["video", "vídeo", "videoclip", "clip", "mv"]) {
+        Kind::Clip
+    } else {
+        Kind::Album
+    }
 }
 
 /// The title without what shops and video sites add to it.
@@ -97,26 +130,34 @@ pub fn asks(title: &str, artist: &str, duration: f64) -> Vec<String> {
     }
     let ask = |song: &str, by: &str| format!("https://lrclib.net/api/search?track_name={}&artist_name={}", encode(&plain(song)), encode(by.trim()));
     let mut out: Vec<String> = address(title, artist, duration).into_iter().collect();
+    let by = artist.trim().trim_end_matches(" - Topic").trim_end_matches("VEVO").trim();
     // Channels like to put more behind a bar: `Song | Film | Label`.
     let first = title.split(['|', '｜', '•']).next().unwrap_or(title);
     let halves = [" - ", " – ", " — "].iter().find_map(|d| first.split_once(d));
     if let Some((a, b)) = halves.filter(|(a, b)| !a.trim().is_empty() && !b.trim().is_empty()) {
         out.extend([ask(b, &plain(a)), ask(a, &plain(b))]);
     }
-    let by = artist.trim().trim_end_matches(" - Topic").trim_end_matches("VEVO").trim();
     let free = if halves.is_some() || by.is_empty() { plain(first).replace(" - ", " ") } else { format!("{} {by}", plain(first)) };
     // A single word is hardly enough to be found by.
     if free.split_whitespace().count() > 1 {
         out.push(format!("https://lrclib.net/api/search?q={}", encode(&free)));
     }
+    // The times of the clip are only found by its whole name.
+    if kind(title) == Kind::Clip {
+        let whole: Vec<&str> = first.split(|c: char| c.is_whitespace() || "()[]".contains(c)).filter(|w| !w.is_empty() && !matches!(*w, "-" | "–" | "—")).collect();
+        let whole = if halves.is_some() || by.is_empty() { whole.join(" ") } else { format!("{by} {}", whole.join(" ")) };
+        out.insert(0, format!("https://lrclib.net/api/search?q={}", encode(&whole)));
+    }
     let mut seen = std::collections::HashSet::new();
     out.retain(|u| seen.insert(u.clone()));
-    out.truncate(4);
+    out.truncate(5);
     out
 }
 /// Utility: the best that is in the answers: the recording that is as long as what is playing, or else the words alone.
-pub fn choose(answers: &[Vec<Song>], duration: f64) -> Words {
-    if let Some(s) = answers.iter().find_map(|a| pick(a, duration)) {
+pub fn choose(answers: &[Vec<Song>], title: &str, duration: f64) -> Words {
+    // The right version may be in any of them.
+    let all: Vec<&Song> = answers.iter().flatten().collect();
+    if let Some(s) = pick(&all, title, duration) {
         return Words { lines: s.lines.clone(), timed: true };
     }
     // Of another recording the times would be wrong, but the words are right, if it is that song at all.
@@ -130,14 +171,43 @@ pub fn songs(json: &str) -> Vec<Song> {
     let v: Value = serde_json::from_str(json).unwrap_or_default();
     let song = |x: &Value| {
         let lines = parse(x["syncedLyrics"].as_str()?);
-        (lines.len() > 1).then_some(Song { duration: x["duration"].as_f64()?, lines: lines.into() })
+        let name = ["trackName", "albumName"].iter().filter_map(|k| x[*k].as_str()).find(|n| kind(n) != Kind::Album).or(x["trackName"].as_str()).unwrap_or_default().to_string();
+        (lines.len() > 1).then_some(Song { name, duration: x["duration"].as_f64()?, lines: lines.into() })
     };
     v.as_array().into_iter().flatten().filter_map(song).collect()
 }
 /// The recording that is as long as what is playing. In another one the words would come at the wrong time.
-pub fn pick(songs: &[Song], duration: f64) -> Option<&Song> {
+/// Utility: first of all the same version of it, and among those the one most others agree with: anybody can send in times.
+fn pick<'a>(songs: &[&'a Song], title: &str, duration: f64) -> Option<&'a Song> {
     let off = |s: &Song| (s.duration - duration).abs();
-    songs.iter().filter(|s| duration > 0.0 && off(s) <= 3.0).min_by(|a, b| off(a).total_cmp(&off(b)))
+    let wanted = kind(title);
+    let strange = |s: &Song| match (kind(&s.name), wanted) {
+        (a, b) if a == b => 0,
+        (Kind::Album, Kind::Clip) | (Kind::Clip, Kind::Album) => 1,
+        _ => 2,
+    };
+    let near: Vec<&Song> = songs.iter().copied().filter(|s| duration > 0.0 && off(s) <= 3.0).collect();
+    let least = near.iter().map(|s| strange(s)).min()?;
+    let same: Vec<&Song> = near.into_iter().filter(|s| strange(s) == least).collect();
+    let best = same.iter().map(|s| off(s)).min_by(f64::total_cmp)?;
+    // Lengths are often given in whole seconds.
+    let same: Vec<&Song> = same.into_iter().filter(|s| off(s) <= best + 1.0).collect();
+    let apart = |a: &Song, b: &Song| {
+        let ends = |s: &Song| {
+            let mut sung = s.lines.iter().filter(|l| !l.text.is_empty()).map(|l| l.at);
+            let first = sung.next().unwrap_or(0.0);
+            (first, sung.next_back().unwrap_or(first))
+        };
+        let ((a, b), (c, d)) = (ends(a), ends(b));
+        // One that is far off is no worse than one that is off.
+        (a - c).abs().min(3.0) + (b - d).abs().min(3.0)
+    };
+    let sum = |s: &Song| same.iter().map(|o| apart(s, o)).sum::<f64>();
+    same.iter().copied().min_by(|a, b| sum(a).total_cmp(&sum(b)).then(off(a).total_cmp(&off(b))))
+}
+/// Utility: is the same version of the song in this answer? Then nobody has to be asked again.
+pub fn settles(songs: &[Song], title: &str, duration: f64) -> bool {
+    pick(&songs.iter().collect::<Vec<_>>(), title, duration).is_some_and(|s| kind(&s.name) == kind(title))
 }
 /// The line at `t`, unless the first one is still to come.
 pub fn line_at(lines: &[Line], t: f64) -> Option<usize> {
@@ -181,9 +251,10 @@ mod tests {
         let of = |title, artist| asks(title, artist, 200.0);
         let search = "https://lrclib.net/api/search?";
         let clip = of("A Band - Song (Official Video)", "Some Records");
-        assert_eq!(clip[0], format!("{search}track_name=A%20Band%20-%20Song&artist_name=Some%20Records"));
-        assert_eq!(clip[1], format!("{search}track_name=Song&artist_name=A%20Band"));
-        assert_eq!(clip[3], format!("{search}q=A%20Band%20Song"));
+        assert_eq!(clip[0], format!("{search}q=A%20Band%20Song%20Official%20Video"), "the clip has times of its own");
+        assert_eq!(clip[1], format!("{search}track_name=A%20Band%20-%20Song&artist_name=Some%20Records"));
+        assert_eq!(clip[2], format!("{search}track_name=Song&artist_name=A%20Band"));
+        assert_eq!(clip[4], format!("{search}q=A%20Band%20Song"));
         assert_eq!(of("Song | Film | Label", "Singer").last().unwrap(), &format!("{search}q=Song%20Singer"));
         assert_eq!(of("Song", ""), Vec::<String>::new(), "one word could be anything");
         assert!(asks("A long talk", "Somebody", 5000.0).is_empty() && of(" ", "x").is_empty());
@@ -193,7 +264,8 @@ mod tests {
     #[test]
     fn words_of_another_recording_come_without_times() {
         let line = |at: f64, t: &str| Line { at, text: t.into() };
-        let song = |d: f64, t: &str| Song { duration: d, lines: [line(1.0, t), line(2.0, "")].into() };
+        let song = |d: f64, t: &str| Song { name: "Song".into(), duration: d, lines: [line(1.0, t), line(2.0, "")].into() };
+        let choose = |all: &[Vec<Song>], d: f64| choose(all, "Song", d);
         let all = [vec![song(170.0, "short")], vec![song(201.0, "same")]];
         assert_eq!((choose(&all, 200.0).timed, choose(&all, 200.0).lines[0].text.as_str()), (true, "same"));
         let other = choose(&all, 185.0);
@@ -201,13 +273,40 @@ mod tests {
         assert!(choose(&all, 900.0).lines.is_empty() && choose(&[], 200.0).lines.is_empty());
         assert!(!choose(&all, 0.0).timed, "without a length nobody knows which one it is");
     }
+    /// The clip is as long as the song on the album, and its first line comes 1.6 seconds later. Most have sent in the album.
+    #[test]
+    fn the_clip_has_times_of_its_own() {
+        for (title, want) in [
+            ("A Band - Song (Official Video)", Kind::Clip),
+            ("Song [Official Music Video]", Kind::Clip),
+            ("Song - Official Video", Kind::Clip),
+            ("Song (Official Lyric Video)", Kind::Album),
+            ("Song (Official Audio)", Kind::Album),
+            ("Video Games", Kind::Album),
+            ("Live Forever", Kind::Album),
+            ("Song (Live at the Lake)", Kind::Live),
+            ("Song - Live", Kind::Live),
+            ("Song (Somebody Remix)", Kind::Other),
+        ] {
+            assert_eq!(kind(title), want, "{title}");
+        }
+        let song = |name: &str, d: f64, first: f64| Song { name: name.into(), duration: d, lines: [(first, "a"), (first + 180.0, "b")].map(|(at, t)| Line { at, text: t.into() }).into() };
+        let album = vec![song("Song", 201.0, 8.9), song("Song", 201.0, 8.9), song("Song", 201.0, 9.2), song("Song", 201.0, 9.6), song("Song", 201.0, 9.2)];
+        let clip = vec![song("Song (Official Video)", 202.0, 8.9), song("A Band - Song (Official Video)", 202.0, 10.5), song("A Band - Song (Official Video)", 202.0, 10.5)];
+        let first = |answers: &[Vec<Song>], title| choose(answers, title, 201.5).lines[0].at;
+        assert_eq!(first(&[album.clone(), clip.clone()], "A Band - Song (Official Video)"), 10.5, "and not the one that stands alone");
+        assert_eq!(first(&[clip.clone(), album.clone()], "Song"), 9.2, "in the middle of what others say");
+        assert_eq!(first(std::slice::from_ref(&album), "Song (Official Video)"), 9.2, "better than nothing");
+        assert!(settles(&clip, "Song (Official Video)", 201.5) && !settles(&album, "Song (Official Video)", 201.5) && settles(&album, "Song", 201.5));
+    }
     #[test]
     fn takes_the_recording_of_the_same_length() {
         let s = songs(
             r#"[{"duration":200.0,"syncedLyrics":"[00:01.00]a\n[00:02.00]b"},{"duration":203.4,"syncedLyrics":"[00:03.00]c\n[00:04.00]d"},{"duration":201,"syncedLyrics":null},{"duration":201,"syncedLyrics":""}]"#,
         );
         assert_eq!(s.len(), 2);
-        assert_eq!([199.0, 202.9, 210.0, 0.0].map(|d| pick(&s, d).map(|s| s.lines[0].text.as_str())), [Some("a"), Some("c"), None, None]);
+        let all: Vec<&Song> = s.iter().collect();
+        assert_eq!([199.0, 202.9, 210.0, 0.0].map(|d| pick(&all, "Song", d).map(|s| s.lines[0].text.as_str())), [Some("a"), Some("c"), None, None]);
         assert!(songs("<html>").is_empty());
     }
 }

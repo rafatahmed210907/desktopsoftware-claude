@@ -112,8 +112,8 @@ const TABS = [
  * clock has those. The same rule as in the widgets (`State::day`).
  */
 export function behindThePill<T extends WidgetOptions>(options: T): T {
-  const { showPill, showClock, music, timer, stash, todo, calendar, notifications } = options;
-  const shared = showPill && showClock && (music || timer || stash || todo) && (calendar || notifications);
+  const { showPill, onePanel, showClock, music, timer, stash, todo, calendar, notifications } = options;
+  const shared = showPill && !onePanel && showClock && (music || timer || stash || todo) && (calendar || notifications);
   return shared ? { ...options, calendar: false, notifications: false } : options;
 }
 

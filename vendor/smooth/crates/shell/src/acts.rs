@@ -174,11 +174,20 @@ impl App {
                 }
             }
             Act::Browser(id) => self.web_picked(id, at.monitor),
+            Act::VoiceMute(on) if self.st.voice.as_ref().is_some_and(|c| smooth_platform::voice::by_shortcut(c.name)) => self.voice_keys(false, on),
+            Act::VoiceDeafen(on) if self.st.voice.as_ref().is_some_and(|c| smooth_platform::voice::by_shortcut(c.name)) => self.voice_keys(true, on),
             Act::VoiceMute(m) => {
                 if let Some(c) = &mut self.st.voice {
                     c.muted = m;
                 }
                 let _ = self.to.voice.send(smooth_platform::voice::Cmd::Mute(m));
+                self.dirty |= topic::VOICE;
+            }
+            Act::VoiceDeafen(on) => {
+                if let Some(c) = &mut self.st.voice {
+                    (c.deaf, c.muted) = (on, on);
+                }
+                let _ = self.to.voice.send(smooth_platform::voice::Cmd::Deafen(on));
                 self.dirty |= topic::VOICE;
             }
             Act::VoiceOpen => self.voice_open(),
@@ -737,9 +746,47 @@ impl App {
         self.st.drafts.insert(Field::FolderName, t);
         self.set_field(Some(Field::FolderName));
     }
+    /// Utility: mute or deafen by the shortcut of the program itself.
+    fn voice_keys(&mut self, deafen: bool, on: bool) {
+        use smooth_platform::voice::{Cmd, Mark};
+        let Some(call) = self.st.voice.clone() else { return };
+        if call.muted || call.deaf {
+            // Windows has muted it, as an earlier version of this did. That goes in any case.
+            let _ = self.to.voice.send(Cmd::Deafen(false));
+            if !on && !matches!(self.st.voice_mark, Some(Mark::Muted | Mark::Deaf)) {
+                self.st.voice_asked = None;
+                return;
+            }
+        }
+        let file = |p: &str| p.rsplit('\\').next().unwrap_or_default().to_lowercase();
+        let Some(h) = self.st.wins.iter().find(|w| file(&w.exe) == file(&call.exe)).map(|w| w.hwnd) else {
+            // Only its icon is there. Once its window is open, this works.
+            self.voice_open();
+            return self.say(call.name, tr("Its window has to be open for that. Try it again now."));
+        };
+        if self.run.hands_off {
+            return;
+        }
+        // Who can hear nothing is muted as well, and whoever speaks again hears, too.
+        let now = match (deafen, on) {
+            (true, true) => Mic::Deaf,
+            (false, true) => Mic::Muted,
+            _ => Mic::Open,
+        };
+        self.st.voice_asked = Some((now, Instant::now()));
+        self.dirty |= topic::VOICE;
+        let link = self.link.clone();
+        util::thread("voice-keys", move || {
+            let pressed = smooth_platform::voice::shortcut(h, deafen);
+            if pressed {
+                std::thread::sleep(Duration::from_millis(1600));
+            }
+            link.send(jobs::Msg::VoiceKeys(pressed));
+        });
+    }
     fn launch(&mut self, id: String, admin: bool) {
         // Utility
-        if !admin && crate::search::is_task_manager(&self.st, &id) {
+        if !admin && !self.st.cfg.general.their_taskman && crate::search::is_task_manager(&self.st, &id) {
             let monitor = self.shown.panel.as_ref().map(|p| p.monitor);
             return self.open(What::Widget(smooth_core::config::Island::TaskManager), monitor, None);
         }

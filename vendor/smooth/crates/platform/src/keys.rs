@@ -477,6 +477,17 @@ pub fn open_their_start() {
         SendInput(&[press(VK_LWIN, false), press(VK_LWIN, true)], size_of::<INPUT>() as i32);
     }
 }
+/// Utility: press Ctrl, Shift and this key for the user, in the window that is in front.
+pub(crate) fn ctrl_shift(key: VIRTUAL_KEY) -> bool {
+    let all = [press(VK_CONTROL, false), press(VK_SHIFT, false), press(key, false), press(key, true), press(VK_SHIFT, true), press(VK_CONTROL, true)].map(|mut i| {
+        // Some programs go by the place of a key, not by its name.
+        unsafe {
+            i.Anonymous.ki.wScan = MapVirtualKeyW(i.Anonymous.ki.wVk.0 as u32, MAPVK_VK_TO_VSC) as u16;
+        }
+        i
+    });
+    unsafe { SendInput(&all, size_of::<INPUT>() as i32) == all.len() as u32 }
+}
 /// Press Ctrl+V for the user.
 pub fn paste() {
     unsafe {

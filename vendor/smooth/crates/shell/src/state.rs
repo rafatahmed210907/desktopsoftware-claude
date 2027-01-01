@@ -243,6 +243,8 @@ pub enum Act {
     Browser(&'static str),
     /// Utility: the two buttons of a voice chat.
     VoiceMute(bool),
+    /// Utility: hear nothing of the call, and say nothing.
+    VoiceDeafen(bool),
     VoiceOpen,
     Pin(String),
     Unpin(String),
@@ -496,6 +498,10 @@ pub struct State {
     /// What programs have painted for their windows on the taskbar, how far they are with something, and the numbers of apps from
     /// the Store.
     pub badges: HashMap<isize, Rc<Bitmap>>,
+    /// Utility: the keys of tray icons whose program has said something since the others were looked at last. Issue 43.
+    pub tray_calls: HashSet<String>,
+    /// Utility: the greeting is shown in place of something else, until then.
+    pub greets: Option<Instant>,
     pub progress: HashMap<isize, os::tray::Progress>,
     pub numbers: os::badges::Numbers,
     pub icons: RefCell<HashMap<String, Option<Rc<Bitmap>>>>,
@@ -530,6 +536,12 @@ pub struct State {
     pub voice: Option<os::voice::Call>,
     /// Utility: what the icon of that program says, once it has said anything in this call.
     pub voice_mark: Option<os::voice::Mark>,
+    /// Utility: what was asked of a program by its shortcut, and when: until its icon says so itself.
+    pub voice_asked: Option<(Mic, Instant)>,
+    /// Utility: how large the windows are whose pictures are on show, in units of the interface.
+    pub shapes: HashMap<isize, (f32, f32)>,
+    /// Utility: whose windows are on show in "More apps".
+    pub more: Option<String>,
     pub browsers: Vec<os::browsers::Browser>,
     /// Utility: the panel of the search button shows the browsers; inside, the page to open with the one picked.
     pub web_ask: Option<Option<String>>,
@@ -681,8 +693,14 @@ impl State {
     pub fn voice_state(&self) -> Mic {
         use os::voice::Mark;
         let Some(c) = &self.voice else { return Mic::Open };
+        // An icon that says anything is right, after a moment.
+        let tells = self.voice_mark.is_some_and(|m| m != Mark::Plain);
+        if let Some((m, _)) = self.voice_asked.filter(|a| !tells || a.1.elapsed() < std::time::Duration::from_millis(1500)) {
+            return m;
+        }
         match self.voice_mark {
             Some(Mark::Deaf) => Mic::Deaf,
+            _ if c.deaf => Mic::Deaf,
             _ if c.muted => Mic::Muted,
             Some(Mark::Muted) => Mic::Muted,
             // The program knows better than the meter whether it sends anything: it leaves out the noise of a room.
@@ -691,6 +709,10 @@ impl State {
             None if c.talking => Mic::Talking,
             None => Mic::Open,
         }
+    }
+    /// Utility: what opens the task manager: ours, or that of Windows, where another program may have taken its place.
+    pub fn taskman(&self) -> Act {
+        if self.cfg.general.their_taskman { Act::Url("taskmgr.exe".into()) } else { Act::Open(What::Widget(Island::TaskManager)) }
     }
     /// Utility: the accent of Windows, as it looks on what is shown.
     pub fn windows_accent(&self) -> Option<Color> {
@@ -723,6 +745,8 @@ impl State {
             taskbar_pins: vec![],
             shortcuts: vec![],
             badges: Default::default(),
+            tray_calls: Default::default(),
+            greets: None,
             progress: Default::default(),
             numbers: Default::default(),
             icons: Default::default(),
@@ -746,6 +770,9 @@ impl State {
             naming: None,
             voice: None,
             voice_mark: None,
+            voice_asked: None,
+            shapes: HashMap::new(),
+            more: None,
             browsers: vec![],
             web_ask: None,
             web_small: false,
@@ -973,11 +1000,18 @@ impl State {
     /// Without the pill the clock still opens its own, with a button that leads to the rest.
     pub fn day(&self) -> What {
         let (b, h) = (&self.cfg.bar, &self.cfg.home);
-        if b.show_clock && (h.calendar || h.notifications) {
+        if b.show_clock && !b.one() && (h.calendar || h.notifications) {
             What::Day
         } else {
             What::Home
         }
+    }
+    /// Utility: the greeting is in place of the clock now, or of what the island at the top says while nothing goes on.
+    pub fn greets_on_bar(&self) -> bool {
+        self.greets.is_some_and(|t| t > Instant::now()) && !self.cfg.notch.on && self.cfg.bar.hides(smooth_core::config::Island::Pill)
+    }
+    pub fn greets_above(&self) -> bool {
+        self.greets.is_some_and(|t| t > Instant::now()) && self.cfg.notch.on
     }
     /// Utility: is there anything in the panel of the pill?
     pub fn has_home(&self) -> bool {
@@ -1090,6 +1124,26 @@ impl State {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Utility: nobody may believe to be muted who is not.
+    #[test]
+    fn what_was_asked_of_a_call_gives_way_to_its_icon() {
+        use os::voice::{Call, Mark};
+        let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
+        let now = Instant::now();
+        let call = Call { name: "Discord", exe: String::new(), muted: false, deaf: false, talking: false, level: 0, volume: None, since: now };
+        (st.voice, st.voice_mark) = (Some(call), Some(Mark::Open));
+        st.voice_asked = Some((Mic::Muted, now));
+        assert_eq!(st.voice_state(), Mic::Muted, "at once");
+        st.voice_asked = now.checked_sub(std::time::Duration::from_secs(2)).map(|t| (Mic::Muted, t));
+        assert_eq!(st.voice_state(), Mic::Open, "its icon says otherwise");
+        st.voice_mark = Some(Mark::Muted);
+        assert_eq!(st.voice_state(), Mic::Muted);
+        // Without an icon to read, what was asked is all there is.
+        st.voice_mark = None;
+        assert_eq!(st.voice_state(), Mic::Muted);
+        st.voice_asked = None;
+        assert_eq!(st.voice_state(), Mic::Open);
+    }
     #[test]
     fn a_second_screen_shows_what_is_on_it() {
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });

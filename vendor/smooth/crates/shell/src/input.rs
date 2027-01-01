@@ -302,6 +302,7 @@ impl App {
             return;
         }
         let was = std::mem::replace(&mut self.hover, hit);
+        self.greet_pointed(was.map(|w| w.1), hit.map(|h| h.1));
         self.note_hold(hit.is_some_and(|h| h.1 == Slot::Note));
         // Another surface than before: that one loses its highlight.
         if let Some((w, slot, _)) = was.filter(|w| hit.is_none_or(|h| (h.0, h.1) != (w.0, w.1))) {
@@ -341,6 +342,10 @@ impl App {
     /// Tooltips, and pictures of an app's windows when pointing at it.
     fn previews(&mut self, hit: Option<(isize, Slot, Option<Place>)>, spot: Option<(Act, Option<String>)>) {
         self.hide_tip();
+        self.peek_at(match (&spot, self.panel()) {
+            (Some((Act::Window(w) | Act::CloseWindow(w), _)), Some(What::Windows(_) | What::Widget(Island::Apps))) => Some(*w),
+            _ => None,
+        });
         // Whoever has just called the bar is still looking for something, not pointing at it.
         let calling = self.revealed.is_some() && self.screens.iter().any(|s| self.at_edge(s));
         let rest = if calling { 1000 } else { 450 };
@@ -348,8 +353,16 @@ impl App {
             Some((Act::App(id), _)) if matches!(hit, Some((_, Slot::Bar(_), _))) => self.st.tasks.iter().find(|t| t.id == *id).filter(|t| !t.windows.is_empty()).map(|t| t.id.clone()),
             _ => None,
         };
+        // Utility: an app in "More apps" shows its windows there, the first one after a moment.
+        if let (Some((Act::App(id), _)), Some((_, Slot::Pop, _)), Some(What::Widget(Island::Apps))) = (&spot, &hit, self.panel()) {
+            if self.st.more.as_deref() != Some(id) {
+                let wait = if self.st.more.is_some() { 80 } else { rest };
+                self.after(Tick::Tip, wait);
+            }
+            return;
+        }
         if self.soft {
-            let over_it = matches!(hit, Some((_, s, _)) if s == Slot::Pop || matches!(s, Slot::Bar(i) if self.panel().and_then(crate::overlay::panel_owner) == Some(i)));
+            let over_it = matches!(hit, Some((_, s, _)) if s == Slot::Pop || matches!(s, Slot::Bar(i) if self.panel().and_then(|p| crate::overlay::owner(&self.st, p)) == Some(i)));
             match (&windows, self.panel()) {
                 (Some(a), Some(What::Windows(b))) if a == b => self.cancel(Tick::Unhover),
                 // From one app to the next without waiting.
@@ -385,6 +398,13 @@ impl App {
         }
         let Some((s, r)) = self.screens[n].spot(slot, place).map(|(s, r)| (s.clone(), r)) else { return };
         let mon = self.screens[n].m.id;
+        if let (Act::App(id), Slot::Pop, Some(What::Widget(Island::Apps))) = (&s.act, slot, self.panel()) {
+            if self.st.tasks.iter().any(|t| t.id == *id && !t.windows.is_empty()) {
+                self.st.more = Some(id.clone());
+                self.dirty |= topic::VIEW | topic::APPS;
+            }
+            return;
+        }
         if let (Act::App(id), Slot::Bar(_)) = (&s.act, slot) {
             if self.st.tasks.iter().any(|t| t.id == *id && !t.windows.is_empty()) {
                 if self.soft || self.shown.panel.is_none() {
@@ -571,6 +591,8 @@ impl App {
                         Act::Web => self.act(Act::WebWindow, at),
                         // Utility: the icon of the sound beside the clock.
                         Act::Toggle(What::Quick(Quick::Sound)) if self.st.cfg.bar.middle_mutes => self.act(Act::Mute, at),
+                        // Also when a click on it opens all of quick settings.
+                        Act::Toggle(What::Quick(Quick::Main)) if self.st.cfg.bar.middle_mutes && spot.label == smooth_core::i18n::tr("Volume") => self.act(Act::Mute, at),
                         _ => {}
                     },
                 }

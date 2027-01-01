@@ -35,7 +35,8 @@ impl AuditLog {
         Ok(Self {
             path,
             salt,
-            max_bytes: 100 * 1024 * 1024,
+            // About 15,000 actions. The one before it is kept as well.
+            max_bytes: 5 * 1024 * 1024,
         })
     }
 
@@ -88,7 +89,29 @@ impl AuditLog {
             .map(|d| d.as_secs())
             .unwrap_or_default();
         let rotated = self.path.with_extension(format!("{stamp}.jsonl"));
-        std::fs::rename(&self.path, rotated)
+        std::fs::rename(&self.path, &rotated)?;
+        self.forget_older_than(&rotated);
+        Ok(())
+    }
+
+    /// Only the newest of the files that were put aside stays.
+    fn forget_older_than(&self, kept: &std::path::Path) {
+        let (Some(folder), Some(name)) = (self.path.parent(), self.path.file_stem()) else {
+            return;
+        };
+        let start = format!("{}.", name.to_string_lossy());
+        for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            let stamped = file
+                .strip_prefix(&start)
+                .and_then(|rest| rest.strip_suffix(".jsonl"))
+                .is_some_and(|stamp| {
+                    !stamp.is_empty() && stamp.bytes().all(|byte| byte.is_ascii_digit())
+                });
+            if stamped && entry.path() != kept {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
     }
 }
 
@@ -146,6 +169,34 @@ mod tests {
         // Newest first.
         assert_eq!(recent[0].target_hash, "b");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn only_one_full_log_is_kept() {
+        let dir = std::env::temp_dir().join(format!("audit-test-full-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut log = AuditLog::open(dir.join("audit.jsonl"), b"s".to_vec()).unwrap();
+        log.max_bytes = 1;
+        for old in [
+            "audit.100.jsonl",
+            "audit.200.jsonl",
+            "audit.mine.jsonl",
+            "audit.salt",
+        ] {
+            std::fs::write(dir.join(old), "x").unwrap();
+        }
+        log.append(&entry("a")).unwrap();
+        log.append(&entry("b")).unwrap();
+        let mut left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|file| file.unwrap().file_name().into_string().unwrap())
+            .filter(|name| !["audit.jsonl", "audit.mine.jsonl", "audit.salt"].contains(&&**name))
+            .collect();
+        let others = ["audit.mine.jsonl", "audit.salt"].map(|name| dir.join(name).is_file());
+        let _ = std::fs::remove_dir_all(dir);
+        assert_eq!(others, [true, true]);
+        assert!(!left.remove(0).contains("00."), "the newest one stays");
+        assert!(left.is_empty(), "{left:?}");
     }
 }
 

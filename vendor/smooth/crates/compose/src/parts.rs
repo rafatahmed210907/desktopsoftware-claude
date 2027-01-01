@@ -375,6 +375,38 @@ pub fn soft_edges(gfx: &Gfx, strip: &Layer, scroller: &Visual, y: f32, view: f32
     strip.visual.SetBrush(&b)
 }
 
+/// Utility: the same for something that moves and grows on the scrolled part. `holder` lies on `scroller` and moves and scales it; in
+/// there it begins at `y` and is drawn `by` times as large.
+pub fn soft_edges_of(gfx: &Gfx, layer: &Layer, scroller: &Visual, holder: &Visual, (y, by): (f32, f32), (view, total, soft): (f32, f32, f32)) -> Result<()> {
+    let c = &gfx.compositor;
+    let g = c.CreateLinearGradientBrush()?;
+    g.SetMappingMode(CompositionMappingMode::Absolute)?;
+    let expr = |e: String| -> Result<ExpressionAnimation> {
+        let e = c.CreateExpressionAnimationWithExpression(&HSTRING::from(e))?;
+        e.SetReferenceParameter(h!("s"), scroller)?;
+        e.SetReferenceParameter(h!("h"), holder)?;
+        Ok(e)
+    };
+    // Where the view begins and ends, as the layer sees it.
+    let seen = |at: f32| format!("Vector2(0, ({at} - s.Offset.Y - h.Offset.Y - h.Scale.Y * {y}) / (h.Scale.Y * {by}))");
+    let top = format!("Clamp(-s.Offset.Y, 0, {soft}) / {view}");
+    let bottom = format!("1 - Clamp({total} - {view} + s.Offset.Y, 0, {soft}) / {view}");
+    for (a, at) in [(0.0, None), (1.0, Some(top)), (1.0, Some(bottom)), (0.0, None)] {
+        let last = g.ColorStops()?.Size()? == 3;
+        let s = c.CreateColorGradientStopWithOffsetAndColor(if last { 1.0 } else { 0.0 }, ui_color(Color::WHITE.alpha(a)))?;
+        if let Some(e) = at {
+            s.StartAnimation(h!("Offset"), &expr(e)?)?;
+        }
+        g.ColorStops()?.Append(&s)?;
+    }
+    g.StartAnimation(h!("StartPoint"), &expr(seen(0.0))?)?;
+    g.StartAnimation(h!("EndPoint"), &expr(seen(view))?)?;
+    let b = c.CreateMaskBrush()?;
+    b.SetSource(layer.brush())?;
+    b.SetMask(&g)?;
+    layer.visual.SetBrush(&b)
+}
+
 /// The blinking line in a text field.
 pub struct Caret {
     pub visual: SpriteVisual,

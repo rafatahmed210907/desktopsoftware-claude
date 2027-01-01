@@ -122,7 +122,6 @@ pub fn apply_portable(
         })
         .collect();
     let top = common_top(&names);
-    let me = std::env::current_exe().ok();
     let mut written = 0;
     for index in 0..archive.len() {
         progress(index, archive.len());
@@ -138,22 +137,46 @@ pub fn apply_portable(
             std::fs::create_dir_all(&target).map_err(|e| e.to_string())?;
             continue;
         }
-        if let Some(parent) = target.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-        }
-        if me.as_deref().is_some_and(|me| same_path(me, &target)) {
-            let old = app_dir.join(OLD_SELF);
-            let _ = std::fs::remove_file(&old);
-            std::fs::rename(&target, &old)
-                .map_err(|e| format!("Can't replace the updater: {e}"))?;
-        }
-        let mut out = create_or_replace(&target)
-            .map_err(|e| format!("Can't write {}: {e}", relative.display()))?;
-        std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+        put(&mut entry, &relative, app_dir)?;
         written += 1;
     }
     progress(archive.len(), archive.len());
     Ok(written)
+}
+
+/// Puts the files that a small update built in `from` into `app_dir`.
+pub fn apply_files(
+    from: &Path,
+    files: &[PathBuf],
+    app_dir: &Path,
+    progress: &mut dyn FnMut(usize, usize),
+) -> Result<(), String> {
+    for (index, relative) in files.iter().enumerate() {
+        progress(index, files.len());
+        let mut file = std::fs::File::open(from.join(relative))
+            .map_err(|e| format!("Can't read the new {}: {e}", relative.display()))?;
+        put(&mut file, relative, app_dir)?;
+    }
+    progress(files.len(), files.len());
+    Ok(())
+}
+
+/// Writes one file of the new version. The running updater renames itself first.
+fn put(content: &mut dyn std::io::Read, relative: &Path, app_dir: &Path) -> Result<(), String> {
+    let target = app_dir.join(relative);
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let me = std::env::current_exe().ok();
+    if me.as_deref().is_some_and(|me| same_path(me, &target)) {
+        let old = app_dir.join(OLD_SELF);
+        let _ = std::fs::remove_file(&old);
+        std::fs::rename(&target, &old).map_err(|e| format!("Can't replace the updater: {e}"))?;
+    }
+    let mut out = create_or_replace(&target)
+        .map_err(|e| format!("Can't write {}: {e}", relative.display()))?;
+    std::io::copy(content, &mut out).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// Creates `target`. When it is a program that runs, such as the widgets, it

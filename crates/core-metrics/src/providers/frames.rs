@@ -321,7 +321,8 @@ mod imp {
                 (handle, status) = start_trace();
             }
             if status == ERROR_ACCESS_DENIED {
-                return Err("Counting frames needs administrator rights".to_owned());
+                return Err("Counting frames needs administrator rights, or the permission on the Overlay page"
+                    .to_owned());
             }
             if status != ERROR_SUCCESS {
                 return Err(format!(

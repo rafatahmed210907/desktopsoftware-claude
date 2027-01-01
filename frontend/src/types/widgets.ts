@@ -14,6 +14,9 @@ export interface WidgetForm {
   corners: number;
 }
 
+/** Where a widget stands while the bar is spread out. */
+export type BarSide = 'left' | 'middle' | 'right';
+
 export interface WidgetOptions {
   theme: 'auto' | 'dark' | 'light';
   glass: 'live' | 'wallpaper' | 'solid';
@@ -37,6 +40,8 @@ export interface WidgetOptions {
   noteIslandSpeed: 'smooth' | 'fast' | 'slow';
   /** The motion island at an edge of the screen, and what is shown in it. */
   notchOn: boolean;
+  /** The words of the song there, on top of `lyrics`. */
+  notchLyrics: boolean;
   notchShow: string[];
   notchScreens: 'main' | 'active' | 'every';
   /** `running`: while something goes on. `always`: also without anything, with the time. `news`: for a while after something has begun or changed. */
@@ -86,10 +91,18 @@ export interface WidgetOptions {
   appsInMiddle: boolean;
   /** What is beside the apps stands at the left and right edge of the screen. */
   atEdges: boolean;
+  /** Where a widget stands then, for those that were told. */
+  barSides: Record<string, BarSide>;
   /** Everything gets a little smaller when the bar is full, instead of leaving something out. */
   shrink: boolean;
   /** The pill, and the three buttons beside each other: weather, quick settings, and date and time. */
   showPill: boolean;
+  onePanel: boolean;
+  /** Minutes; 0 is never. */
+  greetEvery: number;
+  greetFor: number;
+  greetHover: boolean;
+  greetBack: boolean;
   showWeather: boolean;
   showQuick: boolean;
   showClock: boolean;
@@ -99,6 +112,8 @@ export interface WidgetOptions {
   trayAuto: boolean;
   /** Quick settings show only how many programs run in the background. */
   trayFolded: boolean;
+  /** On the bar: the pinned icons, those with an arrow for the others, or only the arrow. */
+  trayShows: 'pins' | 'arrow' | 'pill';
   /** The bars of the task manager widget, in their order: `cpu`, `memory`, `disk`, `gpu`. */
   gauges: string[];
   /** The tiles of quick settings in their order, the first four of them large, and those that are switched off. */
@@ -109,12 +124,18 @@ export interface WidgetOptions {
   wheelEverywhere: boolean;
   /** A middle click on the volume icon beside the clock mutes. */
   middleMutes: boolean;
+  /** A click on the icon opens all of quick settings, not only its page. */
+  netOpensAll: boolean;
+  soundOpensAll: boolean;
   wheelStep: number;
   wheelCtrl: boolean;
   allScreens: boolean;
   /** Of all screens, those without the bar, by `WidgetScreen.key`. They keep the Windows taskbar. */
   screensOff: string[];
   floatingPanels: boolean;
+  /** The window itself, while pointing at its small picture. */
+  barPeek: boolean;
+  holdEdge: boolean;
   magnify: boolean;
   /** What is on the bar, from left to right. */
   islands: string[];
@@ -131,6 +152,7 @@ export interface WidgetOptions {
   notifications: boolean;
   calendar: boolean;
   replaceTaskbar: boolean;
+  windowsTaskManager: boolean;
   winKey: boolean;
   altTab: boolean;
   /** How Alt+Tab shows the windows: side by side, as a stack in space, or as a row with the others turned aside. */
@@ -179,6 +201,8 @@ export interface WidgetOptions {
   alertsInPill: boolean;
   /** Long notifications open, so that all of the text can be read. */
   alertsFull: boolean;
+  /** Windows shows no banners of its own meanwhile. Not in the edition of the Store. */
+  hideBanners: boolean;
   alertSeconds: number;
   /** Notifications wait quietly every day between quietFrom and quietTo. */
   quietHours: boolean;
@@ -217,6 +241,11 @@ export interface WidgetOptions {
   desktopBlur: boolean;
   /** Seconds without a key or the mouse: for all that waits for that, the overlays too. */
   desktopIconsAfter: number;
+  /** What else rests meanwhile, and whether only a key or a click ends it. */
+  idleHideWindows: boolean;
+  idleHideBar: boolean;
+  idleHidePointer: boolean;
+  idleWakeClick: boolean;
   /** Keys of the screens that stay as they are meanwhile. All others go idle. */
   idleScreensOff: string[];
   desktopItems: DeskItem[];

@@ -1,3 +1,4 @@
+import { STORE } from '../../lib/edition';
 import type { ViewId } from '../../types/models';
 import type { WidgetOptions } from '../../types/widgets';
 import { ACTIVITIES, GLASS_APPS, ISLANDS, PANELS } from './catalog';
@@ -17,12 +18,12 @@ type KeysOf<V> = { [K in OptionKey]: WidgetOptions[K] extends V ? K : never }[Op
 /** Controls that are more than a switch, a choice or a slider (SettingControl.tsx). */
 export type OwnControl =
   | 'idleOverlays' | 'accent' | 'barColour' | 'startIcon' | 'idleLyrics' | 'language' | 'name' | 'font' | 'github' | 'town' | 'calendars' | 'aiSources' | 'hiddenApps' | 'muted'
-  | 'gauges' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'autostart' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
+  | 'gauges' | 'barSides' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'autostart' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
 
 export type Control =
   | { kind: 'toggle'; key: KeysOf<boolean> }
   | { kind: 'choice'; key: KeysOf<string | number>; choices: [value: string | number, label: string][] }
-  | { kind: 'slider'; key: KeysOf<number>; min: number; max: number; step: number; unit: 'percent' | 'pixels' | 'share' | 'seconds' | 'time' | 'points' }
+  | { kind: 'slider'; key: KeysOf<number>; min: number; max: number; step: number; unit: 'percent' | 'pixels' | 'share' | 'seconds' | 'minutes' | 'time' | 'points' }
   | { kind: 'own'; id: OwnControl };
 
 /** What an option depends on. Without it the control is shown, but can't be used. */
@@ -67,7 +68,7 @@ const toggle = (key: KeysOf<boolean>, title: string, more: More = {}): Setting =
 const choose = <K extends KeysOf<string | number>>(key: K, title: string, choices: [WidgetOptions[K] & (string | number), string][], more: More = {}): Setting => ({
   title, keys: [key], control: { kind: 'choice', key, choices }, ...more,
 });
-const slide = (key: KeysOf<number>, title: string, [min, max, step]: [number, number, number], unit: 'percent' | 'pixels' | 'share' | 'seconds' | 'time' | 'points', more: More = {}): Setting => ({
+const slide = (key: KeysOf<number>, title: string, [min, max, step]: [number, number, number], unit: 'percent' | 'pixels' | 'share' | 'seconds' | 'minutes' | 'time' | 'points', more: More = {}): Setting => ({
   title, keys: [key], control: { kind: 'slider', key, min, max, step, unit }, ...more,
 });
 const own = (id: OwnControl, keys: OptionKey[], title: string, more: Omit<Setting, 'title' | 'keys' | 'control'> = {}): Setting => ({ title, keys, control: { kind: 'own', id }, ...more });
@@ -76,6 +77,7 @@ const GLASS: Need = { ok: ({ glass }) => glass !== 'solid', text: 'Only while th
 const SHADOW: Need = { ok: ({ shadow }) => shadow, text: 'The shadow is off.' };
 const QUIET: Need = { ok: ({ quietHours }) => quietHours, text: 'Quiet hours are off.', fix: { label: 'Switch on', patch: { quietHours: true } } };
 const NOTE_ISLAND: Need = { ok: ({ noteIsland }) => noteIsland, text: 'Only for notifications at the top of the screen.' };
+const GREETS: Need = { ok: ({ onePanel, showPill, notchOn }) => onePanel || !showPill || notchOn, text: 'The greeting needs a place: one panel for everything, no pill on the bar, or the motion island.', fix: { label: 'One panel for everything', patch: { onePanel: true } } };
 const NOTCH: Need = { ok: ({ notchOn }) => notchOn, text: 'The motion island is off. Its switch is at the top of this page.' };
 const IN_PILL: Need = { ok: ({ alertsInPill, noteIsland }) => alertsInPill || noteIsland, text: 'Notifications are not shown at all now.', fix: { label: 'Show them', patch: { alertsInPill: true } } };
 /** 16:29 or 4:29 PM; also beside the clock card in the editor. */
@@ -94,6 +96,19 @@ export const SETTING_PAGES: SettingPage[] = [
         settings: [
           own('forms', ['forms'], 'Size, room and corners of each widget', { hint: 'Click a widget in the picture above, or the sliders beside its name.', wide: true, words: 'editor customize customise style padding spacing margin gap radius rounded square corner bigger smaller cramped taskbar' }),
           own('islands', ['islands', 'shrink', 'showPill', 'showWeather', 'showQuick', 'showClock'], 'Widgets on the bar', { wide: true, words: 'islands order add remove hide greeting good morning pill clock date weather battery wifi disks memory processor network github screen time wallpaper tray show desktop task manager batteries voice chat discord call music song cover search button browser make room fit shrink' })],
+      },
+      {
+        title: 'One panel and greeting', hint: 'Less on the bar: everything behind the clock, and your greeting only now and then.',
+        settings: [
+          toggle('onePanel', 'One panel for everything', {
+            hint: 'The clock opens music, timer, kept things, to-dos, calendar and notifications together. The greeting leaves the bar, and Start grows out of the apps.', words: 'consolidate merge calendar status pill greeting home clock unified',
+            needs: { ok: ({ showClock }) => showClock, text: 'The clock is not on the bar.', fix: { label: 'Show the clock', patch: { showClock: true } } },
+          }),
+          slide('greetEvery', 'Every so many minutes', [0, 240, 5], 'minutes', { hint: 'Your greeting takes the place of the clock for a moment, or of the time in the motion island when that is on. 0: never.', words: 'greeting good morning evening hello interval periodic', needs: GREETS }),
+          slide('greetFor', 'How long it stays', [2, 60, 1], 'seconds', { words: 'greeting duration', needs: GREETS }),
+          toggle('greetHover', 'Also when the mouse comes to the bar', { hint: 'At most once a minute, and never while you point at the clock.', words: 'greeting hover pointer', needs: GREETS }),
+          toggle('greetBack', 'Also when the bar comes back', { hint: 'For a bar that hides by itself.', words: 'greeting always hide reappear', needs: GREETS }),
+        ],
       },
       {
         title: 'Combined widgets', hint: 'Several widgets in one pill, each its own section. Click one to open it, and the next one slides in.', wide: true,
@@ -117,12 +132,14 @@ export const SETTING_PAGES: SettingPage[] = [
           choose('hide', 'Hide by itself', [['never', 'Never'], ['covered', 'When covered'], ['always', 'Always']], {
             hints: { never: 'The bar is always there.', covered: 'It leaves when a window needs its place. Touch the edge of the screen to bring it back.', always: 'It comes when you touch the edge of the screen.' }, words: 'autohide auto-hide taskbar',
           }),
+          toggle('holdEdge', 'Keep the mouse off the bottom edge', { hint: 'When you also use another taskbar program, its bar can come out there and cover this one. The mouse then stops a few pixels above the edge. Not while the bar hides by itself, nor in games and films.', words: 'winrust another second taskbar topbar overlap cover cursor pointer edge' }),
           toggle('reserveSpace', 'Keep space for the bar', {
             hint: 'Maximised windows end where it begins.', words: 'maximised windows reserve overlap',
             needs: { ok: ({ hide }) => hide === 'never', text: 'Only for a bar that never hides.', fix: { label: 'Never hide it', patch: { hide: 'never' } } },
           }),
           toggle('appsInMiddle', 'Keep the apps in the middle', { hint: 'Always in the middle of the screen. When one side is full, the widgets at its end move to the other side.', words: 'centre center align balance taskbar icons' }),
           toggle('atEdges', 'Widgets at the edges', { hint: 'The apps and the greeting stay in the middle. The other widgets move to the left and the right edge, like on the Windows taskbar.', words: 'snap left right corner spread taskbar islands side' }),
+          own('barSides', ['barSides'], 'Left, middle or right', { wide: true, hint: 'Where each widget stands. Without a choice it stays on the side it has now.', words: 'position align left right corner start menu apps taskbar move side', needs: { ok: ({ atEdges }) => atEdges, text: 'Switch on Widgets at the edges first.', fix: { label: 'Switch on', patch: { atEdges: true } } } }),
         ],
       },
       {
@@ -140,6 +157,7 @@ export const SETTING_PAGES: SettingPage[] = [
           toggle('windowsStart', 'Keep the Windows Start menu', { hint: 'The Start button and the Windows key open the menu of Windows. Searching with Win + S and the other shortcuts stay with the widgets.', words: 'default native original start menu windows key button' }),
           own('startIcon', ['startIcon'], 'Icon of the Start button', { hint: 'One of these, or any picture from your PC. You can also change it with a right-click on the bar.', words: 'start menu logo symbol picture change custom windows smooth' }),
           slide('iconSize', 'Size of the icons', [16, 32, 1], 'pixels', { words: 'app icons bigger smaller' }),
+          toggle('barPeek', 'Show a window while pointing at its picture', { hint: 'Point at an app, then at one of the small pictures: that window appears in its place, also when it is minimised.', words: 'aero peek preview thumbnail hover full size' }),
           toggle('magnify', 'Icons grow under the pointer', { words: 'magnify zoom dock mac hover' }),
           toggle('labels', 'Show names while pointing', { words: 'tooltip label' }),
           toggle('badges', 'Badges on the icons', { hint: 'Unread messages, and how far a copy or a download is, as the programs tell it.', words: 'number dot count progress unread' }),
@@ -181,10 +199,20 @@ export const SETTING_PAGES: SettingPage[] = [
       {
         title: 'More',
         settings: [
+          choose('trayShows', 'Tray icons on the bar', [['pins', 'Pinned'], ['arrow', 'With an arrow'], ['pill', 'Only the arrow']], {
+            hints: {
+              pins: 'The icons you have pinned. On a small screen they fold into one button by themselves.',
+              arrow: 'The pinned icons stay, and an arrow opens the others, like on the Windows taskbar.',
+              pill: 'One small button with their number. A click shows all of them.',
+            },
+            words: 'fold collapse hide hidden group systray notification area background icons space narrow chevron up arrow pins show overflow',
+          }),
           toggle('trayAuto', 'Show new tray icons by themselves', { hint: 'Those you switch off in quick settings stay off.', words: 'background automatic pin notification area systray' }),
           toggle('trayFolded', 'Fold the icons in the background', { hint: 'Quick settings show only how many there are. The arrow beside them does the same.', words: 'minimise minimize hide collapse tray apps list quick settings win a' }),
           own('gauges', ['gauges'], 'Bars of the task manager', { wide: true, hint: 'What the Task Manager widget shows on the bar, from left to right.', words: 'gpu graphics cpu processor memory ram disk order reorder task manager widget', needs: { ok: ({ islands }) => islands.includes('task-manager'), text: 'The task manager is not on the bar. You switch it on above.' } }),
           toggle('clockSeconds', 'Show seconds', { hint: 'On the clock of the bar.', words: 'clock time seconds bar taskbar', needs: { ok: ({ showClock }) => showClock, text: 'The clock is not on the bar now.' } }),
+          toggle('netOpensAll', 'Network icon opens all of quick settings', { hint: 'Off: it opens the list of networks. Win + A always opens all of it.', words: 'wifi internet flyout panel click clock win a' }),
+          toggle('soundOpensAll', 'Volume icon opens all of quick settings', { hint: 'Off: it opens the sound page.', words: 'speaker audio flyout panel click clock win a' }),
           own('quickTiles', ['quickTiles', 'quickTilesOff'], 'Tiles of quick settings', { wide: true, hint: 'The first four are large. A right click on a tile, or the pencil in quick settings, does the same. Power needs a battery, and the keyboard more than one language in Windows.', words: 'rearrange order move big large tiles wifi bluetooth displays power keyboard language win a control center' }),
           toggle('floatingPanels', 'Floating panels', { hint: 'Panels open above the bar, so nothing on it moves.', words: 'popover' }),
           choose('diskShows', 'On the disk widget', [['free', 'Free space'], ['activity', 'Activity']], {
@@ -278,8 +306,12 @@ export const SETTING_PAGES: SettingPage[] = [
             needs: { ok: ({ desktopOn }) => desktopOn, text: 'Widgets on the desktop are off.', fix: { label: 'Switch on', patch: { desktopOn: true } } },
           }),
           toggle('desktopBlur', 'Blur the background', {
-            hint: 'Everything behind them is blurred, so your widgets and the bar stand out, also over open windows. Not while a video plays, in a game or in full screen.', words: 'idle screensaver focus highlight dim wallpaper',
+            hint: 'Everything behind them is blurred, so your widgets and the bar stand out, also over open windows. Not while a video is in sight, in a game or in full screen. Music does not count.', words: 'idle screensaver focus highlight dim wallpaper',
           }),
+          toggle('idleHideWindows', 'Hide open windows', { hint: 'Only your wallpaper is left behind your widgets. Off: open windows shine through the blur.', words: 'idle apps programs away screensaver clean private blur', needs: { ok: ({ desktopBlur }) => desktopBlur, text: 'Needs Blur the background.', fix: { label: 'Switch on', patch: { desktopBlur: true } } } }),
+          toggle('idleHideBar', 'Hide the bar', { hint: 'Only the background and your widgets are left. The bar comes back with you.', words: 'idle taskbar away screensaver clean' }),
+          toggle('idleHidePointer', 'Hide the mouse pointer', { words: 'idle cursor arrow away screensaver' }),
+          toggle('idleWakeClick', 'Wake only by a click or a key', { hint: 'A mouse that is only moved, for example by a bumped table, changes nothing.', words: 'idle mouse movement accident exit leave away screensaver' }),
           own('idleLyrics', [], 'Lyrics of the song', { hint: 'While music plays, its words are there in large letters. They come from lrclib.net, which gets title and artist. Move them or change their size under Your cards.', words: 'lyrics karaoke words song music idle away screensaver' }),
           own('idleOverlays', [], 'Keys and statistics on the screen', { wide: true, words: 'keyboard overlay performance fps hide idle away' }),
           slide('desktopIconsAfter', 'Idle after', [5, 600, 5], 'seconds', {
@@ -323,7 +355,7 @@ export const SETTING_PAGES: SettingPage[] = [
         title: 'What it shows', hint: 'What you switch off here stays where it was before, on the bar or in the pill.',
         settings: [
           own('activities', ['notchShow'], 'Kinds of news', { wide: true, needs: NOTCH, words: 'motion island calls discord music downloads messages airpods battery timer agents' }),
-          own('notchLyrics', [], 'Lyrics in the island', { needs: NOTCH, hint: 'While a song plays, the pill shows the line that is sung right now, and a click on it opens more of them. They come from lrclib.net, a free library, which gets title and artist. Not every song has them.', words: 'motion island lyrics words song music karaoke sync spotify youtube apple music' }),
+          own('notchLyrics', ['notchLyrics'], 'Lyrics in the island', { needs: NOTCH, hint: 'While a song plays, the pill shows the line that is sung right now, and a click on it opens more of them. They come from lrclib.net, a free library, which gets title and artist. Not every song has them.', words: 'motion island lyrics words song music karaoke sync spotify youtube apple music' }),
           toggle('notchBarToo', 'Keep it all on the bar, too', { hint: 'Otherwise it moves up from the bar and the pill while the island is on.', words: 'motion island both double', needs: NOTCH }),
         ],
       },
@@ -384,7 +416,7 @@ export const SETTING_PAGES: SettingPage[] = [
         title: 'Start and search', hint: 'Opens with the Windows key or the first button of the apps.',
         settings: [
           choose('startAt', 'Start opens', [['apps', 'Apps'], ['pill', 'Pill'], ['left', 'Left'], ['middle', 'Middle'], ['right', 'Right']], {
-            hints: { apps: 'Above the app icons.', pill: 'Out of the pill, wherever that is on the bar.', left: 'At the left of the screen.', middle: 'In the middle of the screen.', right: 'At the right of the screen.' }, words: 'start menu position centre',
+            hints: { apps: 'Above the app icons.', pill: 'Out of the pill, or out of the apps where there is no pill.', left: 'At the left of the screen.', middle: 'In the middle of the screen.', right: 'At the right of the screen.' }, words: 'start menu position centre',
           }),
           toggle('allApps', 'Show all apps', { hint: 'Without them only the pinned ones; search still finds everything.', words: 'start list' }),
           toggle('recentApps', 'Apps used last come first', { hint: 'In Start and in the panel of the search button. The list stays on your PC.', words: 'start search recent recently used history' }),
@@ -408,6 +440,8 @@ export const SETTING_PAGES: SettingPage[] = [
           slide('quietFrom', 'From', [0, 1410, 30], 'time', { needs: QUIET, words: 'quiet hours start begin night' }),
           slide('quietTo', 'Until', [0, 1410, 30], 'time', { needs: QUIET, words: 'quiet hours end morning' }),
           own('muted', ['muted'], 'Muted programs', { hint: 'You mute a program with a right-click on its notification behind the clock. Remove it here to hear from it again.', wide: true, words: 'silent block' }),
+          // A package can't change this for other programs.
+          ...(STORE ? [] : [toggle('hideBanners', 'Hide the banners of Windows', { hint: 'So that you see each notification only once. Alarms, reminders and calls keep their banner, because only its buttons can answer them. Everything is put back when the widgets end or you turn this off.', words: 'native duplicate twice double toast popup suppress clock alarm timer motion island' })]),
         ],
       },
       {
@@ -440,6 +474,7 @@ export const SETTING_PAGES: SettingPage[] = [
         settings: [
           toggle('replaceTaskbar', 'Replace the Windows taskbar', { hint: 'It is hidden while the widgets run, and comes back when they end, also after a crash.', words: 'hide original' }),
           toggle('winKey', 'Windows key', { hint: 'Opens the new Start. Also Win with 1 to 9, A, B, N and S.', words: 'win start menu shortcut' }),
+          toggle('windowsTaskManager', 'Use the task manager of Windows', { hint: 'The bar, the search and the System card open it instead of the one of the widgets. If another program has taken its place, that one opens.', words: 'taskmgr original default system informer process explorer replace' }),
           toggle('altTab', 'Alt + Tab', { hint: 'The new window switcher, with live previews. You choose its style under Desktop & lock screen. Over programs that run as administrator, it needs this app running as administrator, too.', words: 'switcher window shortcut' }),
           toggle('volumeKeys', 'Volume keys', { hint: 'The pill shows the volume instead of the Windows bubble.', words: 'sound media bubble' }),
           toggle('clipboardKey', 'Win + V', {
@@ -524,6 +559,7 @@ export function shownValue(value: number, { unit, min, max }: Pick<Extract<Contr
   if (unit === 'pixels') return `${Math.round(value)} px`;
   if (unit === 'points') return `${Math.round(value)} %`;
   if (unit === 'time') return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(Math.round(value % 60)).padStart(2, '0')}`;
+  if (unit === 'minutes') return `${Math.round(value)} min`;
   if (unit === 'seconds') return value >= 60 ? `${Math.floor(value / 60)} min${value % 60 ? ` ${Math.round(value % 60)} s` : ''}` : `${Math.round(value)} s`;
   return `${Math.round((unit === 'share' ? (value - min) / (max - min) : value) * 100)} %`;
 }

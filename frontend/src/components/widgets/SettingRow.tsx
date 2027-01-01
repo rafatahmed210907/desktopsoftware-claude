@@ -15,6 +15,7 @@ import { OpenBarEditor } from './BarEditor';
 import { cleanCalendar, cleanGithub, cleanPath } from './catalog';
 import { Language, ListControl, SearchBrowser, TextControl, TownControl } from './controls';
 import { DownloadSources } from './DownloadSources';
+import { BarSides } from './BarSides';
 import { Gauges } from './Gauges';
 import { QuickTiles } from './QuickTiles';
 import { DeskEditor } from './DeskEditor';
@@ -40,10 +41,11 @@ export function AutostartSwitch() {
   return <Switch label="Start with Windows" checked={status.startWithWindows} disabled={!status.available || busy !== null} onChange={() => void setAutostart(!status.startWithWindows)} />;
 }
 
-/** The same switch as under Panels, where nobody looks for it while the island is what they set up. */
+/** Only for the island. Who switches them on there wants them at all, so the switch under Panels comes along. */
 function NotchLyrics({ options }: { options: WidgetOptions }) {
-  const set = useWidgetsStore((s) => s.set);
-  return <Switch label="Lyrics in the island" checked={options.lyrics} disabled={!options.notchOn} onChange={() => set('lyrics', !options.lyrics)} />;
+  const apply = useWidgetsStore((s) => s.apply);
+  const on = options.lyrics && options.notchLyrics;
+  return <Switch label="Lyrics in the island" checked={on} disabled={!options.notchOn} onChange={() => apply(on ? { notchLyrics: false } : { lyrics: true, notchLyrics: true })} />;
 }
 
 function Own({ id, options, disabled }: { id: OwnControl; options: WidgetOptions; disabled: boolean }): ReactNode {
@@ -69,6 +71,7 @@ function Own({ id, options, disabled }: { id: OwnControl; options: WidgetOptions
     case 'forms': return <OpenBarEditor options={options} />;
     case 'groups': return <Combined options={options} />;
     case 'gauges': return <Gauges options={options} />;
+    case 'barSides': return <BarSides options={options} />;
     case 'quickTiles': return <QuickTiles options={options} />;
     case 'notchLyrics': return <NotchLyrics options={options} />;
     case 'downloadSources': return <DownloadSources options={options} />;

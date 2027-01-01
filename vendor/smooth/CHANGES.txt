@@ -1,6 +1,52 @@
 Changes to Smooth 0.6.0 for Windows All-in-One Utility
 ======================================================
 
+2027-01-01
+- Fixes: a widget that shares a glass opens its panel above the bar with bar.floating_panels (overlay.rs section_of; issue 38); the
+  colour of a maximised window is hidden with the rest of a glass that joins another (compose glass.rs `bare`; issue 42); no input is
+  sent while nobody is there, which kept the display on (platform util.rs foreground; issue 41); muting a voice chat mutes what that
+  program records, never the microphone; Discord gets its own shortcut (platform voice.rs shortcut, keys.rs; issue 36).
+- The lines of a song in the large player are layers that the compositor moves, scales and lights (new: verses.rs; compose parts.rs
+  soft_edges_of); in the island and on the desktop one takes the place of the other (views/player.rs turn, scenes, small). Tick::Sing is always
+  set again, which it was not in slow lines (app.rs sing).
+- home.lyrics is on by default; notch.lyrics is its switch for the island. Nobody is asked for words that cannot be seen (app.rs wants_words).
+- The window of the bar stays as long as it blurs the screen, also when the bar is hidden (overlay.rs tick, mist).
+- The words of a song are asked for again after 3, 10 and 30 seconds, and an answer about another song no longer puts that off (app.rs lyrics).
+- The light in a line takes as long as the line is sung, by the pace of the song (views/player.rs lasts, pace).
+- While nobody is there: a film counts only if its window can be seen and it is no song with words (desk.rs film, seen_on, in_sight);
+  desktop.hide_windows; the blur goes above windows that are always on top.
+- WM_ENDSESSION gives back the icons of the desktop and the pointer, too, and ends the program when Windows only wants that (win.rs,
+  platform deskicons.rs end).
+- bar.one_panel: no pill; the clock opens the whole panel, and Start comes out of the apps (core config.rs, overlay.rs owner, state.rs,
+  views/home.rs). bar.greet_*: the greeting now and then, in place of the clock or in the island (app.rs greet; issue 51).
+- bar.hold_edge: the pointer stays 12 pixels above the lower edge, where the taskbar of WinRust comes out (win.rs hold_edge, app.rs fence; issue 33).
+- A dot at the arrow or the pill of the tray icons when a program behind it has said something (app.rs tray_called, views/bar.rs tray_dot; issue 43).
+- Lyrics: the same version of a song is chosen (video, album, live, remix), and of several the one in the middle of the others; a video is
+  asked for by its whole name first (core lyrics.rs kind, pick, settles; jobs.rs).
+- The load of the processor, of all of it and of each program, is counted in cycles instead of times that go up in steps of 16 ms (new:
+  platform load.rs; stats.rs, procs.rs, core stats.rs; issue 32). Without that clock, as on ARM64, the times are used.
+- The task manager counts a program and a copy of it that it starts from another folder as one (views/taskman.rs copies; issue 32).
+- Voice chat: Cmd::Deafen mutes the program as well, and gives it back at the end of the call and of this program.
+- general.their_taskman: whatever opened our task manager opens that of Windows (state.rs taskman, search.rs, acts.rs; issue 44).
+- bar.net_opens_all, bar.sound_opens_all: a click on these icons opens all of quick settings (views/bar.rs; issue 37).
+- desktop.hide_bar, hide_pointer, wake_click (core desk.rs; platform idle.rs quiet, hide_pointer; deskicons.rs; shell desk.rs mist,
+  app.rs aside; issue 39).
+- The program works in the system folder of Windows, so that what it starts does not write into ours (platform util.rs leave_own_folder).
+- While only a click or a key ends idle mode, the times of the power plan are kept here (platform idle.rs due, shell desk.rs
+  power_plan; issue 41). The task manager counts the processes of a package with its app.
+- Previews of windows keep the shape of the window (shell views/widgets.rs rows), show minimised ones, and are in the panel of the apps
+  without room on the bar, which closes when it is empty (issue 48).
+- alerts.hide_banners: the banners of Windows are off while ours are shown (platform banners.rs); words that an app only names are looked
+  up (platform apps.rs words; issue 49).
+- bar.tray_shows: the pinned icons, those and an arrow for the others, or all in one pill, with a panel of its own (issue 46). Without enough room that happens by itself, and the tray is the
+  last widget to leave the bar (layout.rs, ui.rs Ctx::tray_small, views/bar.rs, views/quick.rs; issue 43).
+- bar.sides: with bar.at_edges each island at the left, in the middle or at the right (core config.rs Flank, layout.rs flanks; issue 40).
+- A widget for temperatures, Island::Heat: graphics card, processor (a thermal zone of the firmware, or what MSI Afterburner shares) and
+  drives (new: platform heat.rs; stats.rs, views/widgets.rs, views/bar.rs).
+- The motion island keeps its row of buttons while only one thing goes on, with the song that waits (views/notch.rs; issue 36).
+- Lyrics are lit letter after letter, and the pill and the card of the song get as wide as the line (views/player.rs, views/notch.rs).
+- bar.peek: pointing at the small picture of a window shows it in its place (new: shell peek.rs).
+
 2026-12-31
 - The tiles of quick settings in any order, the first four of them large, each with a switch: bar.tiles, bar.tiles_off (core
   config.rs; the app: quickTiles, quickTilesOff). They are arranged by dragging one onto another, with a minus to take one away and a

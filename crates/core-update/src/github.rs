@@ -187,7 +187,10 @@ impl GithubSource {
             .map(|name| {
                 let url = format!("{WEB_URL}/releases/download/{tag}/{name}");
                 // Sizes only matter for what the user downloads.
-                let size = if name.ends_with(".zip") || name.ends_with(".exe") {
+                let size = if [".zip", ".exe", ".update"]
+                    .iter()
+                    .any(|end| name.ends_with(end))
+                {
                     self.remote_size(&url).unwrap_or(0)
                 } else {
                     0

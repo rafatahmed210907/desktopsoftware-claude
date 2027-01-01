@@ -19,6 +19,7 @@ mod notch;
 mod notch_picture;
 mod notes;
 mod overlay;
+mod peek;
 mod pick;
 mod render;
 mod search;
@@ -30,6 +31,7 @@ mod touch;
 mod ui;
 mod uia;
 mod update;
+mod verses;
 mod views;
 mod web;
 mod win;
@@ -83,6 +85,7 @@ fn main() {
         "--restore" => {
             taskbar::restore();
             smooth_platform::glassed::restore();
+            smooth_platform::banners::give_back();
             smooth_platform::deskicons::restore();
         }
         "--quit" => {
@@ -158,6 +161,8 @@ fn run(trial: bool, signin: bool) {
             _ => std::thread::sleep(Duration::from_millis(50)),
         }
     }
+    // Utility: programs started from the bar would work in our folder, leave files of theirs there and hold on to it.
+    util::leave_own_folder();
     let var = |k: &str| std::env::var(k).ok();
     let screens = var("SMOOTH_SCREEN").map_or(0, |s| s.split(',').filter_map(|n| n.trim().parse::<u32>().ok()).filter(|n| *n < 32).fold(0, |bits, n| bits | 1 << n));
     let how = app::Run { trial, hands_off: var("SMOOTH_TEST").is_some(), screens };
@@ -183,6 +188,7 @@ fn run(trial: bool, signin: bool) {
         Ok(Err(e)) => {
             taskbar::give_back(PATIENCE);
             smooth_platform::glassed::restore();
+            smooth_platform::banners::give_back();
             smooth_platform::deskicons::restore();
             install::failed(&e);
             std::process::exit(1);
@@ -190,6 +196,7 @@ fn run(trial: bool, signin: bool) {
         Err(_) => {
             taskbar::give_back(PATIENCE);
             smooth_platform::glassed::restore();
+            smooth_platform::banners::give_back();
             smooth_platform::deskicons::restore();
             std::process::exit(guard::PANIC as i32);
         }

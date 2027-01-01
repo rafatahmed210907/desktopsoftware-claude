@@ -3,8 +3,10 @@
 
 //! Live process list, End task and priority.
 
+use std::collections::HashMap;
 use std::time::Instant;
 
+use crate::cycles::{Cycles, of_processes};
 use serde::{Deserialize, Serialize};
 use sysinfo::{Pid, ProcessesToUpdate, System};
 
@@ -65,6 +67,13 @@ pub struct ProcessMonitor {
     system: System,
     cpus: f32,
     last: Instant,
+    /// The cycles there were until the last sample, and those of each process.
+    /// Where they can't be counted, sysinfo's times have to do.
+    cycles: Option<(Cycles, HashMap<u32, u64>)>,
+}
+
+fn count() -> Option<(Cycles, HashMap<u32, u64>)> {
+    Some((Cycles::now()?, of_processes()))
 }
 
 impl ProcessMonitor {
@@ -77,6 +86,7 @@ impl ProcessMonitor {
             system,
             cpus,
             last: Instant::now(),
+            cycles: count(),
         }
     }
 
@@ -85,6 +95,16 @@ impl ProcessMonitor {
         self.system.refresh_processes(ProcessesToUpdate::All, true);
         let seconds = self.last.elapsed().as_secs_f64().max(0.001);
         self.last = Instant::now();
+        let now = count();
+        let was = std::mem::replace(&mut self.cycles, now);
+        // In percent of the whole processor.
+        let share = |pid: u32| -> Option<f32> {
+            let ((now, all), (was, before)) = (self.cycles.as_ref()?, was.as_ref()?);
+            let passed = now.passed(was);
+            // One that has just started has nothing to compare with.
+            let used = all.get(&pid)?.saturating_sub(*before.get(&pid)?);
+            (passed > 0).then_some((used as f64 / passed as f64 * 100.0) as f32)
+        };
         let mut list: Vec<ProcessInfo> = self
             .system
             .processes()
@@ -99,7 +119,9 @@ impl ProcessMonitor {
                     critical: is_critical(&name, pid),
                     name,
                     exe: process.exe().map(|path| path.display().to_string()),
-                    cpu_percent: (process.cpu_usage() / self.cpus).clamp(0.0, 100.0),
+                    cpu_percent: share(pid)
+                        .unwrap_or(process.cpu_usage() / self.cpus)
+                        .clamp(0.0, 100.0),
                     memory_bytes: process.memory(),
                     disk_read_per_sec: (disk.read_bytes as f64 / seconds) as u64,
                     disk_write_per_sec: (disk.written_bytes as f64 / seconds) as u64,
