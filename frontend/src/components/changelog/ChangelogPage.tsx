@@ -1,5 +1,5 @@
 import { within } from '../../lang/say';
-import { ArrowRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, Info, Minus, Plus, Sparkles, Wrench } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronsDownUp, ChevronsUpDown, Info, MapPin, Minus, Plus, Sparkles, Wrench } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Fragment, useMemo, useState } from 'react';
 import type { ComponentType, ReactNode } from 'react';
@@ -11,6 +11,7 @@ import type { ChangeKind, Release } from '../../lib/changelog';
 import { cn } from '../../lib/cn';
 import { springSoft } from '../../lib/motion';
 import { goToChange } from '../../lib/goToChange';
+import { movedIn } from '../../data/moved';
 import { placeName } from '../app-shell/routes';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/Display';
@@ -66,6 +67,35 @@ function GoThere({ place, onGo }: { place: ChangePlace; onGo: (place: ChangePlac
   );
 }
 
+/** What has another place since that version: where it was, and where it is. */
+function MovedSection({ version, onGo }: { version: string; onGo: ((place: ChangePlace) => void) | undefined }) {
+  const all = movedIn(version);
+  if (all.length === 0) return null;
+  return (
+    <section aria-label="Moved">
+      <h4 className="mb-2 flex items-center gap-2 text-[13.5px] font-semibold text-text">
+        <span className="grid h-5 w-5 place-items-center rounded-md" style={{ background: 'color-mix(in srgb, var(--cat-images) 16%, transparent)', color: 'var(--cat-images)' }}>
+          <MapPin size={12} aria-hidden />
+        </span>
+        Moved
+        <span className="text-[11.5px] font-medium text-faint">{all.length}</span>
+      </h4>
+      <ul className="flex flex-col gap-1.5 pl-1">
+        {all.map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] leading-relaxed text-muted">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--cat-images)' }} aria-hidden />
+            <b className="font-semibold text-text">{item.title}</b>
+            <span>{placeName(item.from)}</span>
+            <ArrowRight size={12} className="text-accent" aria-label="now" />
+            <span className="text-text">{placeName(item.to.view)}</span>
+            {onGo && <GoThere place={item.to} onGo={onGo} />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** What a version has changed. With `onGo`, whatever can be seen in the app has a button that leads there. */
 export function ReleaseSections({ release, onGo }: { release: Release; onGo?: (place: ChangePlace) => void }) {
   return (
@@ -75,6 +105,7 @@ export function ReleaseSections({ release, onGo }: { release: Release; onGo?: (p
           <RichText text={release.intro} />
         </p>
       )}
+      <MovedSection version={release.version} onGo={onGo} />
       {CHANGE_KINDS.filter((kind) => release.changes[kind].length > 0).map((kind) => {
         const { color, icon: Icon } = KIND_STYLE[kind];
         return (

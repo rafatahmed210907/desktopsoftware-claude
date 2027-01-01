@@ -50,6 +50,8 @@ pub enum Grab {
     Start(isize, Slot, Option<DragIcon>),
     /// A window hanging on the pointer by its picture.
     Window,
+    /// Utility: the settings, by an empty place on them: how far that is from their corner.
+    Settings(f32, f32),
 }
 
 /// Pointer travel that turns a click into a drag.
@@ -245,7 +247,28 @@ impl App {
                 self.drag_island(n, i, x);
             }
             Grab::Window => {}
+            Grab::Settings(gx, gy) => {
+                let grip = (*gx, *gy);
+                self.carry_settings(grip);
+            }
         }
+    }
+
+    /// Utility: the settings follow the pointer, to another screen as well.
+    fn carry_settings(&mut self, grip: (f32, f32)) {
+        let (sx, sy) = self.last;
+        let under = util::monitor_at(sx, sy);
+        let Some(now) = self.shown.panel.as_ref().map(|p| p.monitor) else { return };
+        // One without anything of ours cannot show them.
+        let to = if self.screen(under).is_some() { under } else { now };
+        let Some((x, y)) = self.screen(to).map(|s| s.desktop_point(sx, sy)) else { return };
+        self.shown.put = Some((to, (x - grip.0, y - grip.1)));
+        self.shown.carried = true;
+        if let Some(p) = self.shown.panel.as_mut() {
+            p.monitor = to;
+        }
+        self.st.monitor = to;
+        self.dirty |= topic::VIEW;
     }
 
     /// The window on the pointer follows it, and where it would go is marked.
@@ -451,6 +474,18 @@ impl App {
             return self.pull(n, slot, y, grip, true);
         }
         let Some((spot, r)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) else {
+            // Utility: the settings are a window, so an empty place on them moves them, also to another screen.
+            if slot == Slot::Sheet && button == Button::Left && matches!(self.panel(), Some(What::Settings(_))) {
+                if let Some(at) = self.screens[n].surface(slot).map(|s| (x - s.rect.x, y - s.rect.y)) {
+                    if wins::foreground() != h {
+                        self.keep_open(h);
+                    }
+                    self.set_field(self.home_field());
+                    win::capture(Some(h));
+                    self.grab = Grab::Settings(at.0, at.1);
+                    return;
+                }
+            }
             // On an empty part of the bar the right button still means the bar's menu.
             if self.is_island(n, slot) && button == Button::Right {
                 self.open_menu(What::Menu(Menu::Bar), self.screens[n].m.id, x, y);
@@ -620,6 +655,14 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::Window => self.drop_window(),
+            Grab::Settings(..) => {
+                self.shown.carried = false;
+                // The keyboard goes with them to the other screen.
+                let there = self.shown.panel.as_ref().and_then(|p| self.screen(p.monitor)).map(|s| s.input);
+                if let Some(there) = there.filter(|t| *t != wins::foreground()) {
+                    self.keep_open(there);
+                }
+            }
             Grab::Scroll(win, slot, _) => self.let_go_of_bar(win, slot),
             _ => {}
         }
@@ -658,6 +701,7 @@ impl App {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
             }
+            Grab::Settings(..) => self.shown.carried = false,
             Grab::Scroll(win, slot, _) => self.let_go_of_bar(win, slot),
             Grab::Text(..) => {}
         }
@@ -712,6 +756,11 @@ impl App {
                 let (least, most) = smooth_core::config::Switcher::SIZE;
                 self.set(|c| c.switcher.size = ((least + (most - least) * v) * 20.0).round() / 20.0)
             }
+            Slide::Form(i, n) => {
+                let (i, n) = (*i, *n);
+                self.set(|c| c.bar.forms.entry(i).or_default().change(i, n, v))
+            }
+            Slide::Along => self.set(|c| c.notch.along = (v * 20.0).round() / 20.0),
             Slide::NotchSmall => {
                 let (least, most) = smooth_core::notch::Notch::SIZE;
                 self.set(|c| c.notch.small_size = Some(((least + (most - least) * v) * 20.0).round() / 20.0))

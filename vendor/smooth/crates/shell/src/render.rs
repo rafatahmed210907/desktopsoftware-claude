@@ -73,6 +73,10 @@ pub fn run(args: &[String]) -> Result<()> {
         if has("desktop") {
             st.battery = None;
         }
+        // The options that are there only with others.
+        if has("all") {
+            (st.cfg.notch.on, st.cfg.bar.combine, st.cfg.bar.at_edges, st.shaping) = (true, true, true, Some(Island::Cpu));
+        }
         let name = args.first().map_or("bar", |s| s.as_str());
         if name == "layers" {
             let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));

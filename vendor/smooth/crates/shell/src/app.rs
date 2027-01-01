@@ -1565,6 +1565,16 @@ impl App {
                 }
                 self.lyrics();
             }
+            Msg::RingProgram(p) => {
+                // The app takes those with a drive letter, too.
+                if p.to_ascii_lowercase().ends_with(".exe") && p.as_bytes().get(1) == Some(&b':') {
+                    self.set(|c| {
+                        if !c.downloads.own.iter().any(|x| x.eq_ignore_ascii_case(&p)) {
+                            c.downloads.own.push(p);
+                        }
+                    });
+                }
+            }
             Msg::StartPicture(p) => {
                 if smooth_core::desk::photo(&p) {
                     self.set(|c| c.bar.start_icon = p);

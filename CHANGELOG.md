@@ -4,7 +4,7 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.6.5] - 2027-01-02
 
 ### Added
 
@@ -12,9 +12,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
   - *Out of the way of the pointer*: the small pill goes while the pointer is on it, so that you can click what is under it.
   - The small pill and what opens from it each have a size of their own.
   - Long titles pass by instead of being cut.
+  - *Parts of it*: eight switches, for the bars beside the song, the artist, the volume, the tabs and more.
   - With several players, a button changes to the next one: in the island, in its pill and in the pill on the bar.
   - On a laptop it shows the brightness of the screen when a key changes it, instead of the indicator of Windows. Asked for by simaovc32.
 - **Alt + Tab: a slider for the size of the windows** in Cover flow and Flip 3D, up to twice as large. Asked for by simaovc32.
+- **The settings window of the widgets can be moved**: take it by an empty place, also to another screen. It has every option of the app now, such as
+  *Combine widgets*, the greeting and the size of each widget, and its search finds options that are hidden because another one is off.
 - **Quick settings**: an eye shows the Wi-Fi password while you type it, and the Bluetooth list has a *Refresh* button like the one for Wi-Fi.
 - **Music bars**: they follow what you hear, or move by themselves without anybody listening. Asked for by RrfKey.
 - **The download ring for other browsers**, such as Vivaldi or LibreWolf. Choose the program, and the app checks whether it can read its
@@ -22,12 +25,16 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **When an option moves, the app says where it is now**: on the page where it was, and in this changelog.
+- *Start with Windows* of the widgets is in the settings of the app now, below the one of the app itself. It is on once you turn the widgets on.
+- *Use the task manager of Windows* is with the task manager under Bar now.
 - *Hide when idle* for the keyboard overlay and the statistics is in one place now, with the rest of idle mode under Widgets, Desktop.
 
 ### Fixed
 
 - **The processor in the Task Manager of the widgets and on the dashboard is the same as in Windows now.** On some PCs it said 70 to 80 % with
-  nothing running: it was told from the idle time in cycles, which those processors do not count while they sleep. Found by renzherebro.
+  nothing running: it was told from the idle time in cycles, which those processors do not count while they sleep. The widgets also look at which
+  update of Windows you have, since Microsoft changed its formula in March 2025, and the list adds up to the number above it. Found by renzherebro.
 - **The memory panel of the widgets said that the widgets take 3 to 6 GB.** They never did: what you started from the bar and runs without a window,
   such as Steam or a browser in the background, was counted as ours. Now each program is counted for itself. Found by divenolabs and MHammad24.
 - **Wi-Fi and Bluetooth in quick settings did nothing** where *Radio control* is off in the privacy settings of Windows. Windows says no

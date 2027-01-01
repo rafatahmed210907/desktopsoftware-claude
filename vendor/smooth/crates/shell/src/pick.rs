@@ -14,12 +14,19 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 /// Blocks, so call it on its own thread.
 pub fn file() -> Option<String> {
+    open(tr("Picture"), w!("*.png;*.ico;*.jpg;*.jpeg;*.webp;*.bmp"))
+}
+/// Utility: a program, the same way.
+pub fn program() -> Option<String> {
+    open(tr("Apps"), w!("*.exe"))
+}
+fn open(name: &str, kinds: PCWSTR) -> Option<String> {
     unsafe {
         CoUninitialize();
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?;
-        let name = HSTRING::from(tr("Picture"));
-        d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: w!("*.png;*.ico;*.jpg;*.jpeg;*.webp;*.bmp") }]).ok()?;
+        let name = HSTRING::from(name);
+        d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: kinds }]).ok()?;
         d.Show(None).ok()?;
         d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok().map(smooth_platform::util::take)
     }

@@ -274,7 +274,7 @@ fn form(st: &mut State, name: &str) -> Option<Face> {
 /// Everything of it in its place, for a screen `w` wide. The colours in `st` have to be its own.
 fn group(gfx: &Gfx, st: &mut State, face: Face, w: f32) -> Vec<(Face, Rect)> {
     let now = Instant::now();
-    st.notch.places = Places::of(&look::running(st, now));
+    st.notch.places = Places::of(&look::running(st, now)).alone(!st.cfg.notch.has(smooth_core::notch::Piece::Beside));
     let open = match face {
         Face::Open(t) => t.activity(),
         _ => None,
@@ -443,6 +443,49 @@ mod tests {
                 assert!(sizes[3].0 > sizes[0].0 + 10.0, "room for the button: {sizes:?}");
             }
         }
+    }
+    /// Utility: each part of it can be left out, and then nothing has its place.
+    #[test]
+    fn parts_of_it_can_be_left_out() {
+        use smooth_core::{i18n::tr, notch::Piece};
+        render::com_stays();
+        let options = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
+        let _queue = unsafe { CreateDispatcherQueueController(options) }.unwrap();
+        let gfx = Gfx::new().unwrap();
+        let shown = |name: &str, without: Option<Piece>| {
+            let mut st = render::demo(false, None, None);
+            st.cfg.notch.without = without.into_iter().collect();
+            let face = scene(&mut st, name).unwrap();
+            if let Some(t) = &mut st.track {
+                t.sources = 2;
+            }
+            st.pal = look::palette(&st);
+            let all = group(&gfx, &mut st, face, WIDE);
+            let mut out = crate::ui::Out::default();
+            let ctx = Ctx { tray_small: false, apps: 0, monitor: 1, w: WIDE, h: 400.0 };
+            gfx.offscreen(all[0].1.w as u32 + 1, all[0].1.h as u32 + 1, 1.0, |p| {
+                let mut ui = crate::ui::Ui::new(p, &st, ctx);
+                look::draw(&mut ui, &all[0].0);
+                out = ui.out;
+            })
+            .unwrap();
+            let labels: Vec<String> = out.spots.iter().map(|s| s.label.clone()).collect();
+            ((all[0].1.w, all[0].1.h), all.len(), labels, out.wave.is_some())
+        };
+        let has = |v: &[String], l: &str| v.iter().any(|x| x == l);
+        let (usual, no_bars) = (shown("music", None), shown("music", Some(Piece::Bars)));
+        assert!(no_bars.0 .0 < usual.0 .0 && !no_bars.3);
+        assert!(shown("music", Some(Piece::Artist)).0 .0 <= usual.0 .0);
+        let no_button = shown("music", Some(Piece::Players));
+        assert!(has(&usual.2, tr("Another player")) && !has(&no_button.2, tr("Another player")) && no_button.0 .0 < usual.0 .0);
+        assert!(shown("four", None).1 > 1 && shown("four", Some(Piece::Beside)).1 == 1);
+        let card = shown("open-music", None);
+        for (p, label) in [(Piece::Earlier, tr("Earlier")), (Piece::Today, tr("Today")), (Piece::Settings, tr("Settings"))] {
+            assert!(has(&card.2, label) && !has(&shown("open-music", Some(p)).2, label), "{p:?}");
+        }
+        assert!(shown("open-music", Some(Piece::Loud)).0 .1 < card.0 .1, "the card is lower without it");
+        // Who looks at the day sees its tab.
+        assert!(has(&shown("open-day", Some(Piece::Today)).2, tr("Today")));
     }
     #[test]
     fn it_is_painted_again_only_for_what_it_shows() {

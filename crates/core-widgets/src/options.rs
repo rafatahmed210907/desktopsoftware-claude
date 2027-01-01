@@ -44,6 +44,8 @@ enum Kind {
     Tiles,
     /// Some of them, none by default.
     TilesOff,
+    /// Parts of the motion island that are left out, none by default.
+    Pieces,
     /// Free text of at most so many characters; empty by default.
     Text(usize),
     /// Default, smallest and largest value.
@@ -537,6 +539,7 @@ const FIELDS: &[Field] = &[
     ),
     field("notchSeconds", "notch", "seconds", Kind::Whole(10, 3, 60)),
     field("notchHover", "notch", "hover", Kind::Switch(true)),
+    field("notchWithout", "notch", "without", Kind::Pieces),
     field("notchAvoid", "notch", "avoid", Kind::Switch(false)),
     field("notchBarToo", "notch", "bar_too", Kind::Switch(false)),
     field("notchLyrics", "notch", "lyrics", Kind::Switch(true)),
@@ -674,6 +677,10 @@ const TILES: &[&str] = &[
     "accessibility",
     "keyboard",
 ];
+/// Parts of the motion island with a switch of their own.
+const PIECES: &[&str] = &[
+    "bars", "artist", "players", "loud", "beside", "earlier", "today", "settings",
+];
 /// What the motion island can show.
 const ACTIVITIES: &[&str] = &[
     "calls",
@@ -794,7 +801,7 @@ impl Kind {
             Kind::Activities => json!(ACTIVITIES),
             Kind::Gauges => json!(GAUGES[..3]),
             Kind::Tiles => json!(TILES),
-            Kind::TilesOff => json!([]),
+            Kind::TilesOff | Kind::Pieces => json!([]),
             Kind::Text(_) => json!(""),
             Kind::Whole(default, ..) => json!(default),
             Kind::Share(default, ..) => json!(default),
@@ -894,6 +901,7 @@ impl Kind {
             | Kind::Gauges
             | Kind::Tiles
             | Kind::TilesOff
+            | Kind::Pieces
             | Kind::List(_) => item
                 .as_array()?
                 .iter()
@@ -1039,6 +1047,7 @@ impl Kind {
             Kind::Gauges if new.as_array()?.is_empty() => return None,
             Kind::Gauges => names(new, GAUGES)?,
             Kind::Tiles | Kind::TilesOff => names(new, TILES)?,
+            Kind::Pieces => names(new, PIECES)?,
         })
     }
 }

@@ -245,6 +245,11 @@ pub fn over(st: &State, ctx: Ctx, from: Rect, s: (f32, f32)) -> Rect {
     let y = (from.cy() - s.1 + s.0 / 2.0).clamp(top, (ctx.h - s.1 - bottom).max(top));
     rect(x.round(), y.round(), s.0, s.1)
 }
+/// Utility: a window that was put somewhere by hand. All of it stays on the screen, or its upper left corner if it is larger.
+pub fn put(ctx: Ctx, s: (f32, f32), at: (f32, f32)) -> Rect {
+    let (x, y) = (at.0.min(ctx.w - s.0 - 4.0).max(4.0), at.1.min(ctx.h - s.1 - 4.0).max(4.0));
+    rect(x.round(), y.round(), s.0, s.1)
+}
 pub fn middle(ctx: Ctx, s: (f32, f32)) -> Rect {
     rect(((ctx.w - s.0) / 2.0).round(), ((ctx.h - s.1) / 2.0 - 12.0).max(MARGIN).round(), s.0, s.1)
 }
@@ -253,6 +258,18 @@ pub fn middle(ctx: Ctx, s: (f32, f32)) -> Rect {
 mod tests {
     use super::*;
     use smooth_compose::Gfx;
+    #[test]
+    fn a_window_put_by_hand_stays_on_the_screen() {
+        let (ctx, _) = screen(1920.0, 1080.0);
+        let s = (880.0, 620.0);
+        assert_eq!(put(ctx, s, (300.4, 200.0)), rect(300.0, 200.0, 880.0, 620.0));
+        for at in [(-500.0, -90.0), (5000.0, 5000.0), (-10.0, 3000.0)] {
+            let r = put(ctx, s, at);
+            assert!(r.x >= 4.0 && r.y >= 4.0 && r.right() <= 1916.0 && r.bottom() <= 1076.0, "{at:?}: {r:?}");
+        }
+        let (small, _) = screen(800.0, 500.0);
+        assert_eq!((put(small, s, (-50.0, 90.0)).x, put(small, s, (-50.0, 90.0)).y), (4.0, 4.0), "its close button is above all to be reached");
+    }
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         (Ctx { tray_small: false, apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))

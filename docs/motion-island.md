@@ -67,6 +67,7 @@ Calls still ring.
 | `look` | `black`, `glass` | |
 | `size` | 0.8 to 1.4 | of what opens, and of all of it while `small_size` is missing |
 | `small_size` | none | 0.8 to 1.4, of the small pill and what hangs beside it |
+| `without` | `[]` | what is left out: `bars`, `artist`, `players`, `loud`, `beside`, `earlier`, `today`, `settings` |
 | `avoid` | `false` | the small pill goes while the pointer is where it is, and comes back 150 ms after it has left. What is open, rings or says something stays. Resting at the edge still opens it |
 | `side` | `top`, `bottom`, `left`, `right` | the edge of the screen it is at |
 | `form` | `auto`, `wide`, `tall` | tall: everything one below the other, 40 units wide, with bubbles below it at the left and the right edge. Names have no room there, so what is new is said in a wide form for a moment. Music and the day open as a tall card; the other cards are as before. `auto` is tall at the left and the right |

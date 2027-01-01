@@ -10,6 +10,7 @@ import { ComingSoon } from './components/app-shell/ComingSoon';
 import { DriverPreviewNotice } from './components/drivers/DriverPreviewNotice';
 import { PageFallback } from './components/app-shell/PageFallback';
 import { GROUP_LABEL, routeFor } from './components/app-shell/routes';
+import { MovedHere } from './components/ui/MovedHere';
 import { WallpaperLayer } from './components/app-shell/WallpaperLayer';
 import { UpdatePrompt } from './components/updater/UpdatePrompt';
 import { WidgetsAreOn } from './components/widgets/WidgetsAreOn';
@@ -202,6 +203,7 @@ export function App() {
                   <DriverPreviewNotice />
                 ) : (
                   <ErrorBoundary what={route.label}>
+                    <MovedHere view={view} />
                     <Suspense fallback={<PageFallback />}>{Page ? <Page /> : <ComingSoon route={route} />}</Suspense>
                   </ErrorBoundary>
                 )}

@@ -66,6 +66,29 @@ pub enum Screens {
     Active,
     Every,
 }
+/// Utility: what can be left out of it, whatever it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Piece {
+    /// The bars that move beside a song.
+    Bars,
+    /// The second line of a song in the pill. The words of the song have a switch of their own.
+    Artist,
+    /// The button for the next of several players.
+    Players,
+    /// How loud the song is, in its card.
+    Loud,
+    /// What hangs beside the pill when more than two things go on.
+    Beside,
+    /// The tab with earlier notifications, and the one for today.
+    Earlier,
+    Today,
+    /// The button for the settings.
+    Settings,
+}
+impl Piece {
+    pub const ALL: &'static [Piece] = &[Piece::Bars, Piece::Artist, Piece::Players, Piece::Loud, Piece::Beside, Piece::Earlier, Piece::Today, Piece::Settings];
+}
 /// When it is there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -152,6 +175,9 @@ pub struct Notch {
     pub small_size: Option<f32>,
     /// Utility: the pill goes away while the pointer is where it is, so that what is under it can be used: issue 55.
     pub avoid: bool,
+    /// Utility: what is left out.
+    #[serde(deserialize_with = "known")]
+    pub without: Vec<Piece>,
     pub side: Side,
     pub form: Form,
     /// Where along that edge, from the left or from above: 0 to 1.
@@ -174,6 +200,7 @@ impl Default for Notch {
             size: 1.0,
             small_size: None,
             avoid: false,
+            without: vec![],
             side: Side::Top,
             form: Form::Auto,
             along: 0.5,
@@ -181,15 +208,15 @@ impl Default for Notch {
     }
 }
 /// A newer version may know more of them. What this one does not know is left out, and the rest stays.
-fn known<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Activity>, D::Error> {
+fn known<'de, D: Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Result<Vec<T>, D::Error> {
     #[derive(Deserialize)]
     #[serde(untagged)]
-    enum One {
-        Known(Activity),
+    enum One<T> {
+        Known(T),
         Other(IgnoredAny),
     }
-    let all = Vec::<One>::deserialize(d)?;
-    let known = |o: One| match o {
+    let all = Vec::<One<T>>::deserialize(d)?;
+    let known = |o: One<T>| match o {
         One::Known(a) => Some(a),
         One::Other(_) => None,
     };
@@ -204,6 +231,17 @@ impl Notch {
         }
     }
     pub const SIZE: (f32, f32) = (0.8, 1.4);
+    /// Utility: is this part of it there?
+    pub fn has(&self, p: Piece) -> bool {
+        !self.without.contains(&p)
+    }
+    pub fn switch(&mut self, p: Piece) {
+        if self.has(p) {
+            self.without.push(p);
+        } else {
+            self.without.retain(|x| *x != p);
+        }
+    }
     /// Utility: how large the pill is beside what opens from it.
     pub fn small_scale(&self) -> f32 {
         self.small_size.map_or(1.0, |s| s / self.size)
@@ -274,6 +312,13 @@ impl Places {
         all.dedup_by_key(|n| n.what);
         let mut all = all.into_iter().map(|n| n.what);
         Places { pill: all.by_ref().take(IN_PILL).collect(), bubbles: all.by_ref().take(BUBBLES).collect(), waiting: all.collect() }
+    }
+    /// Utility: without anything beside the pill, what would hang there waits with the others.
+    pub fn alone(mut self, alone: bool) -> Places {
+        if alone {
+            self.waiting.splice(0..0, self.bubbles.drain(..));
+        }
+        self
     }
     pub fn is_empty(&self) -> bool {
         self.pill.is_empty()
@@ -606,6 +651,9 @@ mod tests {
         let p = Places::of(&now(&[Messages, Music, Timer, Downloads, Voice, Devices]));
         assert_eq!((p.pill.as_slice(), p.bubbles.as_slice(), p.waiting.as_slice()), (&[Voice, Timer][..], &[Downloads, Music][..], &[Messages, Devices][..]));
         assert_eq!(p.all().count(), 6, "nobody is lost");
+        let alone = p.clone().alone(true);
+        assert_eq!((alone.pill.as_slice(), alone.bubbles.len(), alone.waiting.as_slice()), (&[Voice, Timer][..], 0, &[Downloads, Music, Messages, Devices][..]));
+        assert_eq!(p.clone().alone(false), p);
         assert!(Places::of(&[]).is_empty());
     }
     #[test]

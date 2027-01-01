@@ -345,6 +345,20 @@ impl Default for Form {
     }
 }
 impl Form {
+    /// Utility: its four numbers by their place: the size, the padding, the spacing and the corners.
+    pub const PARTS: usize = 4;
+    pub fn part(&self, n: usize) -> f32 {
+        [self.scale, self.padding, self.spacing, self.corners][n.min(3)]
+    }
+    pub fn range(i: Island, n: usize) -> (f32, f32) {
+        [(Form::SCALE.0, if i == Island::Pill { Form::PILL_MOST } else { Form::SCALE.1 }), Form::PADDING, Form::SPACING, (0.0, 1.0)][n.min(3)]
+    }
+    /// `share` of the way from the least to the most.
+    pub fn change(&mut self, i: Island, n: usize, share: f32) {
+        let ((least, most), step) = (Form::range(i, n), if n == 1 || n == 2 { 1.0 } else { 100.0 });
+        let v = ((least + (most - least) * share) * step).round() / step;
+        *[&mut self.scale, &mut self.padding, &mut self.spacing, &mut self.corners][n.min(3)] = v;
+    }
     pub const SCALE: (f32, f32) = (0.75, 1.3);
     /// The pill is higher than the others, and the strip along the edge is as high as it is.
     pub const PILL_MOST: f32 = 1.15;
@@ -650,6 +664,18 @@ impl Bar {
     /// Utility: are they sections of the same one?
     pub fn together(&self, a: Island, b: Island) -> bool {
         self.group_of(a).is_some_and(|g| self.group_of(b) == Some(g))
+    }
+    /// Utility: put an island into the pill with this number, into a new one after the last, or (`None`) give it a glass of its own.
+    pub fn join(&mut self, i: Island, to: Option<usize>) {
+        for g in &mut self.groups {
+            g.retain(|x| *x != i);
+        }
+        match to {
+            Some(n) if n < self.groups.len() => self.groups[n].push(i),
+            Some(_) => self.groups.push(vec![i]),
+            None => {}
+        }
+        self.gather();
     }
     /// Utility: every island once, and those of a group side by side, where its first one is.
     pub fn gather(&mut self) {
@@ -1220,6 +1246,33 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn islands_join_a_pill_and_leave_it() {
+        use Island::*;
+        let mut b = Bar { combine: true, order: vec![Cpu, Pill, Apps, Disk, Memory, Status], groups: vec![vec![Disk, Memory]], ..Bar::default() };
+        b.join(Cpu, Some(0));
+        assert_eq!((b.groups.clone(), b.order.clone()), (vec![vec![Disk, Memory, Cpu]], vec![Cpu, Disk, Memory, Pill, Apps, Status]));
+        b.join(Status, Some(1));
+        b.join(Cpu, Some(1));
+        assert_eq!(b.groups, [vec![Disk, Memory], vec![Status, Cpu]]);
+        b.join(Disk, None);
+        b.join(Memory, None);
+        assert_eq!(b.groups, [[Status, Cpu]], "an empty one is gone");
+        assert!(b.together(Status, Cpu) && !b.together(Disk, Memory));
+    }
+    #[test]
+    fn a_form_is_changed_by_sliders() {
+        let mut f = Form::default();
+        for n in 0..Form::PARTS {
+            for (share, at) in [(0.0, Form::range(Island::Cpu, n).0), (1.0, Form::range(Island::Cpu, n).1)] {
+                f.change(Island::Cpu, n, share);
+                assert!((f.part(n) - at).abs() < 0.001, "{n}");
+            }
+        }
+        assert_eq!(f.repaired(Island::Cpu), f, "nothing beyond what is allowed");
+        f.change(Island::Pill, 0, 1.0);
+        assert_eq!(f.repaired(Island::Pill).scale, Form::PILL_MOST);
+    }
     /// Utility: the volume by the wheel.
     #[test]
     fn a_form_is_kept_within_its_limits_and_a_plain_one_is_not_written() {

@@ -11,7 +11,7 @@ use smooth_compose::{Align, Bitmap, TextStyle};
 use smooth_core::color::{rgb, Color, Palette};
 use smooth_core::date::{countdown, minutes, Date};
 use smooth_core::i18n::{capital, long_date, month, span, tr, weekday_short};
-use smooth_core::notch::{self as core, Activity, Look, Now, Small, HIGH, IN_PILL, LITTLE};
+use smooth_core::notch::{self as core, Activity, Look, Now, Piece, Small, HIGH, IN_PILL, LITTLE};
 use smooth_core::{rect, Rect};
 use smooth_platform::batteries::Device;
 use smooth_platform::calls::Ringing;
@@ -235,6 +235,14 @@ struct Item<'a> {
     other: Option<Act>,
 }
 
+/// Utility: that button, where the user wants it.
+fn player_key(st: &State) -> Option<Act> {
+    next_player(st).filter(|_| st.cfg.notch.has(Piece::Players))
+}
+/// How much room the volume has in the card of the song.
+fn louder(st: &State) -> f32 {
+    if st.cfg.notch.has(Piece::Loud) { LOUD } else { 0.0 }
+}
 /// Utility: what follows the next of several players. All that shows music follows the same one.
 pub fn next_player(st: &State) -> Option<Act> {
     track(st).filter(|t| t.sources > 1 && st.notch.sample.is_none()).map(|t| Act::Media(Cmd::Source(t.source.map_or(0, |i| (i + 1) % t.sources))))
@@ -346,7 +354,9 @@ fn item<'a>(st: &'a State, c: &Palette, a: Activity, says: bool) -> Option<Item<
             // Utility: while it is sung, the line says what.
             let artist = super::player::line(st).filter(|_| st.notch.sample.is_none()).map_or(artist, String::from);
             let wide = st.notch.sample.is_none() && super::player::line(st).is_some();
-            Item { sign: Sign::Wave(t.playing), wide, other: next_player(st), ..of(Pic::Cover, t.title.clone(), artist) }
+            let artist = if wide || st.cfg.notch.has(Piece::Artist) { artist } else { String::new() };
+            let sign = if !t.playing || st.cfg.notch.has(Piece::Bars) { Sign::Wave(t.playing) } else { Sign::None };
+            Item { sign, wide, other: player_key(st), ..of(Pic::Cover, t.title.clone(), artist) }
         }
         Activity::Events => {
             let (start, title, link) = next_event(st)?;
@@ -744,7 +754,7 @@ fn plain_size(st: &State, sh: &Shared, f: &Face) -> (f32, f32) {
         Face::Open(Tab::Notes) if upright(st) => (core::TALL.0, PAD * 2.0 + HEAD + 8.0 + inside(st, sh, Tab::Notes)),
         Face::Open(tab @ (Tab::Day | Tab::One(Activity::Music | Activity::Events))) if upright(st) => {
             let song = *tab == Tab::One(Activity::Music) && track(st).is_some();
-            (core::TALL.0, PAD * 2.0 + HEAD + 8.0 + if song { SONG } else { DAY_TALL })
+            (core::TALL.0, PAD * 2.0 + HEAD + 8.0 + if song { SONG + louder(st) - LOUD } else { DAY_TALL })
         }
         Face::Rest => (sh.measure(&steady(&at_rest(st)), NAME, 600, None).0.ceil() + 34.0, 26.0),
         Face::Bubble(_) => (HIGH, HIGH),
@@ -763,7 +773,7 @@ fn plain_size(st: &State, sh: &Shared, f: &Face) -> (f32, f32) {
         Face::Grown => (CARD, letter_height(st, sh)),
         Face::Open(tab) => {
             let w = match tab {
-                Tab::One(Activity::Music) if track(st).is_some() => WIDE + LOUD + more(st, sh),
+                Tab::One(Activity::Music) if track(st).is_some() => WIDE + louder(st) + more(st, sh),
                 Tab::Day | Tab::One(Activity::Music | Activity::Events) => WIDE,
                 _ => CARD,
             };
@@ -807,7 +817,7 @@ fn has_head(st: &State, tab: Tab) -> bool {
 fn inside(st: &State, sh: &Shared, tab: Tab) -> f32 {
     let list = |n: usize| n.clamp(1, ROWS) as f32 * ROW;
     match tab {
-        Tab::One(Activity::Music) if track(st).is_some() => DAY + LOUD,
+        Tab::One(Activity::Music) if track(st).is_some() => DAY + louder(st),
         Tab::Day | Tab::One(Activity::Music | Activity::Events) => DAY,
         // The newest ones, and the way to all of them.
         Tab::Notes => st.notes.len().clamp(1, NOTES) as f32 * ROW + 8.0 + 32.0,
@@ -850,6 +860,19 @@ pub fn name(a: Activity) -> &'static str {
         Activity::Charging => tr("Battery"),
         Activity::Volume => tr("Volume"),
         Activity::Brightness => tr("Brightness"),
+    }
+}
+/// Utility: what the switch of a part of it is called.
+pub fn piece_name(p: Piece) -> &'static str {
+    match p {
+        Piece::Bars => tr("Moving bars beside the song"),
+        Piece::Artist => tr("Artist below the title"),
+        Piece::Players => tr("Button for the next player"),
+        Piece::Loud => tr("Volume in the card of the song"),
+        Piece::Beside => tr("Small pills beside it"),
+        Piece::Earlier => tr("Tab with earlier notifications"),
+        Piece::Today => tr("Tab for today"),
+        Piece::Settings => tr("Button for the settings"),
     }
 }
 fn glyph(a: Activity) -> char {
@@ -1158,9 +1181,11 @@ fn ringing(ui: &mut Ui) {
 /// The row at the top of an open one: what else goes on, and the way to the settings.
 fn head(ui: &mut Ui, mut a: Rect, open: Tab) {
     let (st, c) = (ui.st, ui.c);
-    let set = a.cut_right(26.0);
-    ui.p.icon(g::SETTINGS, set, 13.0, c.dim);
-    ui.spot(set, tr("Settings"), 9.0, Act::Open(What::Settings(Page::Notch)));
+    if st.cfg.notch.has(Piece::Settings) {
+        let set = a.cut_right(26.0);
+        ui.p.icon(g::SETTINGS, set, 13.0, c.dim);
+        ui.spot(set, tr("Settings"), 9.0, Act::Open(What::Settings(Page::Notch)));
+    }
     let mut tabs: Vec<Tab> = st.notch.places.tabs(open.activity()).into_iter().filter(|t| *t != Activity::Events).map(Tab::One).collect();
     if !tabs.contains(&open) && open != Tab::Day && open != Tab::Notes && open != Tab::One(Activity::Events) {
         tabs.insert(0, open);
@@ -1170,10 +1195,12 @@ fn head(ui: &mut Ui, mut a: Rect, open: Tab) {
         tabs.push(Tab::One(Activity::Music));
     }
     // What came in before, as long as anybody reads notifications here.
-    if st.cfg.reads_notifications() {
+    if open == Tab::Notes || st.cfg.reads_notifications() && st.cfg.notch.has(Piece::Earlier) {
         tabs.push(Tab::Notes);
     }
-    tabs.push(Tab::Day);
+    if matches!(open, Tab::Day | Tab::One(Activity::Events)) || st.cfg.notch.has(Piece::Today) {
+        tabs.push(Tab::Day);
+    }
     // With many of them there is no room for a name in a narrow card.
     let named = !upright(st) || tabs.len() <= 3;
     for t in tabs {
@@ -1244,11 +1271,12 @@ fn music(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
     let Some(t) = track(st) else { return day(ui, a) };
     let tint = tune(st, &c);
-    let r = a.cut_left(328.0 + LOUD);
+    let room = louder(st);
+    let r = a.cut_left(328.0 + room);
     a.cut_left(18.0);
     ui.p.fill_gradient(r, 18.0, &[(0.0, tint.alpha(0.34)), (1.0, tint.alpha(0.10))], true);
     let mut q = r.inset(10.0, 10.0);
-    let pic = q.cut_left(84.0 + LOUD);
+    let pic = q.cut_left(84.0 + room);
     picture(ui, &Pic::Cover, pic);
     q.cut_left(13.0);
     let artist = if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist };
@@ -1257,13 +1285,15 @@ fn music(ui: &mut Ui, mut a: Rect) {
         ui.picture(&IconRef::App(t.app.clone()), rect(q.right() - w, q.y + 1.0, w, w));
     }
     let mut beside = w + 6.0;
-    if let Some(act) = next_player(st) {
+    if let Some(act) = player_key(st) {
         other(ui, rect(q.right() - w - 26.0, q.y + 1.0, w, w), &act);
         beside += 26.0;
     }
     title_line(ui, &t.title, rect(q.x, q.y - 1.0, q.w - beside, 19.0), 14.0);
     ui.text(artist, rect(q.x, q.y + 17.0, q.w, 16.0), 12.0, 400, c.dim);
-    loud(ui, q.cut_bottom(LOUD), &t.app.clone(), tint);
+    if room > 0.0 {
+        loud(ui, q.cut_bottom(room), &t.app.clone(), tint);
+    }
     let mut keys = q.cut_bottom(32.0);
     if t.duration > 0.0 {
         let now = t.now();
@@ -1345,7 +1375,7 @@ fn music_tall(ui: &mut Ui, mut a: Rect) {
     }
     names.cut_right(5.0);
     let artist = if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist };
-    if let Some(act) = next_player(st) {
+    if let Some(act) = player_key(st) {
         other(ui, names.cut_right(27.0).center(26.0, 26.0), &act);
     }
     title_line(ui, &t.title, rect(names.x, names.y, names.w, 19.0), 14.0);
@@ -1378,7 +1408,9 @@ fn music_tall(ui: &mut Ui, mut a: Rect) {
         round_key(ui, at(2.0), g::NEXT, tr("Next"), false, Act::Media(Cmd::Next));
     }
     let app = t.app.clone();
-    loud(ui, a.cut_top(LOUD + 4.0), &app, tint);
+    if st.cfg.notch.has(Piece::Loud) {
+        loud(ui, a.cut_top(LOUD + 4.0), &app, tint);
+    }
 }
 /// Utility: the day in a tall card.
 fn day_tall(ui: &mut Ui, mut a: Rect) {
@@ -1813,7 +1845,7 @@ pub fn facts(st: &State, f: &Face) -> String {
     let now = Instant::now();
     let c = palette(st);
     let mut out = format!("{f:?}|{:?}|{:?}|{}|", st.notch.places, (st.pal, st.cfg.notch.look, st.look.animations), smooth_core::i18n::language_code());
-    out += &format!("{:?}|", (st.cfg.notch.small_size, st.cfg.look.marquee, dances(st)));
+    out += &format!("{:?}|", (st.cfg.notch.small_size, st.cfg.look.marquee, dances(st), &st.cfg.notch.without));
     // Utility: which of several players it is, for the button to the next one.
     let player = track(st).map(|t| (t.source, t.sources));
     if matches!(f, Face::Open(_) | Face::Grown) {

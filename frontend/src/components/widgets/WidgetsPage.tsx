@@ -17,9 +17,6 @@ import { AGREED } from './agreed';
 import { supportWarning } from './catalog';
 import { DesktopPreview } from './DesktopPreview';
 import { MinimalControls, StylePicker } from './Minimal';
-import { SettingRow } from './SettingRow';
-import { settingsOf } from './settings';
-import type { Setting } from './settings';
 import { summaryOf } from './summary';
 import { WidgetsLogo } from './WidgetsLogo';
 import { Note, WidgetsFrame } from './WidgetsFrame';
@@ -31,7 +28,7 @@ function stateOf(status: WidgetStatus): { title: string; text: string } {
 }
 
 /** The desktop as it looks, and the big switch. `children` stand below it. */
-function Hero({ status, options, children }: { status: WidgetStatus; options: WidgetOptions; children: ReactNode }) {
+function Hero({ status, options, children }: { status: WidgetStatus; options: WidgetOptions; children?: ReactNode }) {
   const { busy, start, stop } = useWidgetsStore();
   const [asking, setAsking] = useState(false);
   const { title, text } = stateOf(status);
@@ -165,10 +162,6 @@ function Help({ status }: { status: WidgetStatus }) {
   );
 }
 
-const find = (view: ViewId, title: string): Setting[] => settingsOf(view).filter((setting) => setting.title === title);
-/** What decides about the widgets as a whole, at hand on the first page. */
-const FIRST = [...find('widgetKeys', 'Start with Windows')];
-
 function Home({ status, options }: { status: WidgetStatus; options: WidgetOptions }) {
   const advanced = useControlLevel((s) => s.level === 'advanced');
   if (!advanced) {
@@ -182,9 +175,7 @@ function Home({ status, options }: { status: WidgetStatus; options: WidgetOption
   }
   return (
     <>
-      <Hero status={status} options={options}>
-        <div className="border-t border-[var(--border)]">{FIRST.map((setting) => <SettingRow key={setting.title} setting={setting} options={options} />)}</div>
-      </Hero>
+      <Hero status={status} options={options} />
       <nav aria-label="Pages of the widgets" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {CARDS.map((card) => <PageCard key={card.view} card={card} options={options} />)}
       </nav>

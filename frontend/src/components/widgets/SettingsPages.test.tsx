@@ -118,6 +118,15 @@ describe('the pages of Advanced control', () => {
     expect(pending().downloadsRing).toBe(true);
   });
 
+  it('leave parts of the motion island out', () => {
+    open('widgetNotch', { notchOn: true, notchWithout: ['today'] });
+    expect(screen.getByRole('switch', { name: 'Tab for today' })).not.toBeChecked();
+    const bars = screen.getByRole('switch', { name: 'Moving bars beside the song' });
+    expect(bars).toBeChecked();
+    fireEvent.click(bars);
+    expect(pending()).toEqual({ notchWithout: ['bars', 'today'] });
+  });
+
   it('take one option or the page back to default', async () => {
     open('widgetLook', { size: 'large', motion: 'calm' });
     fireEvent.click(screen.getByRole('button', { name: 'Back to default: Size of everything' }));

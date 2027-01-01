@@ -107,6 +107,18 @@ export const DOWNLOAD_SOURCES: { id: string; label: string; hint: string }[] = [
   { id: 'browsers', label: 'Web browsers', hint: 'Files arriving in your Downloads folder: percent, speed and time left' },
 ];
 
+/** Parts of the motion island that can be left out, whatever it shows. */
+export const NOTCH_PIECES: { id: string; label: string; hint: string }[] = [
+  { id: 'bars', label: 'Moving bars beside the song', hint: 'In the pill, while music plays' },
+  { id: 'artist', label: 'Artist below the title', hint: 'Lyrics have a switch of their own' },
+  { id: 'players', label: 'Button for the next player', hint: 'Only there while two or more of them have music' },
+  { id: 'loud', label: 'Volume in the card of the song', hint: 'The slider below the buttons' },
+  { id: 'beside', label: 'Small pills beside it', hint: 'For the third and fourth thing that go on. Without them, a small arrow leads there' },
+  { id: 'earlier', label: 'Tab with earlier notifications', hint: 'In the open card' },
+  { id: 'today', label: 'Tab for today', hint: 'The week and your appointments, in the open card' },
+  { id: 'settings', label: 'Button for the settings', hint: 'In the corner of the open card' },
+];
+
 /** What the motion island can show, the most important first. */
 export const ACTIVITIES: { id: string; label: string; hint: string; icon: LucideIcon }[] = [
   { id: 'calls', label: 'Incoming calls', hint: 'Who calls, with Answer and Decline where the program allows it', icon: PhoneIncoming },

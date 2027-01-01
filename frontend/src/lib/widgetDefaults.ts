@@ -23,7 +23,7 @@ export const WIDGET_DEFAULTS: WidgetOptions = {
   aiLimit: 'fullest', aiWarn: true, town: null, units: 'celsius', calendars: [], github: '',
   downloadSources: ['steam', 'epic', 'ea', 'ubisoft', 'battle-net', 'gog', 'store', 'browsers'], downloadsTell: true, downloadsRing: false, downloadsOwn: [],
   notchOn: false, notchLyrics: true, notchShow: ['calls', 'voice', 'timer', 'agents', 'camera', 'downloads', 'music', 'events', 'messages', 'devices', 'charging', 'volume', 'brightness'],
-  notchScreens: 'main', notchWhen: 'running', notchSeconds: 10, notchHover: true, notchAvoid: false, notchBarToo: false, notchGames: false, notchSmall: 'icons', notchLook: 'black', notchSize: 1, notchSmallSize: 1, musicBars: 'sound', notchSide: 'top', notchForm: 'auto', notchAlong: 0.5,
+  notchScreens: 'main', notchWhen: 'running', notchSeconds: 10, notchHover: true, notchAvoid: false, notchWithout: [], notchBarToo: false, notchGames: false, notchSmall: 'icons', notchLook: 'black', notchSize: 1, notchSmallSize: 1, musicBars: 'sound', notchSide: 'top', notchForm: 'auto', notchAlong: 0.5,
   desktopOn: false, lockOn: false, desktopIcons: 'show', desktopShown: 'always', desktopBlur: false, desktopIconsAfter: 30, idleHideWindows: true, idleHideBar: false, idleHidePointer: false, idleWakeClick: false, idleScreensOff: [],
   desktopItems: [
     card('title', false, 'top', 0, 1900, 'medium', 'plain'),

@@ -91,6 +91,7 @@ pub enum Msg {
     Grid(Option<smooth_platform::deskgrid::Grid>),
     /// Utility: chosen for the Start button.
     StartPicture(String),
+    RingProgram(String),
     /// Utility: the words of a song, by title, artist and length. `None`: nobody could be asked.
     Lyrics(String, Option<smooth_core::lyrics::Words>),
     /// A small picture of the desktop, its colour, and blurred ones for glass, by screen.

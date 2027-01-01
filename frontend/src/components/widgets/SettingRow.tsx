@@ -23,6 +23,7 @@ import { GlassNamed, GlassOfWindowsApps, GlassPrograms } from './GlassWindows';
 import { Combined } from './Combined';
 import { IdleLyrics } from './IdleLyrics';
 import { IdleOverlays } from './IdleOverlays';
+import { NotchPieces } from './NotchPieces';
 import { OwnLoaders } from './OwnLoaders';
 import { StartIconPicker } from './StartIconPicker';
 import { Islands } from './Islands';
@@ -32,15 +33,6 @@ import type { OwnControl, Setting } from './settings';
 import { SwitcherStyles } from './SwitcherStyles';
 
 const https = (text: string) => /^https:\/\/\S{5,}$/.test(text);
-
-/** It belongs to Windows, not to the settings file of the widgets. */
-export function AutostartSwitch() {
-  const status = useWidgetsStore((s) => s.status);
-  const busy = useWidgetsStore((s) => s.busy);
-  const setAutostart = useWidgetsStore((s) => s.setAutostart);
-  if (!status) return null;
-  return <Switch label="Start with Windows" checked={status.startWithWindows} disabled={!status.available || busy !== null} onChange={() => void setAutostart(!status.startWithWindows)} />;
-}
 
 /** Only for the island. Who switches them on there wants them at all, so the switch under Panels comes along. */
 function NotchLyrics({ options }: { options: WidgetOptions }) {
@@ -81,7 +73,7 @@ function Own({ id, options, disabled }: { id: OwnControl; options: WidgetOptions
     case 'glassWindows': return <GlassOfWindowsApps options={options} disabled={disabled} />;
     case 'downloadsOwn': return <OwnLoaders options={options} disabled={disabled} />;
     case 'glassPrograms': return <GlassPrograms options={options} disabled={disabled} />;
-    case 'autostart': return <AutostartSwitch />;
+    case 'notchPieces': return <NotchPieces options={options} />;
     case 'idleOverlays': return <IdleOverlays />;
     case 'activities': return <Activities options={options} />;
     case 'tryNotch': return <TryNotch />;

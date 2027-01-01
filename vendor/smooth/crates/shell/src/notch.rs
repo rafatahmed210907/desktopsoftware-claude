@@ -896,7 +896,7 @@ impl App {
         }
         let now = Instant::now();
         self.notch_news(now);
-        self.st.notch.places = Places::of(&view::running(&self.st, now));
+        self.st.notch.places = Places::of(&view::running(&self.st, now)).alone(!self.st.cfg.notch.has(core::Piece::Beside));
         // New things, and those somebody points at, are there for a while.
         let known = view::known(&self.st, now);
         let stays = Duration::from_secs(self.st.cfg.notch.seconds as u64);

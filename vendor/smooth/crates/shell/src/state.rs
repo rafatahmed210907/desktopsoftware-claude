@@ -201,6 +201,10 @@ pub enum Slide {
     NotchSmall,
     /// Utility: how large the windows of Alt+Tab are.
     Switcher,
+    /// Utility: one of the four numbers an island differs by, see `Form::part`.
+    Form(Island, usize),
+    /// Utility: where the island stands along its edge.
+    Along,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -270,6 +274,9 @@ pub enum Act {
     FolderToDesk(u32),
     /// A picture of the user for the Start button.
     StartPicture,
+    /// Utility: choose a browser that gets a ring, and show the sliders of this island in the settings, or of none.
+    RingProgram,
+    Shape(Option<Island>),
     Uninstall(String),
     HideApp(String),
     ChooseIcon(String),
@@ -645,6 +652,8 @@ pub struct State {
     pub wifi_ask: Option<String>,
     /// Utility: its password can be read. Hidden again with every new one.
     pub wifi_shown: bool,
+    /// Utility: the island whose sliders are open in the settings.
+    pub shaping: Option<Island>,
     /// Utility: the list of Bluetooth devices is being read again.
     pub devices_again: bool,
     pub switch: Vec<isize>,
@@ -863,6 +872,7 @@ impl State {
             screen_day: 0,
             wifi_ask: None,
             wifi_shown: false,
+            shaping: None,
             devices_again: false,
             switch: vec![],
             heading: 1,

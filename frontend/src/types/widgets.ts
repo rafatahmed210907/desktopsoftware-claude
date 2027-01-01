@@ -52,6 +52,8 @@ export interface WidgetOptions {
   notchHover: boolean;
   /** The small pill goes while the pointer is on it. */
   notchAvoid: boolean;
+  /** Parts of it that are left out. */
+  notchWithout: string[];
   /** What it shows stays on the bar and in the pill as well. */
   notchBarToo: boolean;
   /** Calls also show over a game or video in full screen. */

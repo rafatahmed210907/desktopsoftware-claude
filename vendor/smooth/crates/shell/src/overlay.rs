@@ -198,6 +198,10 @@ pub struct Shown {
     pub cargo: Option<Cargo>,
     /// Utility: the screens where a notification comes down from the top.
     pub notes: Vec<isize>,
+    /// Utility: where the settings were put by hand: on which screen, and their upper left corner there.
+    pub put: Option<(isize, (f32, f32))>,
+    /// They are held by the pointer right now.
+    pub carried: bool,
 }
 
 /// The layers of a screen, from the top.
@@ -941,6 +945,10 @@ impl Overlay {
             match &p.what {
                 // Beside its card, as small as it is.
                 What::Folder(_) => layout::over(st, cx.ctx, p.from, s),
+                What::Settings(_) => match shown.put.filter(|p| p.0 == self.m.id) {
+                    Some((_, at)) => layout::put(cx.ctx, s, at),
+                    None => layout::middle(cx.ctx, s),
+                },
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 // Magnified apps reach above the bar.
@@ -960,7 +968,8 @@ impl Overlay {
                     // From one app to the next the pointer is waiting for the pictures.
                     s.from = p.from;
                     let quick = s.what == p.what || matches!((&s.what, &p.what), (What::Windows(_), What::Windows(_)));
-                    s.update(&cx, &p.what, r, dirty, if jump { None } else { motion.follow().filter(|_| quick).or(motion.panel()) })?;
+                    let held = shown.carried && matches!(p.what, What::Settings(_));
+                    s.update(&cx, &p.what, r, dirty, if jump || held { None } else { motion.follow().filter(|_| quick).or(motion.panel()) })?;
                 }
                 (None, Some(p)) => {
                     let r = rect_of(&p);
@@ -1826,6 +1835,36 @@ mod tests {
             // Hidden again, or something that can't be a taskbar.
             assert!(o.stand(&st, 0) && !o.stand(&st, m.h));
             assert_eq!(lowest(&mut o), usual);
+        });
+    }
+    /// Utility: the settings stand where they were put, follow the pointer at once, and go when they are taken to another screen.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn the_settings_are_moved_by_hand() {
+        crate::hidden::there(w!("SmoothSettingsMoveTest"), || {
+            use crate::hidden;
+            let gfx = Gfx::new().unwrap();
+            let st = crate::render::demo(true, None, None);
+            let (m, motion) = (hidden::screen(), Motion::default());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            let at = |put, monitor, carried| Shown { panel: Some(Panel { what: What::Settings(Page::General), monitor, from: rect(0.0, 0.0, 0.0, 0.0) }), put, carried, ..Default::default() };
+            o.refresh(&st, motion, &at(None, m.id, false), crate::views::topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(700), |now| o.tick(now));
+            let middle = o.surface(Slot::Sheet).unwrap().rect;
+            assert!((middle.cx() - o.ctx.w / 2.0).abs() <= 1.0);
+            o.refresh(&st, motion, &at(Some((m.id, (40.0, 30.0))), m.id, true), crate::views::topic::VIEW).unwrap();
+            let s = o.surface(Slot::Sheet).unwrap();
+            assert_eq!((s.rect.x, s.rect.y), (40.0, 30.0));
+            let glass = s.glass.shape(Instant::now()).rect;
+            assert!((glass.x - 40.0 * o.scale).abs() < 1.0, "it hangs on the pointer without a spring: {glass:?}");
+            // An empty place is where it is taken, a button is not.
+            assert!(matches!(o.hit(&st, 40.0 + 500.0, 30.0 + 8.0), Some((Slot::Sheet, None))));
+            o.refresh(&st, motion, &at(Some((m.id, (40.0, 30.0))), m.id, false), crate::views::topic::VIEW).unwrap();
+            assert_eq!(o.surface(Slot::Sheet).unwrap().rect.x, 40.0, "it stays there");
+            o.refresh(&st, motion, &at(Some((7, (40.0, 30.0))), 7, true), crate::views::topic::VIEW).unwrap();
+            assert!(o.surface(Slot::Sheet).is_none(), "it is on the other screen now");
+            o.refresh(&st, motion, &at(Some((7, (40.0, 30.0))), m.id, false), crate::views::topic::VIEW).unwrap();
+            assert_eq!(o.surface(Slot::Sheet).unwrap().rect.x, middle.x, "where it was put there says nothing about here");
         });
     }
     /// Utility: a tile is taken by the pointer, another one makes room for it, and both arrive.

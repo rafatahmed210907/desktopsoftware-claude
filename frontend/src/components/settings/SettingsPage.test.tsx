@@ -5,7 +5,9 @@ import { invoke } from '../../lib/bridge';
 import { useChanges } from '../../stores/changesStore';
 import { useNotifications } from '../../stores/notificationStore';
 import { useSettingsStore } from '../../stores/settingsStore';
+import { useWidgetsStore } from '../../stores/widgetsStore';
 import type { AppSettings } from '../../types/models';
+import type { WidgetStatus } from '../../types/widgets';
 import { SettingsPage } from './SettingsPage';
 
 vi.mock('../../lib/bridge', () => ({ invoke: vi.fn() }));
@@ -39,6 +41,18 @@ describe('SettingsPage', () => {
     await user.click(tray);
     expect(tray).toBeChecked();
     expect(useChanges.getState().changes).toEqual([]);
+  });
+
+  it('has the switch that starts the widgets with Windows', async () => {
+    useWidgetsStore.setState({ status: { ...({} as WidgetStatus), available: true, startWithWindows: true }, busy: null });
+    vi.mocked(invoke).mockImplementation(async (command: string) => (command === 'widgets_autostart' ? { available: true, startWithWindows: false } : false));
+    const user = userEvent.setup();
+    render(<SettingsPage />);
+    const start = screen.getByRole('switch', { name: 'Start the widgets with Windows' });
+    expect(start).toBeChecked();
+    await user.click(start);
+    expect(vi.mocked(invoke)).toHaveBeenCalledWith('widgets_autostart', { enabled: false });
+    expect(start).not.toBeChecked();
   });
 
   it('says why a switch could not be saved', async () => {

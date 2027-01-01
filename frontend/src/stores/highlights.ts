@@ -14,7 +14,7 @@ const OFF = 'aio-highlights-off';
 const BEFORE = '1.6.1';
 
 const numbers = (version: string) => version.split('-')[0]!.split('.').map(Number);
-function newer(a: string, b: string): boolean {
+export function newer(a: string, b: string): boolean {
   const [x, y] = [numbers(a), numbers(b)];
   for (let i = 0; i < 3; i += 1) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0);
   return false;
@@ -25,7 +25,7 @@ function newer(a: string, b: string): boolean {
  * nothing that is new, and who had it before there were highlights comes from
  * the last version without them at most.
  */
-function from(): string {
+export function from(): string {
   const kept = localStorage.getItem(FROM);
   if (kept) return kept;
   const had = localStorage.getItem(SEEN_VERSION);

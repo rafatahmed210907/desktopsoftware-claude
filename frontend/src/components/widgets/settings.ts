@@ -1,7 +1,7 @@
 import { STORE } from '../../lib/edition';
 import type { ViewId } from '../../types/models';
 import type { WidgetOptions } from '../../types/widgets';
-import { ACTIVITIES, GLASS_APPS, ISLANDS, PANELS } from './catalog';
+import { ACTIVITIES, NOTCH_PIECES, GLASS_APPS, ISLANDS, PANELS } from './catalog';
 import { same } from '../../lib/same';
 import { KINDS, startOver } from './desk';
 
@@ -18,7 +18,7 @@ type KeysOf<V> = { [K in OptionKey]: WidgetOptions[K] extends V ? K : never }[Op
 /** Controls that are more than a switch, a choice or a slider (SettingControl.tsx). */
 export type OwnControl =
   | 'idleOverlays' | 'accent' | 'barColour' | 'startIcon' | 'idleLyrics' | 'language' | 'name' | 'font' | 'github' | 'town' | 'calendars' | 'aiSources' | 'hiddenApps' | 'muted'
-  | 'gauges' | 'barSides' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'downloadsOwn' | 'autostart' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
+  | 'gauges' | 'barSides' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'downloadsOwn' | 'notchPieces' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
 
 export type Control =
   | { kind: 'toggle'; key: KeysOf<boolean> }
@@ -210,6 +210,7 @@ export const SETTING_PAGES: SettingPage[] = [
           }),
           toggle('trayAuto', 'Show new tray icons by themselves', { hint: 'Those you switch off in quick settings stay off.', words: 'background automatic pin notification area systray' }),
           toggle('trayFolded', 'Fold the icons in the background', { hint: 'Quick settings show only how many there are. The arrow beside them does the same.', words: 'minimise minimize hide collapse tray apps list quick settings win a' }),
+          toggle('windowsTaskManager', 'Use the task manager of Windows', { hint: 'The bar, the search and the System card open it instead of the one of the widgets. If another program has taken its place, that one opens.', words: 'taskmgr original default system informer process explorer replace' }),
           own('gauges', ['gauges'], 'Bars of the task manager', { wide: true, hint: 'What the Task Manager widget shows on the bar, from left to right.', words: 'gpu graphics cpu processor memory ram disk order reorder task manager widget', needs: { ok: ({ islands }) => islands.includes('task-manager'), text: 'The task manager is not on the bar. You switch it on above.' } }),
           toggle('clockSeconds', 'Show seconds', { hint: 'On the clock of the bar.', words: 'clock time seconds bar taskbar', needs: { ok: ({ showClock }) => showClock, text: 'The clock is not on the bar now.' } }),
           toggle('netOpensAll', 'Network icon opens all of quick settings', { hint: 'Off: it opens the list of networks. Win + A always opens all of it.', words: 'wifi internet flyout panel click clock win a' }),
@@ -364,6 +365,7 @@ export const SETTING_PAGES: SettingPage[] = [
         settings: [
           own('activities', ['notchShow'], 'Kinds of news', { wide: true, needs: NOTCH, words: 'motion island calls discord music downloads messages airpods battery timer agents' }),
           own('notchLyrics', ['notchLyrics'], 'Lyrics in the island', { needs: NOTCH, hint: 'While a song plays, the pill shows the line that is sung right now, and a click on it opens more of them. They come from lrclib.net, a free library, which gets title and artist. Not every song has them.', words: 'motion island lyrics words song music karaoke sync spotify youtube apple music' }),
+          own('notchPieces', ['notchWithout'], 'Parts of it', { wide: true, needs: NOTCH, hint: 'What you switch off leaves no gap.', words: 'motion island hide bars wave visualizer artist player switch volume slider tabs earlier today history calendar settings gear bubbles remove declutter' }),
           toggle('notchBarToo', 'Keep it all on the bar, too', { hint: 'Otherwise it moves up from the bar and the pill while the island is on.', words: 'motion island both double', needs: NOTCH }),
         ],
       },
@@ -484,7 +486,6 @@ export const SETTING_PAGES: SettingPage[] = [
         settings: [
           toggle('replaceTaskbar', 'Replace the Windows taskbar', { hint: 'It is hidden while the widgets run, and comes back when they end, also after a crash.', words: 'hide original' }),
           toggle('winKey', 'Windows key', { hint: 'Opens the new Start. Also Win with 1 to 9, A, B, N and S.', words: 'win start menu shortcut' }),
-          toggle('windowsTaskManager', 'Use the task manager of Windows', { hint: 'The bar, the search and the System card open it instead of the one of the widgets. If another program has taken its place, that one opens.', words: 'taskmgr original default system informer process explorer replace' }),
           toggle('altTab', 'Alt + Tab', { hint: 'The new window switcher, with live previews. You choose its style under Desktop & lock screen. Over programs that run as administrator, it needs this app running as administrator, too.', words: 'switcher window shortcut' }),
           toggle('volumeKeys', 'Volume keys', { hint: 'The pill shows the volume instead of the Windows bubble.', words: 'sound media bubble' }),
           toggle('clipboardKey', 'Win + V', {
@@ -494,9 +495,8 @@ export const SETTING_PAGES: SettingPage[] = [
         ],
       },
       {
-        title: 'Windows and games',
+        title: 'Games',
         settings: [
-          own('autostart', [], 'Start with Windows', { hint: 'If the widgets are on when you shut down or restart, they come back after you sign in.', words: 'autostart sign in boot restart come back' }),
           toggle('stepAside', 'Step aside for games', { hint: 'Hides the bar on the screen with a full-screen game.', words: 'fullscreen gaming hide' }),
         ],
       },
@@ -587,6 +587,7 @@ export const FOUND_SETTINGS: FoundSetting[] = [
   { title: 'Make room for all widgets', view: 'widgetBar', words: 'overlap overlapping full fit shrink smaller space too many' },
   ...ISLANDS.map(({ label, hint }) => ({ title: label, view: 'widgetBar' as const, words: `bar island widget ${hint}` })),
   ...ACTIVITIES.map(({ label, hint }) => ({ title: `Motion island: ${label}`, view: 'widgetNotch' as const, words: `notch top of the screen ${hint}` })),
+  ...NOTCH_PIECES.map(({ label, hint }) => ({ title: label, view: 'widgetNotch' as const, words: `motion island part hide ${hint}` })),
   ...KINDS.map(({ label, hint }) => ({ title: `Card: ${label}`, view: 'widgetDesktop' as const, words: `desktop wallpaper lock screen widget ${hint}` })),
   ...GLASS_APPS.map(({ label, hint = '' }) => ({ title: label, view: 'widgetWindows' as const, words: `glass blur transparent background ${hint}` })),
 ];

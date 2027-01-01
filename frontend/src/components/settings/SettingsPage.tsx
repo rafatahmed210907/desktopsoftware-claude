@@ -18,6 +18,7 @@ import { NewSpot } from '../ui/NewMark';
 import { Credits } from './Credits';
 import { LanguageSelect } from './LanguageRow';
 import { TransferRows } from './TransferRows';
+import { WidgetsStartSwitch } from './WidgetsStartRow';
 import { APP_NAME, STORE } from '../../lib/edition';
 
 const THEMES: { id: ThemeName; label: string }[] = [
@@ -300,6 +301,11 @@ export function SettingsPage() {
             onChange={() => void saveSettings({ startWithWindows: !settings.startWithWindows })}
           />
         </Row>
+        <NewSpot id="widgetsStart">
+          <Row title="Start the widgets with Windows" description="If they are on when you shut down or restart, they come back after you sign in">
+            <WidgetsStartSwitch />
+          </Row>
+        </NewSpot>
         <Row title="Desktop notifications" description="Show a Windows notification when a clean or tweak finishes while the app is in the background">
           <Switch
             checked={settings.desktopNotifications}

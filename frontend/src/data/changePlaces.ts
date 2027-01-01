@@ -15,6 +15,15 @@ type Line = [starts: string, view: ViewId, spot?: string];
  * works by itself and has no page of its own is left out.
  */
 export const CHANGE_PLACES: Record<string, Line[]> = {
+  '1.6.5': [
+    ['Motion island, asked for by RrfKey', 'widgetNotch', 'Parts of it'],
+    ['Alt + Tab: a slider', 'widgetDesktop', 'Size of the windows'],
+    ['Music bars', 'widgetLook', 'Music bars'],
+    ['The download ring for other browsers', 'widgetBar', 'Ring around other browsers'],
+    ['Start with Windows of the widgets', 'settings', 'Start the widgets with Windows'],
+    ['Use the task manager of Windows is', 'widgetBar', 'Use the task manager of Windows'],
+    ['Hide when idle for the keyboard', 'widgetDesktop', 'Keys and statistics on the screen'],
+  ],
   '1.6.3': [
     ['Your language', 'settings', 'Language'],
     ['An editor for the widgets on the bar', 'widgetBar', 'Size, room and corners of each widget'],

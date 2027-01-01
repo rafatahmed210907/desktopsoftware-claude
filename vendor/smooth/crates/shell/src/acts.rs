@@ -237,6 +237,19 @@ impl App {
                     }
                 });
             }
+            Act::RingProgram => {
+                self.turn_away();
+                let link = self.link.clone();
+                util::thread("program", move || {
+                    if let Some(p) = crate::pick::program() {
+                        link.send(jobs::Msg::RingProgram(p));
+                    }
+                });
+            }
+            Act::Shape(i) => {
+                self.st.shaping = i;
+                self.dirty |= topic::VIEW;
+            }
             Act::FolderToDesk(id) => {
                 if let Some(f) = self.st.folder_in_start(id).cloned() {
                     self.desk_do(crate::desk::Do::NewFolder(f.name, f.apps));

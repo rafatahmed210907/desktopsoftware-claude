@@ -105,6 +105,7 @@ const SETTINGS: Place[] = on('settings', [
   ['Start minimized', 'tray quiet launch'],
   ['Close to tray', 'background exit quit'],
   ['Start with Windows', 'autostart sign in boot launch'],
+  ['Start the widgets with Windows', 'autostart widgets sign in boot restart come back'],
   ['Desktop notifications', 'toast alerts'],
   ...(STORE ? [] : ADMIN),
   ['Export settings', 'move another pc save file backup tweaks widgets'],

@@ -196,7 +196,6 @@ export function MinimalControls({ options }: { options: WidgetOptions }) {
       </GlassCard>
       <GlassCard title="Every day">
         <Stack>
-          <Same view="widgetKeys" title="Start with Windows" options={options} beside />
           <Pick title="New Start, Alt + Tab and Win + V" hint={TAKEN[taken]} beside>
             <Switch label="New Start, Alt + Tab and Win + V" checked={taken !== 'none'} onChange={() => apply(takeAll(taken === 'none'))} />
           </Pick>

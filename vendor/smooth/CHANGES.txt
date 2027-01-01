@@ -21,6 +21,10 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
   app.rs, input.rs, state.rs).
 - The island at the top says the brightness of the built-in screen when a key changes it: Activity::Brightness (core notch.rs, bubble.rs,
   config.rs offered 5; win.rs, app.rs, views/notch.rs; platform wins.rs bubble_units; issue 77).
+- stats.rs by_utility: which number the Task Manager shows goes by the update of Windows, and lists are stretched to it.
+- the settings are moved by an empty place on them (input.rs Grab::Settings, overlay.rs Shown.put, layout.rs put), and have
+  every option of the app (views/settings.rs).
+- notch.without: parts of the island that are left out (core notch.rs Piece; notch.rs, views/notch.rs, views/settings.rs).
 - look.bars: the bars of the music by the sound, now in the island as well, or by themselves (compose parts.rs, surface.rs, app.rs; issue 57).
 - downloads.own and --reads: a ring around other browsers, and no line below a ring (platform webload.rs, downloads.rs; state.rs,
   views/bar.rs, main.rs; issue 56).
