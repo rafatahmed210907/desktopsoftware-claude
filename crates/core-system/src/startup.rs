@@ -398,23 +398,39 @@ mod registry {
         Ok(())
     }
 
+    /// What starts from the user's own part of the registry.
+    fn user_run_entries(hkcu: &RegKey) -> Vec<StartupEntry> {
+        // A new account may not have the key yet.
+        let Ok(run) = hkcu.open_subkey_with_flags(RUN, KEY_READ) else {
+            return Vec::new();
+        };
+        run.enum_values()
+            .flatten()
+            .map(|(name, command)| {
+                let command = command.to_string();
+                StartupEntry {
+                    id: id_for(StartupLocation::CurrentUserRun, &name),
+                    name: display_name(&name, &command),
+                    enabled: approved_state(HKEY_CURRENT_USER, "Run", &name).unwrap_or(true),
+                    command,
+                    location: StartupLocation::CurrentUserRun,
+                    requires_admin: false,
+                }
+            })
+            .collect()
+    }
+
+    /// Whether a file in the Startup folder is started at sign-in. The hidden file
+    /// with Explorer's settings of the folder isn't.
+    fn starts_something(name: &str) -> bool {
+        !name.eq_ignore_ascii_case("desktop.ini")
+    }
+
     pub fn list() -> Result<Vec<StartupEntry>, StartupError> {
         let mut entries = Vec::new();
 
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
-        let user_run = hkcu.open_subkey_with_flags(RUN, KEY_READ)?;
-        for (name, command) in user_run.enum_values().flatten() {
-            let command = command.to_string();
-            let enabled = approved_state(HKEY_CURRENT_USER, "Run", &name).unwrap_or(true);
-            entries.push(StartupEntry {
-                id: id_for(StartupLocation::CurrentUserRun, &name),
-                name: display_name(&name, &command),
-                command,
-                location: StartupLocation::CurrentUserRun,
-                enabled,
-                requires_admin: false,
-            });
-        }
+        entries.extend(user_run_entries(&hkcu));
 
         // Disabled entries live in a sibling key we create.
         if let Ok(disabled) = hkcu.open_subkey_with_flags(RUN_DISABLED, KEY_READ) {
@@ -475,6 +491,9 @@ mod registry {
                         continue;
                     }
                     let name = item.file_name().to_string_lossy().to_string();
+                    if !starts_something(&name) {
+                        continue;
+                    }
                     // Task Manager also stores the enabled flag for shortcuts.
                     let enabled = enabled
                         && approved_state(HKEY_CURRENT_USER, "StartupFolder", &name)
@@ -818,6 +837,29 @@ mod registry {
                 .unwrap();
             assert_eq!(delete(&once).unwrap().values.len(), 1);
             assert!(delete(&once).is_err(), "it is really gone");
+        }
+
+        #[test]
+        fn an_account_without_the_run_key_has_no_entries_there() {
+            use super::*;
+            // A key of this test only, in place of the user's part of the registry.
+            let name = format!(r"Software\UtilityStartupTest{}", std::process::id());
+            let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+            let (empty, _) = hkcu.create_subkey(&name).unwrap();
+            assert!(user_run_entries(&empty).is_empty());
+            let (run, _) = empty.create_subkey(RUN).unwrap();
+            run.set_value("App", &r"C:\none.exe").unwrap();
+            assert_eq!(user_run_entries(&empty).len(), 1);
+            drop((run, empty));
+            hkcu.delete_subkey_all(&name).unwrap();
+        }
+
+        #[test]
+        fn the_folder_settings_of_explorer_are_no_program() {
+            for name in ["desktop.ini", "Desktop.ini"] {
+                assert!(!super::starts_something(name), "{name}");
+            }
+            assert!(super::starts_something("Tool.lnk"));
         }
 
         #[test]
