@@ -220,8 +220,6 @@ fn system_folder(name: &str) -> Option<String> {
 /// in it. Only the places there that are to be cleaned are fine.
 pub fn is_protected(env: &dyn Env, target: super::CleanTarget, root: &Path) -> bool {
     use super::CleanTarget as T;
-    // `root` is in the long form, so these have to be, too.
-    let long = |path: PathBuf| std::fs::canonicalize(&path).unwrap_or(path);
     let windows = env.var("SystemRoot").or_else(|| env.var("windir"));
     let windows = PathBuf::from(windows.unwrap_or_else(|| r"C:\Windows".to_owned()));
     let data = env.var("ProgramData");
@@ -247,6 +245,48 @@ pub fn is_protected(env: &dyn Env, target: super::CleanTarget, root: &Path) -> b
         .chain([windows, data])
         .map(long)
         .any(|folder| is_within(root, &folder) || is_within(&folder, root))
+}
+
+/// A root is in the long form, so what it is compared with has to be, too.
+fn long(path: PathBuf) -> PathBuf {
+    std::fs::canonicalize(&path).unwrap_or(path)
+}
+
+/// Whether the temporary folder of the user is one, and not a folder with other
+/// things in it. It can be set by hand in Windows, also to a whole drive or to
+/// the user's own folder, and then everything there would count as rubbish. The
+/// folders of Windows and of programs are left to [`is_protected`].
+pub fn is_only_temporary(env: &dyn Env, root: &Path) -> bool {
+    let named_so = root.components().any(|part| {
+        let name = part.as_os_str().to_string_lossy().to_lowercase();
+        matches!(part, Component::Normal(_)) && (name.contains("temp") || name.contains("tmp"))
+    });
+    let folders = |names: &[&str]| -> Vec<PathBuf> {
+        names
+            .iter()
+            .filter_map(|name| env.var(name))
+            .map(|folder| long(folder.into()))
+            .collect()
+    };
+    let home = folders(&["USERPROFILE", "PUBLIC"]);
+    let mut documents = folders(&["OneDrive"]);
+    for name in [
+        "Desktop",
+        "Documents",
+        "Downloads",
+        "Music",
+        "Pictures",
+        "Videos",
+    ] {
+        documents.extend(home.iter().map(|home| home.join(name)));
+    }
+    let around = home
+        .iter()
+        .chain(&documents)
+        .chain(&folders(&["APPDATA", "LOCALAPPDATA"]))
+        .any(|other| is_within(other, root));
+    let inside = documents.iter().any(|other| is_within(root, other));
+    named_so && !around && !inside
 }
 
 /// Why a path is not cleanable.
@@ -475,5 +515,36 @@ mod tests {
         let root = Path::new(r"C:\Temp");
         let path = validate(root, Path::new(r"C:\Temp\sub\a.tmp")).unwrap();
         assert_eq!(path, PathBuf::from(r"C:\Temp\sub\a.tmp"));
+    }
+
+    #[test]
+    fn only_a_temporary_folder_counts_as_one() {
+        let env = super::super::FixedEnv(
+            [
+                ("USERPROFILE", r"C:\Users\kim"),
+                ("LOCALAPPDATA", r"C:\Users\kim\AppData\Local"),
+            ]
+            .map(|(name, value)| (name.to_owned(), value.to_owned()))
+            .to_vec(),
+        );
+        for fine in [
+            r"C:\Users\kim\AppData\Local\Temp",
+            r"C:\Users\kim\AppData\Local\Temp\2",
+            r"C:\Temp",
+            r"D:\tmp",
+            r"C:\Windows\Temp",
+        ] {
+            assert!(is_only_temporary(&env, Path::new(fine)), "{fine}");
+        }
+        for wide in [
+            r"D:\",
+            r"D:\Work",
+            r"C:\Users",
+            r"C:\Users\kim",
+            r"C:\Users\kim\Documents\temp",
+            r"C:\Users\kim\AppData\Local",
+        ] {
+            assert!(!is_only_temporary(&env, Path::new(wide)), "{wide}");
+        }
     }
 }

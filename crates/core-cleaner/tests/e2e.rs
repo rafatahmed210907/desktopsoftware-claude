@@ -20,6 +20,7 @@ fn plan_execute_restore_round_trip() {
         &env,
         CleanTarget::UserTemp,
         now_ms() + MIN_AGE.as_millis() as i64,
+        &[],
     );
     assert_eq!(dry_run.files.len(), 2);
 
@@ -53,7 +54,7 @@ fn a_folder_replaced_after_the_preview_is_left_alone() {
     let temp = root.to_string_lossy().to_string();
     let env = FixedEnv(vec![("TEMP".to_owned(), temp)]);
     let later = now_ms() + MIN_AGE.as_millis() as i64;
-    let preview = plan(&env, CleanTarget::UserTemp, later);
+    let preview = plan(&env, CleanTarget::UserTemp, later, &[]);
     assert_eq!(preview.files.len(), 1);
     std::fs::remove_dir_all(root.join("sub")).unwrap();
     let made = std::process::Command::new("cmd")
@@ -104,6 +105,7 @@ fn junction_inside_root_is_skipped() {
         &env,
         CleanTarget::UserTemp,
         now_ms() + MIN_AGE.as_millis() as i64,
+        &[],
     );
     // The file behind the junction must never be planned.
     assert!(dry_run.files.iter().all(|f| !f.path.contains("precious")));

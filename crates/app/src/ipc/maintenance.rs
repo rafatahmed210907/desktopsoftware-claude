@@ -50,11 +50,21 @@ fn quarantine(app: &AppHandle) -> Quarantine {
     Quarantine::new(crate::data_dir(app).join("quarantine"))
 }
 
+/// The app's own folders. A portable copy may well run where a browser has put
+/// it, in a temporary folder, with its settings and backups beside it.
+fn own_folders(app: &AppHandle) -> Vec<std::path::PathBuf> {
+    let program = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf));
+    program.into_iter().chain([crate::data_dir(app)]).collect()
+}
+
 /// Dry run: what would be removed for a category.
 #[tauri::command]
 pub async fn clean_plan(app: AppHandle, target: CleanTarget) -> Result<CleanPlan, String> {
     // Walking a large temp folder takes a while; keep it off the UI thread.
-    let plan = jobs::blocking(move || Ok(plan(&ProcessEnv, target, now_ms()))).await?;
+    let own = own_folders(&app);
+    let plan = jobs::blocking(move || Ok(plan(&ProcessEnv, target, now_ms(), &own))).await?;
     let state = app.state::<CleanerState>();
     tracing::debug!(
         ?target,
@@ -81,12 +91,14 @@ pub async fn clean_plan(app: AppHandle, target: CleanTarget) -> Result<CleanPlan
 /// keep an old hard disk busy for minutes. Sends two numbers, not a list.
 #[tauri::command]
 pub async fn clean_measure(
+    app: AppHandle,
     targets: Vec<CleanTarget>,
 ) -> Result<Vec<core_cleaner::Measure>, String> {
+    let own = own_folders(&app);
     jobs::blocking(move || {
         Ok(targets
             .into_iter()
-            .map(|target| core_cleaner::measure(&ProcessEnv, target, now_ms()))
+            .map(|target| core_cleaner::measure(&ProcessEnv, target, now_ms(), &own))
             .collect())
     })
     .await
