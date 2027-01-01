@@ -14,7 +14,7 @@ path = "src/main.rs"
 
 [dependencies]
 core-update = { path = "../core-update" }
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.10", default-features = false, features = ["deflate"] }
 
 [build-dependencies]
 # So that it also starts on a PC without the Visual C++ runtime.

@@ -108,7 +108,10 @@ fn unpack(zip: &mut Zip, name: &str) -> Result<Vec<u8>, UpdateError> {
 /// The files of a portable zip without its top folder and the data folder.
 fn files(path: &Path) -> Result<Vec<(String, Vec<u8>)>, UpdateError> {
     let mut zip = open(path)?;
-    let names: Vec<String> = zip.file_names().map(str::to_owned).collect();
+    let names: Vec<String> = zip
+        .file_names()
+        .map(|name| name.map(std::borrow::Cow::into_owned).map_err(bad))
+        .collect::<Result<_, _>>()?;
     let mut out = Vec::new();
     for name in names {
         let inside = name.replace('\\', "/");

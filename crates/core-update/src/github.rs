@@ -133,7 +133,10 @@ pub fn extract_executable(archive: &Path, destination: &Path) -> Result<(), Upda
         let mut entry = zip
             .by_index(index)
             .map_err(|e| UpdateError::Source(e.to_string()))?;
-        let name = entry.name().replace('\\', "/").to_ascii_lowercase();
+        let name = entry
+            .name()
+            .map_err(|e| UpdateError::Source(e.to_string()))?;
+        let name = name.replace('\\', "/").to_ascii_lowercase();
         if name.rsplit('/').next() == Some(APP_EXE) {
             // Under its own name only once it is complete.
             let part = destination.with_extension("part");
