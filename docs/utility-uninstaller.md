@@ -1,5 +1,7 @@
 # Utility Uninstaller
 
+> Only in the version from GitHub. Windows itself removes the [Microsoft Store version](microsoft-store.md).
+
 `utility-uninstaller.exe` is a small separate program that ships next to the app, in the
 installed folder and in the portable zip. Windows opens it from Settings > Apps, and there
 is a button for it in the app under Settings > About.

@@ -6,6 +6,9 @@
   [Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases) page.
   It installs for the current user (no administrator prompt needed).
 - **Portable:** download the `.zip`, extract anywhere and run the `.exe`.
+- **Microsoft Store:** [Desktop Utility & Widgets](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z), signed by
+  Microsoft. It has **no Debloat, no startup apps and no Driver Updater**, and the Store updates it. Install it or one of
+  the two above, not both. All differences: [microsoft-store.md](microsoft-store.md).
 
 ## First run
 
@@ -24,7 +27,7 @@ shows live system information.
 
 The left navigation collapses to a narrow rail and expands when you hover over it.
 
-At its top you switch between **Utility**, **Drivers** (Driver Updater) and **Widgets**.
+At its top you switch between **Utility**, **Drivers** (Driver Updater, not in the Microsoft Store version) and **Widgets**.
 
 After an update, new options glow: their section shows how many there are, then the page in the sidebar, then the option
 itself with the word *New*. A mark goes away as soon as you point at the option, click it or change it. Under Settings you can
@@ -138,12 +141,16 @@ hour, reparse points, and anything outside the allowlisted roots are skipped.
 
 ## Startup apps
 
+*Not in the Microsoft Store version.*
+
 **Startup** lists programs configured to run when you sign in. Switching one off
 moves it to a backup location (`RunDisabled` or a `.disabled` folder) rather than
 deleting it, so switching it back on restores the original command. Entries under
 HKEY_LOCAL_MACHINE are shown read-only until an elevated helper is available.
 
 ## Customization (Debloat)
+
+*Not in the Microsoft Store version.*
 
 **Debloat** contains only small, reversible per-user tweaks. No item is selected
 by default. Review the exact registry key, value name and data before applying;

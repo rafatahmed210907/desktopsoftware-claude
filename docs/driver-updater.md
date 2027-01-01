@@ -1,5 +1,7 @@
 # Driver Updater: architecture
 
+> Only in the version from GitHub. The [Microsoft Store version](microsoft-store.md) has no Driver Updater.
+
 Driver Updater is the second mode of the app, next to Utility. It finds
 outdated, missing and broken drivers, installs updates, keeps game
 runtimes current and repairs common hardware problems. It follows the

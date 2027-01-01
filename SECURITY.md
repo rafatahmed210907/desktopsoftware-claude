@@ -2,7 +2,8 @@
 
 ## Supported versions
 
-Only the latest release receives security fixes.
+Only the latest release receives security fixes. The version in the
+[Microsoft Store](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z) gets them with its next update, which can take a little longer.
 
 ## Reporting a vulnerability
 
@@ -22,7 +23,7 @@ asked otherwise.
   commands it calls validate their arguments (paths, plan ids, confirmations).
 - Destructive actions are allowlist-based, previewed, confirmed and audited.
 - Updates are only installed after verifying a signed checksum file (minisign) and the
-  SHA-256 of the downloaded asset.
+  SHA-256 of the downloaded asset. The version from the Microsoft Store is updated by the Store.
 - No telemetry is collected; logs remain on the device.
 
 See [docs/threat-model.md](docs/threat-model.md) for details.

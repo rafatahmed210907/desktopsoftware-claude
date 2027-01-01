@@ -1,5 +1,7 @@
 # Updating
 
+This is about the version from GitHub. The one from the Microsoft Store is updated by the Store and has no updater.
+
 ## How it works
 
 1. A few seconds after launch (Updates page: *Check when the app opens*) and

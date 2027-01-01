@@ -1,5 +1,7 @@
 # Utility Updater
 
+> Only in the version from GitHub. The Store updates the [Microsoft Store version](microsoft-store.md).
+
 `utility-updater.exe` is a small separate program that ships next to the app.
 It downloads the newest release, verifies it, replaces the installed version
 and starts the app again. A separate program is needed because a running
