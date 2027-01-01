@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **The processor widget on the bar** shows only its icon and the percentage, so it takes less room. Its graph is in the panel that
+  opens with a click.
+
 ## [1.6.4] - 2027-01-01
 
 Your wishes and bug reports of the first day with 1.6.3. Thank you all for writing them down so well.

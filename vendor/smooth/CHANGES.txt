@@ -2,6 +2,8 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
 ======================================================
 
 2027-01-01
+- The processor island has no graph any more, only its icon and the percentage (shell views/bar.rs, core layout.rs). The graph
+  is in its panel.
 - Fixes: a widget that shares a glass opens its panel above the bar with bar.floating_panels (overlay.rs section_of; issue 38); the
   colour of a maximised window is hidden with the rest of a glass that joins another (compose glass.rs `bare`; issue 42); no input is
   sent while nobody is there, which kept the display on (platform util.rs foreground; issue 41); muting a voice chat mutes what that

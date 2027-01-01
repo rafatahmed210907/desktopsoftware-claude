@@ -74,7 +74,7 @@ export const ISLANDS: IslandInfo[] = [
   { id: 'pill', label: 'Pill', hint: 'Greeting, music, timer, notifications; opens the home panel', icon: RectangleEllipsis, fixed: true },
   { id: 'apps', label: 'Apps', hint: 'Start, pinned and open apps', icon: AppWindow, fixed: true },
   { id: 'memory', label: 'Memory', hint: 'How much RAM is in use', icon: MemoryStick },
-  { id: 'cpu', label: 'Processor', hint: 'Load, with a small graph', icon: Cpu },
+  { id: 'cpu', label: 'Processor', hint: 'Load in percent. Opens a graph and the programs that use it most', icon: Cpu },
   { id: 'heat', label: 'Temperature', hint: 'Graphics card, and the processor while MSI Afterburner, Core Temp or HWiNFO runs. Opens the drives, too', icon: Thermometer },
   { id: 'gpu', label: 'Graphics card', hint: 'Load, with a small graph. Opens its memory, temperature and the programs that use it', icon: CircuitBoard },
   { id: 'disk', label: 'Disks', hint: 'Free space', icon: HardDrive },

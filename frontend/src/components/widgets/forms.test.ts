@@ -29,8 +29,8 @@ describe('the look of one widget', () => {
   it('counts for how much fits on the bar', () => {
     const islands = ['memory', 'cpu', 'pill', 'apps', 'status'];
     const options = { ...alone, size: 'normal' as const, appsInMiddle: false };
-    expect(barFit(islands, 0, options, 1200).size).toBe(1);
-    expect(barFit(islands, 0, { ...options, forms: { apps: { ...PLAIN, spacing: 16 } } }, 1200).size).toBeLessThan(1);
+    expect(barFit(islands, 0, options, 1150).size).toBe(1);
+    expect(barFit(islands, 0, { ...options, forms: { apps: { ...PLAIN, spacing: 16 } } }, 1150).size).toBeLessThan(1);
   });
 
   it('makes the picture as wide as the widget will be', () => {

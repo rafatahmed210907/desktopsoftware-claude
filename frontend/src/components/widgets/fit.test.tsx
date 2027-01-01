@@ -27,8 +27,8 @@ describe('room on the bar', () => {
 
 describe('the apps in the middle', () => {
   it('sends what has no room on its side to the other one, like the widgets do', () => {
-    const order = ['memory', 'cpu', 'disk', 'network', 'github', 'screen-time', 'wallpaper', 'pill', 'apps', 'tray', 'status', 'ai'];
-    expect(balanced(order, 6, 1920 / 0.87)).toEqual(['disk', 'network', 'github', 'screen-time', 'pill', 'apps', 'tray', 'status', 'ai', 'memory', 'cpu', 'wallpaper']);
+    const order = ['memory', 'gpu', 'disk', 'network', 'github', 'screen-time', 'wallpaper', 'pill', 'apps', 'tray', 'status', 'ai'];
+    expect(balanced(order, 6, 1920 / 0.87)).toEqual(['disk', 'network', 'github', 'screen-time', 'pill', 'apps', 'tray', 'status', 'ai', 'memory', 'gpu', 'wallpaper']);
     expect(balanced(order, 6, 4000)).toEqual(order);
     expect(balanced(['apps', 'memory', 'cpu', 'disk', 'network', 'show-desktop'], 0, 1000).at(-1)).toBe('show-desktop');
   });
