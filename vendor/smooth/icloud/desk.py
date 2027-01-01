@@ -830,8 +830,8 @@ def answer(desk: Desk | None, asked: dict) -> dict:
 def serve(current, source, sink, signed_out):
     """Answer the widgets: one line of JSON for each question and each answer, with the same number. `current` gives the Desk, or
     None as long as there is none. Each question has a thread, so that a slow one does not hold up the others. What it gives back
-    says whether something is still being answered."""
-    one, open_ = threading.Lock(), set()
+    says whether something is still being answered, and whether the widgets have closed their side."""
+    one, open_, gone = threading.Lock(), set(), threading.Event()
 
     def reply(asked: dict) -> None:
         for _ in range(100):
@@ -839,7 +839,7 @@ def serve(current, source, sink, signed_out):
                 break
             time.sleep(0.4)
         if current() is None and signed_out():
-            said = {"id": asked.get("id"), "error": "Apple wants you to sign in again. Start signin.cmd in the folder of the iCloud helper"}
+            said = {"id": asked.get("id"), "error": "Apple wants you to sign in again. Do that in the app, under Weather and accounts"}
         else:
             said = {"id": asked.get("id"), **answer(current(), asked)}
         line = json.dumps(said).encode() + b"\n"
@@ -862,6 +862,7 @@ def serve(current, source, sink, signed_out):
                 t = threading.Thread(target=reply, args=(asked,), daemon=True)
                 open_.add(t)
                 t.start()
+        gone.set()
 
     threading.Thread(target=listen, daemon=True).start()
-    return lambda: bool(open_)
+    return lambda: bool(open_), gone.is_set

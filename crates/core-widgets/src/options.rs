@@ -1257,6 +1257,30 @@ pub fn write(path: &Path, patch: &Map<String, Json>) -> Result<(), WidgetError> 
             section.insert("offered", value(1));
         }
     }
+    save(path, &file)
+}
+
+/// The folder of the iCloud helper, while the widgets show what is there.
+/// Not one of the options: signing in and out changes it (see [crate::icloud]).
+pub fn icloud(path: &Path) -> Result<Option<String>, WidgetError> {
+    let file = load(path)?;
+    let folder = file.get("feeds").and_then(|feeds| feeds.get("icloud"));
+    let folder = folder.and_then(Item::as_str).unwrap_or_default();
+    Ok((!folder.is_empty()).then(|| folder.to_owned()))
+}
+
+pub fn set_icloud(path: &Path, folder: Option<&str>) -> Result<(), WidgetError> {
+    let mut file = load(path)?;
+    let feeds = file
+        .entry("feeds")
+        .or_insert_with(|| Item::Table(Table::new()))
+        .as_table_like_mut()
+        .ok_or_else(|| WidgetError::Settings("invalid value for \"icloud\"".to_owned()))?;
+    feeds.insert("icloud", value(folder.unwrap_or_default()));
+    save(path, &file)
+}
+
+fn save(path: &Path, file: &DocumentMut) -> Result<(), WidgetError> {
     let failed = |error: std::io::Error| WidgetError::Settings(error.to_string());
     let backup = path.with_extension("before-utility.toml");
     if path.exists() && !backup.exists() {
@@ -1368,6 +1392,20 @@ mod tests {
 
     fn patch(json: Json) -> Map<String, Json> {
         json.as_object().unwrap().clone()
+    }
+
+    #[test]
+    fn icloud_is_switched_on_and_off_and_the_rest_stays() {
+        let file = Scratch::new("icloud", Some("[feeds]\ngithub = \"ada\"\n"));
+        assert_eq!(icloud(&file.file()).unwrap(), None);
+        set_icloud(&file.file(), Some(r"C:\App\icloud")).unwrap();
+        assert_eq!(
+            icloud(&file.file()).unwrap().as_deref(),
+            Some(r"C:\App\icloud")
+        );
+        set_icloud(&file.file(), None).unwrap();
+        assert_eq!(icloud(&file.file()).unwrap(), None);
+        assert!(file.text().contains("github = \"ada\""));
     }
 
     #[test]

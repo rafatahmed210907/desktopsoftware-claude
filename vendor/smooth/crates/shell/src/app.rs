@@ -3546,6 +3546,9 @@ impl App {
             self.st.towns.clear();
             self.later(Tick::Weather, 0);
         }
+        if was.feeds.icloud != now.feeds.icloud {
+            self.cloud_turn();
+        }
         if was.feeds.calendars != now.feeds.calendars {
             self.st.events.clear();
             self.later(Tick::Calendars, 0);
@@ -4072,6 +4075,14 @@ mod tests {
             a.all_said(want, Ok(json!([{"id": "R/5", "list": known[0].list, "title": "Plan the birthday"}])));
             assert!(a.st.all.task.as_ref().is_some_and(|t| t.was.id == "R/5"), "as soon as it is known");
             assert!(crate::search::results(&a.st, "reminders").iter().any(|h| matches!(h.act, Act::Cloud(Do::Open(Section::Reminders, _)))));
+
+            // The app switches it on and off while the widgets run.
+            a.set(|c| c.feeds.icloud = r"C:\not\there".into());
+            assert!(a.st.cloud.is_some());
+            a.act(Act::Cloud(Do::Open(Section::Notes, None)), pill);
+            a.set(|c| c.feeds.icloud.clear());
+            assert!(a.st.cloud.is_none() && a.panel().is_none() && a.st.all.reminders.is_empty());
+            assert_eq!(a.st.clock_opens(), What::Day, "all as it was");
             let _ = std::fs::remove_dir_all(file("icloud"));
         });
     }

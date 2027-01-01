@@ -30,6 +30,7 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
   views/bar.rs, main.rs; issue 56).
 
 2027-01-01, iCloud
+- The app signs in and out. A new feeds.icloud is taken over while the widgets run (cloud.rs cloud_turn, app.rs).
 - To-dos, the calendar and notes can be those of iCloud, and changes go back there. A helper outside of this program (icloud) talks to Apple:
   feeds.icloud is its folder, and it is started and ends with the widgets. Both share files in the folder icloud next to the settings
   (new: core/icloud.rs, shell/cloud.rs; core/config.rs, lib.rs; app.rs, acts.rs, state.rs, input.rs).

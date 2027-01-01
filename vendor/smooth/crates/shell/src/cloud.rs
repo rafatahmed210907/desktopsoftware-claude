@@ -111,6 +111,27 @@ impl App {
         self.cloud_show();
         self.after(Tick::Cloud, 0);
     }
+    /// Utility: the app has switched it on or off, or names another helper. What is still to be saved goes there first.
+    pub fn cloud_turn(&mut self) {
+        if matches!(self.panel(), Some(What::Cloud(_))) {
+            self.close(false);
+        }
+        if self.st.cloud.take().is_some() {
+            // The helper ends once its input is closed.
+            let which = self.helper.which + 1;
+            self.helper = Helper { which, ..Helper::default() };
+            (self.st.all, self.st.editing, self.st.noting) = (Default::default(), None, None);
+            self.st.todos = store::load(&file("todos.json"));
+            self.st.own = store::load(&file("events.json"));
+            self.st.events = self.st.feed.clone();
+        } else {
+            self.st.feed = self.st.events.clone();
+            self.save();
+            self.st.own.clear();
+        }
+        self.cloud_start();
+        self.dirty |= topic::LISTS | topic::AGENDA | topic::EDIT | topic::VIEW;
+    }
     pub fn cloud_tick(&mut self) {
         if self.st.cloud.is_none() {
             return;

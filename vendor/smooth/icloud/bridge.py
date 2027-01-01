@@ -530,9 +530,9 @@ def main() -> int:
     else:
         return 0
     bridge, look, again, signed_out = None, 0.0, 0.0, False
-    busy = desk.serve(lambda: bridge.desk if bridge else None, *TALK, lambda: signed_out) if TALK else list
+    busy, gone = desk.serve(lambda: bridge.desk if bridge else None, *TALK, lambda: signed_out) if TALK else (list, list)
     LOG.info("started")
-    while parent.there(0.4):
+    while parent.there(0.4) and not gone():
         now = time.monotonic()
         try:
             if bridge is None and now >= again:

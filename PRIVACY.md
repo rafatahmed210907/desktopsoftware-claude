@@ -15,6 +15,7 @@ Windows repair, no program updates and no update check of its own, so the first 
 | You look for program updates | Microsoft's list for winget (`cdn.winget.microsoft.com`) | A request for the whole list; which programs you have is compared on the PC |
 | Weather in the widgets, once you have chosen a town | Open-Meteo | The name you search for, then the coordinates of the town |
 | Calendars, once you have added an address | The address you entered | A request for that calendar |
+| iCloud in the widgets, once you have signed in | Apple (`icloud.com`, `apple.com`) | Your email and password once, to sign in (the password is never saved), then requests for your calendar, reminders and notes, and what you change in them |
 | GitHub activity, once you have entered a name | GitHub | That name |
 | Something plays and its lyrics can be seen: in the large player, in the motion island or as a card on your desktop (on by default since version 1.6.4; switch it off under Widgets > Panels & search > Lyrics of the song) | LRCLIB (`lrclib.net`) | Title and artist. For a browser that is the name of the video and of its channel, because it does not say whether it is music |
 | A browser on the bar, or a web search | Your own browser and search engine | What you type, as in the browser |
@@ -26,7 +27,8 @@ switched off), your notes and the list of apps you used last are files in
 `%APPDATA%\com.rafatahmed210907.windowsallinoneutility` and `%LOCALAPPDATA%\Smooth`, or in
 the `data` folder of the portable version. The version from the Microsoft Store keeps them in the folder Windows gives it under
 `%LOCALAPPDATA%\Packages`, which Windows deletes with the app. You can delete them at any time; the uninstaller
-offers it too.
+offers it too. If you signed in to iCloud, the sign-in and earlier versions of notes you changed are in
+`%LOCALAPPDATA%\icloud-bridge`; signing out deletes the sign-in.
 
 **What the widgets read.** To show notifications they read the ones Windows keeps, and look for login codes
 in them so that you can copy a code with one click. For the progress of a download they read

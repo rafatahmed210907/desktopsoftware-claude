@@ -10,4 +10,7 @@ test-elevated-start.ps1  CI only: installs the app with the widgets, updates it
 test-widgets.ps1         Runs the tests of the widgets program in the workflows,
                          gives a failure a second chance and reports the reason.
 
+build-icloud.ps1         Makes dist/icloud: the iCloud helper of the widgets with a
+                         Python of its own, for the folder next to the app.
+
 build-msix.ps1           Builds the edition for the Microsoft Store (docs/microsoft-store.md).

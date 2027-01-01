@@ -10,6 +10,7 @@
 
 mod cards;
 pub mod desktop;
+pub mod icloud;
 pub mod keys;
 pub mod lock;
 pub mod options;
@@ -34,6 +35,8 @@ pub enum WidgetError {
     Settings(String),
     #[error("{0}")]
     Desktop(String),
+    #[error("{0}")]
+    Icloud(String),
 }
 
 /// How well the widgets work on this version of Windows.

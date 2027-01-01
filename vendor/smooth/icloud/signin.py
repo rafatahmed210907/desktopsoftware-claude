@@ -6,6 +6,7 @@ account's iCloud data, so they belong in no backup or shared folder.
 
     python signin.py           sign in, then check
     python signin.py --check   only check, with the session that is there
+    python signin.py --talk    for the app: one line of JSON for each step and each answer
 """
 
 import getpass
@@ -16,6 +17,7 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
+import requests
 from pyicloud import PyiCloudService
 from pyicloud.exceptions import PyiCloudAcceptTermsException, PyiCloudFailedLoginException
 
@@ -108,8 +110,80 @@ def check(api: PyiCloudService) -> bool:
     return all(result[n]["ok"] for n in ("calendar", "reminders", "notes"))
 
 
+class Step:
+    """Signing in for the app, which asks for what Apple wants next: nothing ("done"), a "code" or a security "key"."""
+
+    def __init__(self, service=PyiCloudService):
+        self.service, self.api, self.account = service, None, ""
+
+    def sign_in(self, asked: dict) -> str:
+        self.account = asked["account"].strip()
+        self.api = self.service(self.account, asked.pop("password"), cookie_directory=str(SESSION), refresh_interval=None)
+        if not self.api.requires_2fa:
+            return self.done()
+        if self.api.security_key_names:
+            return "key"
+        return self.again(asked)
+
+    def again(self, _asked: dict) -> str:
+        if not self.api.request_2fa_code():
+            raise Refused("Apple did not answer as expected. Try again later.")
+        return "code"
+
+    def code(self, asked: dict) -> str:
+        if not self.api.validate_2fa_code(asked["code"].strip().replace(" ", "")):
+            raise Refused("Apple did not accept that code.")
+        return self.trust()
+
+    def key(self, _asked: dict) -> str:
+        self.api.confirm_security_key()
+        return self.trust()
+
+    def trust(self) -> str:
+        if not (self.api.is_trusted_session or self.api.trust_session()):
+            raise Refused("Apple did not accept this PC. Try again.")
+        return self.done()
+
+    def done(self) -> str:
+        ACCOUNT.write_text(json.dumps({"account": self.account}), encoding="utf-8")
+        return "done"
+
+    def answer(self, asked: dict) -> dict:
+        do = asked.get("do")
+        try:
+            if do not in ("sign_in", "again", "code", "key") or do != "sign_in" and self.api is None:
+                raise Refused("Signing in was interrupted. Start again.")
+            return {"step": getattr(self, do)(asked)}
+        except Refused as e:
+            return {"error": str(e)}
+        except PyiCloudFailedLoginException:
+            return {"error": "Apple did not accept the email or the password. It has to be the normal password of your Apple Account."}
+        except PyiCloudAcceptTermsException:
+            return {"error": "Apple has new terms. Accept them at icloud.com, then try again."}
+        except (ConnectionError, requests.ConnectionError, requests.Timeout):
+            return {"error": "Apple could not be reached. Check your internet connection."}
+        except Exception:  # what it says may have something of the account in it
+            return {"error": "Apple did not answer as expected. Try again later."}
+
+
+class Refused(Exception):
+    pass
+
+
+def talk() -> int:
+    """Nothing of what is asked is printed or written down. It ends when the app closes its side."""
+    sink, sys.stdout = sys.stdout.buffer, sys.stderr
+    step = Step()
+    for line in sys.stdin.buffer:
+        sink.write(json.dumps(step.answer(json.loads(line))).encode() + b"\n")
+        sink.flush()
+    return 0
+
+
 def main() -> int:
     HOME.mkdir(parents=True, exist_ok=True)
+    if "--talk" in sys.argv[1:]:
+        return talk()
     api = resume() if "--check" in sys.argv[1:] else sign_in()
     if api is None:
         return 1

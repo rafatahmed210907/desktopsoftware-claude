@@ -21,6 +21,7 @@ import { QuickTiles } from './QuickTiles';
 import { DeskEditor } from './DeskEditor';
 import { GlassNamed, GlassOfWindowsApps, GlassPrograms } from './GlassWindows';
 import { Combined } from './Combined';
+import { IcloudAccount } from './IcloudAccount';
 import { IdleLyrics } from './IdleLyrics';
 import { IdleOverlays } from './IdleOverlays';
 import { NotchPieces } from './NotchPieces';
@@ -52,6 +53,7 @@ function Own({ id, options, disabled }: { id: OwnControl; options: WidgetOptions
     case 'name': return <TextControl options={options} name="name" label="What to call you" placeholder="Name of your account" />;
     case 'font': return <TextControl options={options} name="font" label="Typeface" placeholder="Segoe UI" />;
     case 'github': return <TextControl options={options} name="github" label="GitHub user" placeholder="User name" clean={cleanGithub} />;
+    case 'icloud': return <IcloudAccount />;
     case 'town': return <TownControl options={options} />;
     case 'calendars': return <ListControl options={options} name="calendars" label="Calendars" add={{ placeholder: 'https://…', valid: https, wrong: 'The address has to start with https:// or webcal://', clean: cleanCalendar }} />;
     case 'aiSources': return <ListControl options={options} name="aiSources" label="Other sources" add={{ placeholder: 'C:\\…\\limits.json', valid: (text) => https(text) || text.endsWith('.json'), wrong: 'It has to be a .json file or start with https://', clean: cleanPath }} />;

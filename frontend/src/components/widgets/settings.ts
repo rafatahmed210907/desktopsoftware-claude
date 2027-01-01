@@ -17,7 +17,7 @@ type KeysOf<V> = { [K in OptionKey]: WidgetOptions[K] extends V ? K : never }[Op
 
 /** Controls that are more than a switch, a choice or a slider (SettingControl.tsx). */
 export type OwnControl =
-  | 'idleOverlays' | 'accent' | 'barColour' | 'startIcon' | 'idleLyrics' | 'language' | 'name' | 'font' | 'github' | 'town' | 'calendars' | 'aiSources' | 'hiddenApps' | 'muted'
+  | 'idleOverlays' | 'accent' | 'barColour' | 'startIcon' | 'idleLyrics' | 'language' | 'name' | 'font' | 'github' | 'town' | 'icloud' | 'calendars' | 'aiSources' | 'hiddenApps' | 'muted'
   | 'gauges' | 'barSides' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'downloadsOwn' | 'notchPieces' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
 
 export type Control =
@@ -501,7 +501,7 @@ export const SETTING_PAGES: SettingPage[] = [
         ],
       },
       {
-        title: 'Privacy', hint: 'No account and no tracking. Weather, calendars and GitHub use the internet only once you set them up.',
+        title: 'Privacy', hint: 'No account and no tracking. Weather, calendars, iCloud and GitHub use the internet only once you set them up.',
         settings: [
           toggle('clipboardHistory', 'Remember what you copy', { hint: 'Texts and pictures you copy are kept in a folder on this PC and never sent anywhere. What password managers mark as private is left out.', words: 'clipboard history privacy' }),
           toggle('skipSecrets', 'Leave out keys and tokens', { hint: 'Text that looks like an access key or a private key is not kept.', words: 'secret api key password privacy', needs: { ok: ({ clipboardHistory }) => clipboardHistory, text: 'Nothing you copy is remembered.', fix: { label: 'Remember it', patch: { clipboardHistory: true } } } }),
@@ -526,6 +526,12 @@ export const SETTING_PAGES: SettingPage[] = [
           own('language', ['language'], 'Language', { hint: '38 languages. In the newer ones a few texts are still English.', words: 'translation locale german french spanish bengali hindi dutch ukrainian greek' }),
           choose('clock', 'Time format', CLOCKS, { hint: 'Everywhere in the widgets: 16:29 or 4:29 PM. Automatic is as in Windows.', words: 'clock hours am pm' }),
           toggle('weekStartsMonday', 'Week starts on Monday', { words: 'calendar sunday' }),
+        ],
+      },
+      {
+        title: 'iCloud',
+        settings: [
+          own('icloud', [], 'Apple Account', { wide: true, hint: 'Your Apple calendar, reminders and notes in the widgets. What you change there changes on your iPhone, too.', words: 'apple icloud iphone calendar reminders notes to-do sign in login' }),
         ],
       },
       {

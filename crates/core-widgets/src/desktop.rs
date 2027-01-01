@@ -85,10 +85,10 @@ pub struct Status {
 /// The widgets on this PC, for the signed-in user.
 #[derive(Debug, Clone)]
 pub struct Desktop {
-    program: PathBuf,
+    pub(crate) program: PathBuf,
     /// Settings, notes and lists. The original Smooth uses the same folder,
     /// so whoever had it finds everything again.
-    data: PathBuf,
+    pub(crate) data: PathBuf,
     /// Where version 1.4.0 of the app installed the downloaded original.
     downloaded: PathBuf,
 }
@@ -110,7 +110,7 @@ impl Desktop {
         })
     }
 
-    fn settings_file(&self) -> PathBuf {
+    pub(crate) fn settings_file(&self) -> PathBuf {
         self.data.join("config.toml")
     }
 
@@ -538,29 +538,43 @@ impl Desktop {
     /// Changes settings. Running widgets take them over at once.
     pub fn configure(&self, patch: &Map<String, Json>) -> Result<(), WidgetError> {
         let file = self.settings_file();
+        self.take_over(
+            || options::write(&file, patch),
+            || {
+                let now = options::read(&file)?;
+                Ok(patch
+                    .iter()
+                    .all(|(name, value)| options::same(now.get(name), value)))
+            },
+        )
+    }
+
+    /// Writes the settings file and lets running widgets read it. `taken`:
+    /// whether the change is still there after that.
+    pub(crate) fn take_over(
+        &self,
+        write: impl Fn() -> Result<(), WidgetError>,
+        taken: impl Fn() -> Result<bool, WidgetError>,
+    ) -> Result<(), WidgetError> {
         let Some((pid, mode)) = self.running() else {
-            return options::write(&file, patch);
+            return write();
         };
         if !self.is_current(pid) {
             // An older copy can't reload, and saves its own settings on the way out.
             self.stop()?;
-            let written = options::write(&file, patch);
+            let written = write();
             self.start(mode)?;
             return written;
         }
         // Something just changed in its own settings window may be saved over
         // ours; then once more is enough.
         for _ in 0..2 {
-            options::write(&file, patch)?;
+            write()?;
             if self.run(&["--reload"])?.wait(millis(START_TIME)) != Some(0) {
                 return Err(desktop_error("the widgets don't answer"));
             }
             std::thread::sleep(SAVE_TIME);
-            let now = options::read(&file)?;
-            if patch
-                .iter()
-                .all(|(name, value)| options::same(now.get(name), value))
-            {
+            if taken()? {
                 return Ok(());
             }
         }
@@ -700,7 +714,7 @@ fn millis(time: Duration) -> u32 {
     time.as_millis() as u32
 }
 
-fn wait_until(time: Duration, done: impl Fn() -> bool) -> bool {
+pub(crate) fn wait_until(time: Duration, done: impl Fn() -> bool) -> bool {
     let since = Instant::now();
     while !done() {
         if since.elapsed() > time {
