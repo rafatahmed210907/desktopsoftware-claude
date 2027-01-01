@@ -339,6 +339,9 @@ pub struct DisplayStatus {
     pub problems: Vec<String>,
 }
 
+/// The driver Windows has for any screen. Its name comes in Windows' language.
+const BASIC_DISPLAY_INF: &str = "display.inf";
+
 pub fn display_status(devices: &[DeviceDriver]) -> DisplayStatus {
     let display: Vec<&DeviceDriver> = devices
         .iter()
@@ -351,7 +354,7 @@ pub fn display_status(devices: &[DeviceDriver]) -> DisplayStatus {
             .collect(),
         basic_driver: display
             .iter()
-            .any(|device| device.name.to_ascii_lowercase().contains("basic display")),
+            .any(|device| device.inf.eq_ignore_ascii_case(BASIC_DISPLAY_INF)),
         problems: display
             .iter()
             .filter_map(|device| {
@@ -382,4 +385,23 @@ pub fn driver_report_text(devices: &[DeviceDriver]) -> String {
         ));
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_missing_graphics_driver_is_seen_in_any_language() {
+        let with = |name: &str, inf: &str| {
+            let mut device = crate::test_device("PCI\\VEN_10DE&DEV_2786", "", 0);
+            device.category = DriverCategory::Display;
+            device.name = name.to_owned();
+            device.inf = inf.to_owned();
+            display_status(&[device]).basic_driver
+        };
+        assert!(with("Microsoft Basic Display Adapter", "display.inf"));
+        assert!(with("Microsoft 기본 디스플레이 어댑터", "display.inf"));
+        assert!(!with("NVIDIA GeForce RTX 4070", "oem12.inf"));
+    }
 }
