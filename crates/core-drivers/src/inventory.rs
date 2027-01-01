@@ -58,11 +58,17 @@ pub fn is_virtual(device_id: &str, name: &str) -> bool {
         "isatap",
         "6to4",
     ];
+    // Windows names its own devices in its own language, but not their ids.
+    const IDS: &[&str] = &[
+        "ROOT\\",
+        "VMBUS\\",
+        "SWD\\MSRRAS\\",
+        "SWD\\IP_TUNNEL_VBUS\\",
+        "UMB\\",
+    ];
     let id = device_id.to_ascii_uppercase();
     let name = name.to_ascii_lowercase();
-    id.starts_with("ROOT\\")
-        || id.starts_with("VMBUS\\")
-        || NAMES.iter().any(|term| name.contains(term))
+    IDS.iter().any(|start| id.starts_with(start)) || NAMES.iter().any(|term| name.contains(term))
 }
 
 /// Lists present devices with their drivers. Ghost (disconnected) devices
@@ -228,6 +234,12 @@ mod tests {
     #[test]
     fn flags_virtual_devices() {
         assert!(is_virtual("SWD\\MSRRAS\\MS_NDISWANIP", "WAN Miniport (IP)"));
+        // Windows names its own devices in its own language: German and Korean.
+        assert!(is_virtual("SWD\\MSRRAS\\MS_NDISWANIP", "WAN-Miniport (IP)"));
+        assert!(is_virtual(
+            "UMB\\UMB\\1&841921D&0&TERMINPUT_BUS",
+            "UMBus 열거자"
+        ));
         assert!(is_virtual("ROOT\\NET\\0000", "TAP-Windows Adapter V9"));
         assert!(is_virtual(
             "ROOT\\KDNIC\\0000",
