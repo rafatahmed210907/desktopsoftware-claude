@@ -13,6 +13,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
   - The small pill and what opens from it each have a size of their own.
   - Long titles pass by instead of being cut.
   - With several players, a button changes to the next one: in the island, in its pill and in the pill on the bar.
+  - On a laptop it shows the brightness of the screen when a key changes it, instead of the indicator of Windows. Asked for by simaovc32.
+- **Alt + Tab: a slider for the size of the windows** in Cover flow and Flip 3D, up to twice as large. Asked for by simaovc32.
+- **Quick settings**: an eye shows the Wi-Fi password while you type it, and the Bluetooth list has a *Refresh* button like the one for Wi-Fi.
 - **Music bars**: they follow what you hear, or move by themselves without anybody listening. Asked for by RrfKey.
 - **The download ring for other browsers**, such as Vivaldi or LibreWolf. Choose the program, and the app checks whether it can read its
   progress. The line under an icon is gone while there is a ring around it. Asked for by RrfKey.

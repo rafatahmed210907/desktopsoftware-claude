@@ -821,10 +821,18 @@ pub struct Switcher {
     pub style: SwitchStyle,
     /// The windows of the row are reflected in the floor.
     pub reflections: bool,
+    /// How large the windows of the stack and the row are, 1 as they were before there was a choice: issue 76.
+    pub size: f32,
+}
+impl Switcher {
+    pub const SIZE: (f32, f32) = (0.8, 2.0);
+    pub fn scale(&self) -> f32 {
+        if self.size.is_finite() { self.size.clamp(Self::SIZE.0, Self::SIZE.1) } else { 1.0 }
+    }
 }
 impl Default for Switcher {
     fn default() -> Self {
-        Self { style: SwitchStyle::Grid, reflections: true }
+        Self { style: SwitchStyle::Grid, reflections: true, size: 1.0 }
     }
 }
 
@@ -917,7 +925,7 @@ impl Default for Bar {
             show_quick: true,
             show_clock: true,
             clock_seconds: false,
-            offered: 4,
+            offered: 5,
             combine: false,
             groups: vec![vec![Disk, Memory, Cpu]],
             forms: BTreeMap::new(),
@@ -1185,6 +1193,11 @@ impl Config {
             if Config::offered(text) < 4 {
                 self.look.glass_apps.retain(|a| *a != GlassApp::Others);
             }
+            // The brightness came later. Who wants the volume in the island wants that, too.
+            use crate::notch::Activity;
+            if Config::offered(text) < 5 && self.notch.show.contains(&Activity::Volume) && !self.notch.show.contains(&Activity::Brightness) {
+                self.notch.toggle(Activity::Brightness);
+            }
             self.bar.gather();
             self.bar.offered = Bar::default().offered;
         }
@@ -1340,7 +1353,7 @@ mod tests {
         assert_eq!(Config::parse(&text).offer(&text).bar.order, c.bar.order);
         assert_eq!(Config::parse("").offer("").bar.order, Bar::default().order);
         // Whoever has had some of them already gets only what is new since then.
-        let some = text.replace("offered = 4", "offered = 1").replace("\n    \"steam\",", "");
+        let some = text.replace("offered = 5", "offered = 1").replace("\n    \"steam\",", "");
         let order = Config::parse(&some).offer(&some).bar.order;
         assert!(order.contains(&Steam) && !order.contains(&Find) && !order.contains(&Voice), "{order:?}");
         // The button of the music comes by itself only where the island at the top has taken the music from the bar.
@@ -1350,6 +1363,20 @@ mod tests {
         assert!(c.bar.order.contains(&Music) && c.bar.group_of(Music).is_none(), "on its own, beside the others");
         let at = c.bar.order.iter().position(|i| *i == Music).unwrap();
         assert!(at == 0 || at == c.bar.order.len() - 1, "it does not part the others: {:?}", c.bar.order);
+    }
+
+    /// Utility: the widgets write down all that the island shows, so what is new has to be added once.
+    #[test]
+    fn the_brightness_joins_the_volume_once() {
+        use crate::notch::Activity::*;
+        let old = "[bar]\noffered = 4\n[notch]\non = true\nshow = [\"music\", \"volume\"]";
+        let mut c = Config::parse(old).offer(old);
+        assert_eq!(c.notch.show, [Music, Volume, Brightness]);
+        c.notch.toggle(Brightness);
+        let text = toml::to_string_pretty(&c).unwrap();
+        assert_eq!(Config::parse(&text).offer(&text).notch.show, [Music, Volume], "whoever does not want it has peace");
+        let quiet = old.replace(", \"volume\"", "");
+        assert_eq!(Config::parse(&quiet).offer(&quiet).notch.show, [Music]);
     }
 
     /// Utility: until 1.6.1 every program had glass by default, and that was written down for everybody.

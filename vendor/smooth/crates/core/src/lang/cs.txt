@@ -1323,3 +1323,5 @@ Size of the small pill = Velikost malé pilulky
 The pill goes while the pointer is on it, so you can click what is under it = Pilulka zmizí, když je na ní ukazatel, takže můžete kliknout na to, co je pod ní
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = V nastavení, které se teď otevře, zapněte řízení bezdrátových zařízení. Potom budou přepínače Wi-Fi a Bluetooth fungovat.
 Windows has not allowed that = Systém Windows to nepovolil
+Size of the windows = Velikost oken
+Hide password = Skrýt heslo

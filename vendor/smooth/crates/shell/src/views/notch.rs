@@ -166,7 +166,7 @@ pub fn known(st: &State, now: Instant) -> Vec<core::Fact> {
     for n in running(st, now) {
         let mut put = |what: String| out.push((n.what, what));
         match n.what {
-            Activity::Calls | Activity::Volume => {}
+            Activity::Calls | Activity::Volume | Activity::Brightness => {}
             Activity::Voice => put(st.voice.as_ref().map_or(String::new(), |v| v.name.into())),
             Activity::Timer => put(st.timer.as_ref().map_or(String::new(), |t| format!("{} {}", t.total, t.focus))),
             Activity::Agents => waiting(st).into_iter().for_each(|a| put(format!("{} {:?}", a.id, a.phase))),
@@ -185,8 +185,11 @@ pub fn known(st: &State, now: Instant) -> Vec<core::Fact> {
 /// What it says for a moment.
 pub fn moment(st: &State, now: Instant) -> Option<Activity> {
     let shows = |a: &Activity| st.cfg.notch.shows(*a);
-    if st.notch.sample.is_none() && st.volume_until.is_some_and(|t| t > now) && shows(&Activity::Volume) {
-        return Some(Activity::Volume);
+    // Of the two whichever came last.
+    let levels = [(st.volume_until, Activity::Volume), (st.bright_until, Activity::Brightness)];
+    let level = levels.into_iter().filter(|l| l.0.is_some_and(|t| t > now) && shows(&l.1)).max_by_key(|l| l.0);
+    if let Some((_, a)) = level.filter(|_| st.notch.sample.is_none()) {
+        return Some(a);
     }
     if let Some(t) = toast(st) {
         return Some(kind_of(t));
@@ -290,7 +293,7 @@ fn item<'a>(st: &'a State, c: &Palette, a: Activity, says: bool) -> Option<Item<
     let open = Act::Notch(Do::Open(Tab::One(a)));
     let of = |pic, name: String, line: String| Item { what: a, pic, name, line, word: None, tone: None, sign: Sign::None, join: None, act: open.clone(), wide: false, other: None };
     Some(match a {
-        Activity::Calls | Activity::Volume => return None,
+        Activity::Calls | Activity::Volume | Activity::Brightness => return None,
         Activity::Voice => {
             let v = st.voice.as_ref()?;
             Item { sign: Sign::Voice(st.voice_state()), tone: Some(c.good), ..of(Pic::App(v.exe.clone()), v.name.into(), elapsed(v.since)) }
@@ -749,7 +752,7 @@ fn plain_size(st: &State, sh: &Shared, f: &Face) -> (f32, f32) {
         Face::Ringing => (340.0, 72.0),
         Face::Pill => (pill_width(sh, &in_pill(st, &c), false).ceil(), HIGH),
         Face::Moment => match moment(st, Instant::now()) {
-            Some(Activity::Volume) => (236.0, HIGH),
+            Some(Activity::Volume | Activity::Brightness) => (236.0, HIGH),
             // The picture of a message is larger than the others, and the text must not pay for that.
             Some(a) => item(st, &c, a, true).map_or((120.0, HIGH), |i| {
                 let w = pill_width(sh, &[i], true).ceil();
@@ -846,6 +849,7 @@ pub fn name(a: Activity) -> &'static str {
         Activity::Devices => tr("Device batteries"),
         Activity::Charging => tr("Battery"),
         Activity::Volume => tr("Volume"),
+        Activity::Brightness => tr("Brightness"),
     }
 }
 fn glyph(a: Activity) -> char {
@@ -862,6 +866,7 @@ fn glyph(a: Activity) -> char {
         Activity::Devices => g::HEADPHONES,
         Activity::Charging => g::BATTERY[6],
         Activity::Volume => g::VOLUME[3],
+        Activity::Brightness => g::SUN,
     }
 }
 
@@ -1025,11 +1030,15 @@ fn bubble(ui: &mut Ui, a: Activity) {
 }
 
 fn volume(ui: &mut Ui) {
-    let (st, c) = (ui.st, ui.c);
+    let st = ui.st;
+    level(ui, volume_glyph(st), if st.sound.muted { 0.0 } else { st.sound.volume });
+}
+/// How loud or how bright it is: a sign, a line and the number.
+fn level(ui: &mut Ui, glyph: char, v: f32) {
+    let c = ui.c;
     let mut a = ui.p.area().inset(13.0, 0.0);
-    ui.p.icon(volume_glyph(st), a.cut_left(18.0), 15.0, c.text);
+    ui.p.icon(glyph, a.cut_left(18.0), 15.0, c.text);
     a.cut_left(11.0);
-    let v = if st.sound.muted { 0.0 } else { st.sound.volume };
     ui.right(&percent(v), a.cut_right(38.0), 12.5, 600, c.text);
     a.cut_right(11.0);
     let b = a.center(a.w, 5.0);
@@ -1089,6 +1098,7 @@ fn paint(ui: &mut Ui, f: &Face) {
         Face::Bubble(a) => bubble(ui, *a),
         Face::Moment => match moment(st, Instant::now()) {
             Some(Activity::Volume) => volume(ui),
+            Some(Activity::Brightness) => level(ui, g::SUN, st.bright),
             Some(a) => {
                 if let Some(i) = item(st, &c, a, true) {
                     line_up(ui, &[i], true);
@@ -1849,6 +1859,7 @@ pub fn facts(st: &State, f: &Face) -> String {
         Face::Pill | Face::Icons => st.notch.places.pill.iter().for_each(|a| line(*a, false)),
         Face::Moment => match moment(st, now) {
             Some(Activity::Volume) => out += &format!("{:?}", (st.sound.volume, st.sound.muted)),
+            Some(Activity::Brightness) => out += &format!("bright {}", st.bright),
             Some(a) => line(a, true),
             None => {}
         },
@@ -1905,7 +1916,7 @@ pub fn key(st: &State, f: &Face) -> String {
 /// Is there anything to show in the card of it?
 pub fn has(st: &State, a: Activity) -> bool {
     match a {
-        Activity::Calls | Activity::Volume => false,
+        Activity::Calls | Activity::Volume | Activity::Brightness => false,
         Activity::Voice => st.voice.is_some(),
         Activity::Timer => st.timer.is_some(),
         Activity::Agents => !waiting(st).is_empty(),

@@ -35,6 +35,16 @@ use windows::core::Result;
 use windows::Win32::System::WinRT::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
+/// Utility: what is known of the brightness of the built-in screen: how it is, when it changed, when Windows opened a small
+/// window, and when the island last said it instead.
+#[derive(Default)]
+struct Bright {
+    level: Option<f32>,
+    told: Option<Instant>,
+    window: Option<Instant>,
+    taken: Option<Instant>,
+}
+
 /// Things that happen at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tick {
@@ -100,6 +110,10 @@ pub enum Tick {
     Files,
     Towns,
     Rescan,
+    /// Utility: the list of Bluetooth devices has been read again.
+    DevicesRead,
+    /// Utility: whether a window of Windows is about the brightness.
+    Bright,
     Weather,
     Calendars,
     Github,
@@ -352,6 +366,7 @@ pub struct App {
     pub shots: smooth_core::stash::ShotOffers,
     /// What Windows shows the volume in, and whether the pill does it instead.
     bubble: (isize, smooth_core::bubble::Bubble),
+    bright: Bright,
     /// The last version of a screenshot that is being drawn on.
     pub sketch: Option<u64>,
     /// What is being dragged into another program.
@@ -535,6 +550,7 @@ impl App {
             flight: None,
             shots: Default::default(),
             bubble: Default::default(),
+            bright: Bright::default(),
             sketch: None,
             taking: None,
             reveal: false,
@@ -862,7 +878,7 @@ impl App {
         }
         // When does what the pill shows run out?
         let now = Instant::now();
-        let ends = [self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
+        let ends = [self.st.volume_until, self.st.bright_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
         if let Some(t) = ends.into_iter().flatten().filter(|t| *t > now).min() {
             self.cancel(Tick::Pill);
             self.at(Tick::Pill, t);
@@ -977,6 +993,11 @@ impl App {
                 let _ = self.to.stats.send(ask);
             }
             Tick::Note => self.note_tick(),
+            Tick::Bright => self.about_brightness(true),
+            Tick::DevicesRead => {
+                self.st.devices_again = false;
+                self.dirty |= topic::VIEW;
+            }
             Tick::Full => {
                 self.st.web_full.retain(|f| f.1 > Instant::now());
                 self.dirty |= topic::DOWNLOADS;
@@ -1259,6 +1280,7 @@ impl App {
                 }
                 self.after(Tick::Display, 400);
             }
+            Ev::Brightness(p) => self.brightness(p),
             Ev::Display => self.after(Tick::Display, 400),
             Ev::Resumed => {
                 self.after(Tick::Display, 800);
@@ -1669,8 +1691,12 @@ impl App {
             Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
             Msg::Windows(wins::Change::Bubble(h)) => {
                 self.bubble.0 = h;
-                if self.bubble.1.window(Instant::now()) {
+                let now = Instant::now();
+                if self.bubble.1.window(now) {
                     self.instead_of_bubble();
+                } else {
+                    self.bright.window = Some(now);
+                    self.about_brightness(false);
                 }
             }
             Msg::Windows(wins::Change::Taskbar) => {
@@ -2133,6 +2159,54 @@ impl App {
         self.look_around();
     }
 
+    /// Utility: the built-in screen is brighter or darker now. By itself it changes without a window of Windows, and then
+    /// nobody has to be told.
+    fn brightness(&mut self, percent: u8) {
+        let now = Instant::now();
+        let level = percent as f32 / 100.0;
+        let first = self.bright.told.is_none() && self.bright.level.is_none();
+        if self.bright.level.replace(level) == Some(level) || first {
+            self.st.bright = level;
+            return;
+        }
+        self.st.bright = level;
+        self.bright.told = Some(now);
+        // The slider in quick settings follows.
+        let _ = self.to.light.send(power::Cmd::Refresh);
+        let together = self.bright.window.is_some_and(|t| now.saturating_duration_since(t) <= Duration::from_millis(400));
+        if together || self.bright.taken.is_some_and(|t| now.saturating_duration_since(t) <= smooth_core::bubble::GOES_ON) {
+            self.brightness_shown();
+        }
+    }
+    /// The window that Windows has just opened: is it about the brightness? `late`: there was time to hear of the volume.
+    fn about_brightness(&mut self, late: bool) {
+        let Some(level) = self.bright.level else { return };
+        let ago = |t: Option<Instant>| t.map(|t| t.elapsed());
+        let ends = level <= 0.0 || level >= 1.0;
+        let size = wins::bubble_units(self.bubble.0);
+        let told = ago(self.bright.told);
+        if smooth_core::bubble::brightness(told, ago(self.bright.taken), false, size) {
+            self.brightness_shown();
+        } else if smooth_core::bubble::brightness(None, None, ends, size) {
+            // At one of the two ends only the window tells. It could be about the volume as well, which is heard of in a moment.
+            match late {
+                false => self.after(Tick::Bright, 120),
+                true if !self.bubble.1.recent(Instant::now()) => self.brightness_shown(),
+                true => {}
+            }
+        }
+    }
+    /// Say it in the island, and not in the window of Windows. Without the island that window stays.
+    fn brightness_shown(&mut self) {
+        if self.game || self.run.trial || !self.st.cfg.notch.shows(smooth_core::notch::Activity::Brightness) {
+            return;
+        }
+        let now = Instant::now();
+        self.bright.taken = Some(now);
+        wins::hide_bubble(self.bubble.0);
+        self.st.bright_until = Some(now + Duration::from_millis(1500));
+        self.dirty |= topic::SOUND | topic::PILL;
+    }
     /// Something other than the keys has changed the volume, and Windows is about to say so.
     fn instead_of_bubble(&mut self) {
         // Whoever leaves the volume keys to Windows wants its bubble, and in a game nothing of ours is in the way.
@@ -2947,6 +3021,7 @@ impl App {
     }
     pub fn forget_password(&mut self) {
         self.st.wifi_ask = None;
+        self.st.wifi_shown = false;
         self.st.drafts.remove(&Field::WifiPassword);
     }
     pub fn close_menu(&mut self) {

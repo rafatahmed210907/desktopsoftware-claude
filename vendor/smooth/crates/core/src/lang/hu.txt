@@ -1324,3 +1324,5 @@ Size of the small pill = A kis kapszula mérete
 The pill goes while the pointer is on it, so you can click what is under it = A kapszula eltűnik, amíg a mutató rajta van, így rákattinthat arra, ami alatta van
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = Kapcsolja be a rádióvezérlést a most megnyíló beállításokban. Ezután a Wi-Fi és a Bluetooth kapcsolója működni fog.
 Windows has not allowed that = A Windows ezt nem engedélyezte
+Size of the windows = Az ablakok mérete
+Hide password = Jelszó elrejtése

@@ -36,6 +36,7 @@ pub const ALL: &[&str] = &[
     "code",
     "copied",
     "volume",
+    "brightness",
     "battery",
     "low",
     "charging",
@@ -217,6 +218,10 @@ fn form(st: &mut State, name: &str) -> Option<Face> {
         }
         "volume" => {
             (st.volume_until, st.sound.volume) = (Some(soon), 0.6);
+            Face::Moment
+        }
+        "brightness" => {
+            (st.bright_until, st.bright) = (Some(soon), 0.45);
             Face::Moment
         }
         "battery" => {
@@ -451,6 +456,8 @@ mod tests {
         };
         let louder: &dyn Fn(&mut State) = &|st| st.sound.volume = 0.1;
         assert!(!changed("music", louder) && changed("volume", louder));
+        let brighter: &dyn Fn(&mut State) = &|st| st.bright = 0.9;
+        assert!(!changed("music", brighter) && !changed("volume", brighter) && changed("brightness", brighter));
         assert!(!changed("music", &|st| st.now += 60), "music has no clock");
         assert!(!changed("music", &|st| st.track.as_mut().unwrap().position += 5.0), "nor a line in the pill");
         assert!(changed("open-music", &|st| st.track.as_mut().unwrap().position += 5.0));

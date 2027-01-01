@@ -34,6 +34,7 @@ import {
   SquareActivity,
   SquareMenu,
   SquareTerminal,
+  Sun,
   Thermometer,
   Timer,
   Volume2,
@@ -120,6 +121,7 @@ export const ACTIVITIES: { id: string; label: string; hint: string; icon: Lucide
   { id: 'devices', label: 'Device batteries', hint: 'When headphones, a mouse or a controller connects, or runs low', icon: Headphones },
   { id: 'charging', label: 'Battery of this PC', hint: 'When you plug it in, or it runs low', icon: BatteryCharging },
   { id: 'volume', label: 'Volume', hint: 'While you change it', icon: Volume2 },
+  { id: 'brightness', label: 'Screen brightness', hint: 'On a laptop, when you change it with its keys', icon: Sun },
 ];
 
 /** Programs whose windows can have the glass of the widgets behind them. */

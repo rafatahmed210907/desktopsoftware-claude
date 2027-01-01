@@ -1325,3 +1325,5 @@ Size of the small pill = 작은 알약의 크기
 The pill goes while the pointer is on it, so you can click what is under it = 포인터가 올라가 있는 동안 알약이 사라져 그 아래에 있는 것을 클릭할 수 있습니다
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = 지금 열리는 설정에서 무선 송수신 제어를 켜세요. 그러면 Wi-Fi 및 Bluetooth 스위치가 작동합니다.
 Windows has not allowed that = Windows에서 허용하지 않았습니다
+Size of the windows = 창 크기
+Hide password = 비밀번호 숨기기

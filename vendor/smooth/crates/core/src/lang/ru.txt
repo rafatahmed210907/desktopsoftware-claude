@@ -1324,3 +1324,5 @@ Size of the small pill = Размер маленькой пилюли
 The pill goes while the pointer is on it, so you can click what is under it = Пилюля исчезает, пока на ней указатель, чтобы можно было щёлкнуть то, что под ней
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = Включите управление радиомодулями в параметрах, которые сейчас откроются. После этого переключатели Wi-Fi и Bluetooth заработают.
 Windows has not allowed that = Windows не разрешила это
+Size of the windows = Размер окон
+Hide password = Скрыть пароль

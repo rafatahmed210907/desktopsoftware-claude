@@ -682,6 +682,14 @@ fn rows(l: &mut List, p: Page) {
                     SwitchStyle::Cover => tr("The chosen window in the middle, the others turned aside"),
                 };
                 l.pick(tr("Style of Alt+Tab"), hint, picks!(cfg.switcher.style, switcher.style; tr("Grid") => SwitchStyle::Grid, "Flip 3D" => SwitchStyle::Flip, "Cover Flow" => SwitchStyle::Cover));
+                if cfg.switcher.style != SwitchStyle::Grid {
+                    if let Some(mut q) = l.row(tr("Size of the windows"), "", 280.0) {
+                        let ((least, most), now) = (smooth_core::config::Switcher::SIZE, cfg.switcher.scale());
+                        l.ui.right(&super::bar::percent_over(now), q.cut_right(48.0), 12.5, 600, l.ui.c.text);
+                        let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
+                        l.ui.slider(r, (now - least) / (most - least), None, tr("Size of the windows"), Slide::Switcher);
+                    }
+                }
                 if cfg.switcher.style == SwitchStyle::Cover {
                     l.toggle(tr("Reflections"), tr("The windows shine in the floor"), cfg.switcher.reflections, |c| c.switcher.reflections ^= true);
                 }

@@ -1328,3 +1328,5 @@ Size of the small pill = Kích thước của viên nhỏ
 The pill goes while the pointer is on it, so you can click what is under it = Viên nhỏ biến mất khi con trỏ nằm trên nó, để bạn có thể bấm vào thứ ở bên dưới
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = Hãy bật quyền điều khiển sóng vô tuyến trong phần cài đặt sắp mở. Sau đó, các nút Wi-Fi và Bluetooth sẽ hoạt động.
 Windows has not allowed that = Windows không cho phép điều đó
+Size of the windows = Kích thước cửa sổ
+Hide password = Ẩn mật khẩu

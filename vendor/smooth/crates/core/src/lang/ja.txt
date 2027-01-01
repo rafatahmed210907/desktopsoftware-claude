@@ -1326,3 +1326,5 @@ Size of the small pill = 小さいピルのサイズ
 The pill goes while the pointer is on it, so you can click what is under it = ポインターが重なっている間はピルが消えるので、下にあるものをクリックできます
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = これから開く設定で無線の制御をオンにしてください。その後、Wi-Fi と Bluetooth のスイッチが使えるようになります。
 Windows has not allowed that = Windows が許可しませんでした
+Size of the windows = ウィンドウのサイズ
+Hide password = パスワードを隠す

@@ -16,6 +16,11 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
 - A shortcut without an icon gets that of its window (icons.rs; issue 63).
 - notch.avoid, notch.small_size, and in the island long titles that pass by and a button for the next player; also in the pill
   (core notch.rs; notch.rs, views/notch.rs, views/bar.rs; issue 55).
+- switcher.size: how large the windows of the stack and the row are (core config.rs; views/switch3d.rs, hall.rs, views/settings.rs; issue 76).
+- The password of a network can be shown while it is typed, and the list of Bluetooth devices read again (ui.rs, views/quick.rs, acts.rs,
+  app.rs, input.rs, state.rs).
+- The island at the top says the brightness of the built-in screen when a key changes it: Activity::Brightness (core notch.rs, bubble.rs,
+  config.rs offered 5; win.rs, app.rs, views/notch.rs; platform wins.rs bubble_units; issue 77).
 - look.bars: the bars of the music by the sound, now in the island as well, or by themselves (compose parts.rs, surface.rs, app.rs; issue 57).
 - downloads.own and --reads: a ring around other browsers, and no line below a ring (platform webload.rs, downloads.rs; state.rs,
   views/bar.rs, main.rs; issue 56).

@@ -643,6 +643,17 @@ pub fn hide_bubble(h: isize) {
     }
 }
 
+/// Utility: how large such a window is at 100 % scaling.
+pub fn bubble_units(h: isize) -> (f32, f32) {
+    let h = hwnd(h);
+    unsafe {
+        let mut r = RECT::default();
+        let k = windows::Win32::UI::HiDpi::GetDpiForWindow(h).max(96) as f32 / 96.0;
+        let _ = GetWindowRect(h, &mut r);
+        ((r.right - r.left) as f32 / k, (r.bottom - r.top) as f32 / k)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Change {
     /// Something appeared, disappeared, moved between desktops, was dropped somewhere or minimised.

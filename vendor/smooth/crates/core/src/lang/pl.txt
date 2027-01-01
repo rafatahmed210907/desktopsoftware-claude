@@ -1322,3 +1322,5 @@ Size of the small pill = Rozmiar małej pigułki
 The pill goes while the pointer is on it, so you can click what is under it = Pigułka znika, gdy jest na niej wskaźnik, więc możesz kliknąć to, co jest pod nią
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = Włącz sterowanie radiem w ustawieniach, które się teraz otworzą. Potem przełączniki Wi-Fi i Bluetooth będą działać.
 Windows has not allowed that = System Windows na to nie pozwolił
+Size of the windows = Rozmiar okien
+Hide password = Ukryj hasło

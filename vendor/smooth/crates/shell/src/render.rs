@@ -169,7 +169,7 @@ pub fn run(args: &[String]) -> Result<()> {
 }
 
 /// Utility: the switchers with a depth, as the compositor would show them, with painted windows.
-/// `[n=7] [size=1920x1080] [do=open|next|back|close|cancel|filter] [at=120] [noreflections]`: so many windows, and so many
+/// `[n=7] [size=1920x1080] [do=open|next|back|close|cancel|filter] [at=120] [large=1.5] [noreflections]`: so many windows, and so many
 /// milliseconds after that has begun.
 fn in_space(gfx: &Rc<Gfx>, st: &mut State, style: SwitchStyle, args: &[String], scale: f32) -> Result<()> {
     use crate::views::switch3d::{self as look, Home, Plan, Room};
@@ -179,7 +179,8 @@ fn in_space(gfx: &Rc<Gfx>, st: &mut State, style: SwitchStyle, args: &[String], 
     let n = val("n").and_then(|s| s.parse().ok()).unwrap_or(7usize);
     let (w, h) = val("size").and_then(|s| s.split_once('x')).and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).unwrap_or((1920.0f32, 1080.0f32));
     let motion = smooth_motion::Motion::default();
-    let room = Room::new(w, h, scale);
+    let large = val("large").and_then(|s| s.parse().ok()).unwrap_or_else(|| st.cfg.switcher.scale());
+    let room = Room::new(w, h, scale, large);
     let some = st.wins.clone();
     st.wins = (0..n).map(|i| os::wins::Win { hwnd: i as isize + 1, minimized: i % 5 == 3, ..some[i % some.len()].clone() }).collect();
     st.owner = st.wins.iter().map(|x| (x.hwnd, some[(x.hwnd - 1) as usize % some.len()].aumid.clone())).collect();

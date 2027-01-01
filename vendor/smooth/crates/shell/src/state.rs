@@ -199,6 +199,8 @@ pub enum Slide {
     /// Utility: how large the island at the top is, and its small pill.
     Notch,
     NotchSmall,
+    /// Utility: how large the windows of Alt+Tab are.
+    Switcher,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -323,6 +325,10 @@ pub enum Act {
     Session(Session),
     Wifi(bool),
     RefreshWifi,
+    /// Utility: read the list of Bluetooth devices again.
+    RefreshDevices,
+    /// Utility: show the password of a network while it is typed, or hide it.
+    ShowPassword,
     Bluetooth(bool),
     /// Utility: connect a paired device, or let it go.
     Device(u128, bool),
@@ -591,6 +597,9 @@ pub struct State {
     pub code: Option<Code>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
+    /// Utility: how bright the built-in screen is, and how long the island says so.
+    pub bright: f32,
+    pub bright_until: Option<Instant>,
     pub tray: Vec<os::tray::Icon>,
 
     pub weather: Option<Weather>,
@@ -634,6 +643,10 @@ pub struct State {
     pub selected: usize,
     pub screen_day: i64,
     pub wifi_ask: Option<String>,
+    /// Utility: its password can be read. Hidden again with every new one.
+    pub wifi_shown: bool,
+    /// Utility: the list of Bluetooth devices is being read again.
+    pub devices_again: bool,
     pub switch: Vec<isize>,
     /// Utility: which way the switcher went last: 1 or -1.
     pub heading: isize,
@@ -813,6 +826,8 @@ impl State {
             code: None,
             shot: None,
             volume_until: None,
+            bright: 0.0,
+            bright_until: None,
             tray: vec![],
             weather: None,
             towns: vec![],
@@ -847,6 +862,8 @@ impl State {
             selected: 0,
             screen_day: 0,
             wifi_ask: None,
+            wifi_shown: false,
+            devices_again: false,
             switch: vec![],
             heading: 1,
             monitor: 0,

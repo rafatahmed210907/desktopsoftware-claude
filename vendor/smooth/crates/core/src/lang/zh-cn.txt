@@ -1326,3 +1326,5 @@ Size of the small pill = 小胶囊的大小
 The pill goes while the pointer is on it, so you can click what is under it = 指针停在胶囊上时它会消失，方便你点击下面的内容
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = 请在即将打开的设置中开启无线电收发器控制。之后 Wi-Fi 和蓝牙开关即可使用。
 Windows has not allowed that = Windows 不允许此操作
+Size of the windows = 窗口大小
+Hide password = 隐藏密码

@@ -1327,3 +1327,5 @@ Size of the small pill = Tamanho da pílula pequena
 The pill goes while the pointer is on it, so you can click what is under it = A pílula some enquanto o ponteiro está sobre ela, para que você possa clicar no que está embaixo
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = Ative o controle de rádio nas configurações que se abrem agora. Depois, os botões de Wi-Fi e Bluetooth vão funcionar.
 Windows has not allowed that = O Windows não permitiu isso
+Size of the windows = Tamanho das janelas
+Hide password = Ocultar senha

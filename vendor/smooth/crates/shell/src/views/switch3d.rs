@@ -30,11 +30,14 @@ pub struct Room {
     /// As wide and as high as a usual screen of this size would be: very wide and upright ones are no exception to the eye.
     u: f32,
     v: f32,
+    /// How large the user wants the windows.
+    size: f32,
 }
 impl Room {
-    pub fn new(w: f32, h: f32, k: f32) -> Room {
+    /// `size`: of the windows, 1 as usual.
+    pub fn new(w: f32, h: f32, k: f32, size: f32) -> Room {
         let u = w.min(h * 1.78);
-        Room { w, h, k, u, v: h.min(u * 0.65) }
+        Room { w, h, k, u, v: h.min(u * 0.65), size }
     }
     pub fn camera(&self) -> Camera {
         Camera { w: self.w, h: self.h, far: self.u * 0.95 }
@@ -44,10 +47,13 @@ impl Room {
     }
     /// The stack: 0 is in front, less than 0 flies past the eye. `n` windows are on show.
     fn stack(&self, slot: f32, n: usize, (w, h): (f32, f32)) -> Pose {
-        let size = (self.u * if self.upright() { 0.62 } else { 0.48 } / w).min(self.h * 0.5 / h).min(1.0);
+        // A stack needs room for those behind, so it grows less than the row, and upwards: the title is below it.
+        let more = (self.size - 1.0).max(0.0);
+        let grows = if more > 0.0 { 1.0 + more * if self.upright() { 0.12 } else { 0.34 } } else { self.size };
+        let size = (self.u * if self.upright() { 0.62 } else { 0.48 } * grows / w).min(self.h * 0.5 * grows / h).min(1.0);
         // Long stacks move closer together, so that the last one stays on the screen.
         let near = (7.0 / (n as f32 - 1.0).max(1.0)).min(1.0);
-        let (x, y) = (self.u * 0.12, self.v * 0.05);
+        let (x, y) = (self.u * 0.12, self.v * (0.05 - more * 0.075));
         // Its shadow comes once it has left the screen: until then the real one is there.
         let p = Pose { x, y, z: 0.0, turn: 0.55, size, show: 1.0, shade: 0.0, mirror: 1.0 };
         if slot < 0.0 {
@@ -58,15 +64,25 @@ impl Room {
     }
     /// From the top of the screen to the floor, and how deep one looks into it.
     pub fn floor(&self) -> (f32, f32) {
-        ((self.h / 2.0 + self.v * 0.14).round(), self.v * 0.20)
+        // Large windows stand a little lower.
+        let low = 0.14 + (self.size - 1.0).max(0.0) * 0.03;
+        ((self.h / 2.0 + self.v * low).round(), self.v * 0.20)
     }
     /// The row: 0 is in the middle and faces the eye.
     fn row(&self, at: f32, (w, h): (f32, f32), shines: bool) -> Pose {
-        let wide = self.u * if self.upright() { 0.50 } else { 0.30 };
-        let size = (wide / w).min(if self.upright() { self.h * 0.30 } else { self.v * 0.42 } / h).min(1.0);
         let (near, far) = (at.abs().min(1.0), (at.abs() - 1.0).max(0.0));
+        let usual = self.u * if self.upright() { 0.50 } else { 0.30 };
+        // The one in the middle grows the most. The others make room for it and stay on the screen.
+        let middle = if self.upright() { self.size.min(1.8) } else { self.size };
+        let grows = middle - near * (middle - 1.0) * 0.75;
+        let wide = usual * (1.0 + (middle - 1.0) * 0.25);
+        let most = (if self.upright() { self.h * 0.30 } else { self.v * 0.42 } * grows).min(self.floor().0 - self.h * 0.05);
+        let size = (usual * grows / w).min(most / h).min(1.0);
+        // Where the first one beside it is, and how far apart the next ones are.
+        let first = usual * (0.30 + 0.50 * middle);
+        let step = (usual * 1.56 - first) / 4.0;
         Pose {
-            x: at.signum() * (near * 0.80 + far * 0.19) * wide,
+            x: at.signum() * (near * first + far * step),
             y: self.floor().0 - self.h / 2.0 - h * size / 2.0,
             z: near * wide * 0.40 + far * self.u * 0.012,
             turn: -at.clamp(-1.0, 1.0) * 1.05,
@@ -351,8 +367,11 @@ mod tests {
     const SIZES: [(f32, f32); 5] = [(1.0, 0.95), (0.6, 0.7), (0.2, 0.9), (0.9, 0.2), (0.1, 0.1)];
     const ON: Option<Spring> = Some(Spring::new(20.0, 0.86));
 
-    fn plan(style: SwitchStyle, n: isize, (w, h, k): (f32, f32, f32)) -> (Plan, Vec<isize>) {
-        let room = Room::new(w, h, k);
+    fn plan(style: SwitchStyle, n: isize, screen: (f32, f32, f32)) -> (Plan, Vec<isize>) {
+        sized(style, n, screen, 1.0)
+    }
+    fn sized(style: SwitchStyle, n: isize, (w, h, k): (f32, f32, f32), size: f32) -> (Plan, Vec<isize>) {
+        let room = Room::new(w, h, k, size);
         let list: Vec<isize> = (1..=n).collect();
         let homes = list.iter().map(|i| {
             let (fw, fh) = SIZES[*i as usize % SIZES.len()];
@@ -371,7 +390,12 @@ mod tests {
 
     #[test]
     fn all_that_is_shown_is_on_the_screen() {
-        for screen in SCREENS {
+        for (screen, size) in SCREENS.into_iter().flat_map(|s| [0.8, 1.0, 1.5, 2.0].map(|k| (s, k))) {
+            let opened = |style, n: isize, screen| {
+                let (mut p, list) = sized(style, n, screen, size);
+                p.turn(&list, 1.min(n as usize - 1), 1, ON);
+                (p, list)
+            };
             for n in [1, 2, 3, 5, 12, 40] {
                 let (p, _) = opened(SwitchStyle::Flip, n, screen);
                 for (slot, s) in p.visible().iter().enumerate() {
@@ -387,6 +411,34 @@ mod tests {
                 assert!(q[0].0 > 0.0 && q[2].0 < screen.0 && q[0].1 > 0.0, "{screen:?}: {s}");
                 assert!((q[0].1 - q[1].1).abs() < 0.01 && (q[3].1 - p.room.floor().0).abs() < 1.0, "flat, and it stands on the floor");
             }
+        }
+    }
+
+    /// Issue 76: a maximised window in the middle took a third of the height.
+    #[test]
+    fn the_windows_are_as_large_as_one_wants() {
+        let screen = SCREENS[0];
+        let high = |style, size: f32| {
+            let (mut p, list) = sized(style, 7, screen, size);
+            p.turn(&list, 4, 1, ON);
+            // Number 5 is as good as maximised.
+            let q = corners(&p, 0, 5);
+            (q[3].1 - q[0].1) / screen.1
+        };
+        let cover = [0.8, 1.0, 1.5, 2.0].map(|s| high(SwitchStyle::Cover, s));
+        let flip = [0.8, 1.0, 1.5, 2.0].map(|s| high(SwitchStyle::Flip, s));
+        assert!(cover.is_sorted() && flip.is_sorted(), "{cover:?} {flip:?}");
+        assert!((cover[1] - 0.285).abs() < 0.01 && cover[3] > cover[1] * 1.9, "{cover:?}");
+        assert!(flip[3] > flip[1] * 1.3, "{flip:?}");
+        // Those beside it are still seen, and the text and the bar below are, too.
+        for size in [0.8, 1.5, 2.0] {
+            let (mut p, list) = sized(SwitchStyle::Cover, 9, screen, size);
+            p.turn(&list, 4, 1, ON);
+            let (middle, beside) = (corners(&p, 0, 5), corners(&p, 1, 5));
+            assert!(beside[1].0 > middle[1].0 + 60.0 && beside[1].0 < screen.0, "{size}: {beside:?}");
+            assert!(corners(&p, 2, 5)[1].0 > beside[1].0 + 10.0, "{size}: one after the other");
+            let (bar, title) = (p.room.bar(0, 9).0, p.room.title(SwitchStyle::Cover, 300.0));
+            assert!(title.y > p.room.floor().0 && title.bottom() < bar.y && bar.bottom() < screen.1, "{size}");
         }
     }
 
@@ -536,7 +588,7 @@ mod tests {
 
     #[test]
     fn the_bar_says_which_one_it_is() {
-        let room = Room::new(1920.0, 1080.0, 1.0);
+        let room = Room::new(1920.0, 1080.0, 1.0, 1.0);
         let at = |i, n| room.bar(i, n).1;
         let all = room.bar(0, 5).0;
         assert_eq!((at(0, 5).x, at(4, 5).right()), (all.x + 2.0, all.right() - 2.0));

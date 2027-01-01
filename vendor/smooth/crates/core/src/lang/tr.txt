@@ -1327,3 +1327,5 @@ Size of the small pill = Küçük hapın boyutu
 The pill goes while the pointer is on it, so you can click what is under it = İşaretçi üzerindeyken hap kaybolur, böylece altındakine tıklayabilirsiniz
 Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work. = Şimdi açılan ayarlarda radyo denetimini açın. Ardından Wi-Fi ve Bluetooth anahtarları çalışır.
 Windows has not allowed that = Windows buna izin vermedi
+Size of the windows = Pencerelerin boyutu
+Hide password = Parolayı gizle

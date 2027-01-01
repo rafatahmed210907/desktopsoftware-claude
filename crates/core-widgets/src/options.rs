@@ -298,6 +298,12 @@ const FIELDS: &[Field] = &[
         "reflections",
         Kind::Switch(true),
     ),
+    field(
+        "switcherSize",
+        "switcher",
+        "size",
+        Kind::Share(1.0, 0.8, 2.0),
+    ),
     field("clipboardKey", "general", "clips_key", Kind::Switch(true)),
     field("clipboardHistory", "feeds", "clipboard", Kind::Switch(true)),
     field("skipSecrets", "feeds", "skip_secrets", Kind::Switch(true)),
@@ -682,6 +688,7 @@ const ACTIVITIES: &[&str] = &[
     "devices",
     "charging",
     "volume",
+    "brightness",
 ];
 
 /// Where downloads can be seen.

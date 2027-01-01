@@ -56,6 +56,7 @@ export const HIGHLIGHTS: Highlight[] = [
   { id: 'windowsTaskManager', version: '1.6.4', view: 'widgetKeys', title: 'Use the task manager of Windows' },
   { id: 'musicBars', version: '1.6.5', view: 'widgetLook', title: 'Music bars' },
   { id: 'downloadsOwn', version: '1.6.5', view: 'widgetBar', title: 'Ring around other browsers' },
+  { id: 'switcherSize', version: '1.6.5', view: 'widgetDesktop', title: 'Size of the windows' },
   { id: 'notchAvoid', version: '1.6.5', view: 'widgetNotch', title: 'Out of the way of the pointer' },
   { id: 'notchSmallSize', version: '1.6.5', view: 'widgetNotch', title: 'Size of the small pill' },
 ];

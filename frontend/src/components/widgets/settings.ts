@@ -337,6 +337,10 @@ export const SETTING_PAGES: SettingPage[] = [
         title: 'Alt + Tab', hint: 'All styles show your windows live. Type to find one, Del closes it, Esc goes back.', wide: true,
         settings: [
           own('switcherStyle', ['switcherStyle'], 'Style of the window switcher', { wide: true, needs: ALT_TAB, words: 'alt tab grid flip 3d vista stack cover flow itab carousel animation perspective windows' }),
+          slide('switcherSize', 'Size of the windows', [0.8, 2, 0.05], 'percent', {
+            hint: 'For both 3D styles. Flip 3D grows less, because it needs room for the stack.', words: 'alt tab cover flow flip 3d larger bigger smaller scale',
+            needs: { ok: ({ altTab, switcherStyle }) => altTab && switcherStyle !== 'grid', text: 'Only with Flip 3D or Cover flow.' },
+          }),
           toggle('switcherReflections', 'Reflections on the floor', {
             hint: 'The windows of Cover flow shine in the floor below them.', words: 'alt tab cover flow mirror gloss shine',
             needs: { ok: ({ altTab, switcherStyle }) => altTab && switcherStyle === 'cover', text: 'Only with Cover flow.' },

@@ -26,6 +26,10 @@ impl Bubble {
         self.window = Some(now);
         self.take(now)
     }
+    /// Utility: has the volume changed just now?
+    pub fn recent(&self, now: Instant) -> bool {
+        self.volume.is_some_and(|t| now.saturating_duration_since(t) <= TOGETHER)
+    }
     fn take(&mut self, now: Instant) -> bool {
         let within = |t: Option<Instant>, d| t.is_some_and(|t| now.saturating_duration_since(t) <= d);
         let ours = within(self.volume, TOGETHER) && within(self.window, TOGETHER) || within(self.taken, GOES_ON);

@@ -14,7 +14,7 @@ In the code it is called the *notch*, because an *island* is already a widget on
 | Away | Nothing goes on, or it has hidden (see `when` below). No window is shown and nothing is timed |
 | Pill, icons only | Each thing is its picture and its sign: cover and bars, a ring, the dot of the microphone, the time of a timer. Up to two share it, with a thin line between them. Two more hang beside it as bubbles. Others wait behind a small arrow |
 | Pill with text | The same with a name and a line below it. For a moment when something in the pill is new, or always with `small = "text"` |
-| Something said | A message, a device that connects, a download that is ready: ten seconds, or as long as is set. The volume: while it changes. A message grows when you point at it |
+| Something said | A message, a device that connects, a download that is ready: ten seconds, or as long as is set. The volume, and the brightness of a laptop's screen: while it changes. A message grows when you point at it |
 | Open | A click, or resting the pointer on it for about half a second. Small tabs lead to the other things that go on, and to the day |
 | Call | Until it is answered, declined or over |
 
@@ -56,7 +56,7 @@ Calls still ring.
 | Key | Values | Meaning |
 |---|---|---|
 | `on` | `false` | |
-| `show` | list | `calls`, `voice`, `timer`, `agents`, `camera`, `downloads`, `music`, `events`, `messages`, `devices`, `charging`, `volume` |
+| `show` | list | `calls`, `voice`, `timer`, `agents`, `camera`, `downloads`, `music`, `events`, `messages`, `devices`, `charging`, `volume`, `brightness` |
 | `screens` | `main`, `active`, `every` | `active` follows the window in use |
 | `when` | `running`, `always`, `news` | while something goes on; always, with the time while nothing does; or for `seconds` after something has begun or changed |
 | `seconds` | 3 to 60, 10 | how long it stays for news, and how long it says something |
@@ -114,7 +114,12 @@ the upper edge it hangs from the edge; at the others it floats six units away fr
 opens away from the edge. `Berth` works all of that out for a screen, so nothing sticks out of it. The
 line of one pixel that listens for the pointer is at the same place.
 
-**Full screen.** It is away over anything in full screen. Only the volume shows over a video, as
+**Brightness.** Windows tells our hidden window how bright the built-in screen is (`GUID_VIDEO_CURRENT_MONITOR_BRIGHTNESS`),
+whoever has changed it. Windows opens its own indicator only for a key, so only then the island says it, and hides that
+indicator (`bubble.rs`). A brightness that changes by itself, or a screen on a cable, says nothing. With the island off, or
+this entry off, everything stays as Windows has it.
+
+**Full screen.** It is away over anything in full screen. Only the volume and the brightness show over a video, as
 the pill does it, and calls if *Calls over full screen* is on.
 
 **Cost.** It asks nobody by itself. It lives from what the program knows anyway, and what it

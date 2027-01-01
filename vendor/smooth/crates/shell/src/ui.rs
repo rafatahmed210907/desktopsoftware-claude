@@ -79,6 +79,7 @@ pub mod g {
     pub const CODE: char = '\u{E943}';
     pub const HOME: char = '\u{E80F}';
     pub const HIDE: char = '\u{ED1A}';
+    pub const EYE: char = '\u{E7B3}';
     pub const WINDOW: char = '\u{E8A7}';
     pub const FOCUS: char = '\u{F272}';
     pub const HISTORY: char = '\u{E81C}';
@@ -532,6 +533,13 @@ impl<'a, 'p> Ui<'a, 'p> {
         let s = self.spot(r, placeholder, 14.0, Act::Field(f));
         s.role = Role::Field;
         s.glow = None;
+        // Utility: a password can be looked at.
+        if f == Field::WifiPassword {
+            let eye = a.cut_right(24.0);
+            a.cut_right(6.0);
+            let (glyph, label) = if self.st.wifi_shown { (g::HIDE, smooth_core::i18n::tr("Hide password")) } else { (g::EYE, smooth_core::i18n::tr("Show password")) };
+            self.icon_button(rect(eye.x + 4.0, eye.cy() - 14.0, 28.0, 28.0), glyph, label, Act::ShowPassword).tip = Some(label.into());
+        }
         self.edit(a, f, placeholder, size);
     }
     /// The text of a field, its selection, inline IME composition and caret.
@@ -539,7 +547,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         let empty = Default::default();
         let t = self.st.drafts.get(&f).unwrap_or(&empty);
         let on = self.st.field == Some(f);
-        let secret = f == Field::WifiPassword;
+        let secret = f == Field::WifiPassword && !self.st.wifi_shown;
         let mask = |s: String| if secret { "•".repeat(s.chars().count()) } else { s };
         let shown = mask(if on { t.display_text() } else { t.text.clone() });
         if shown.is_empty() {

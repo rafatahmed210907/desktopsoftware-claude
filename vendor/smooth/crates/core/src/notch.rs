@@ -32,6 +32,8 @@ pub enum Activity {
     /// The battery of this computer.
     Charging,
     Volume,
+    /// Utility: of the screen, when a key changes it: issue 77.
+    Brightness,
 }
 impl Activity {
     pub const ALL: &'static [Activity] = &[
@@ -47,10 +49,11 @@ impl Activity {
         Activity::Devices,
         Activity::Charging,
         Activity::Volume,
+        Activity::Brightness,
     ];
     /// Can it be opened, and so have a tab?
     pub fn opens(self) -> bool {
-        !matches!(self, Activity::Calls | Activity::Volume)
+        !matches!(self, Activity::Calls | Activity::Volume | Activity::Brightness)
     }
 }
 
@@ -328,8 +331,8 @@ impl View {
         if s.full || s.game {
             return match s.moment {
                 _ if s.ringing && s.games => View::Ringing,
-                // Over a video the volume is worth it, as it is for the pill.
-                Some(Activity::Volume) if !s.game && !s.taken => View::Moment,
+                // Over a video the volume is worth it, as it is for the pill, and so is the brightness.
+                Some(Activity::Volume | Activity::Brightness) if !s.game && !s.taken => View::Moment,
                 _ => View::Away,
             };
         }

@@ -454,6 +454,19 @@ impl App {
                 self.dirty |= topic::NET;
             }
             Act::RefreshWifi => self.after(Tick::Rescan, 0),
+            Act::RefreshDevices => {
+                self.after(Tick::Rescan, 0);
+                // The answer is there at once. This long it is seen that something has happened.
+                self.st.devices_again = true;
+                self.later(Tick::DevicesRead, 900);
+                self.dirty |= topic::VIEW;
+            }
+            Act::ShowPassword => {
+                self.st.wifi_shown ^= true;
+                // Whoever looks goes on typing.
+                self.set_field(Some(Field::WifiPassword));
+                self.dirty |= topic::VIEW | topic::EDIT;
+            }
             Act::Bluetooth(on) => {
                 self.st.net.bluetooth = Some(on);
                 net::switch(&self.to.net, net::Cmd::BluetoothPower(on));
@@ -496,6 +509,7 @@ impl App {
                 if ask {
                     self.st.drafts.insert(Field::WifiPassword, TextBox::default());
                     self.st.wifi_ask = Some(ssid);
+                    self.st.wifi_shown = false;
                     self.set_field(Some(Field::WifiPassword));
                     self.dirty |= topic::VIEW;
                 } else {
@@ -896,6 +910,7 @@ impl App {
                 }
             }
             Field::WifiPassword => {
+                self.st.wifi_shown = false;
                 if let Some(ssid) = self.st.wifi_ask.take() {
                     let _ = self.to.net.send(net::Cmd::Connect(ssid, Some(self.st.draft(f).to_string())));
                 }

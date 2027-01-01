@@ -67,6 +67,8 @@ pub enum Ev {
     Resumed,
     /// The screen went on or off, or the session was locked or unlocked.
     Visible(bool),
+    /// Utility: the built-in screen is this bright now, in percent. Comes once at the start, too.
+    Brightness(u8),
     /// Utility: the session was locked or unlocked.
     Locked(bool),
     /// Utility: the app began or stopped showing the microphone of a call.
@@ -324,6 +326,8 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
                     let s = &*(l.0 as *const POWERBROADCAST_SETTING);
                     if s.PowerSetting == windows::Win32::System::SystemServices::GUID_CONSOLE_DISPLAY_STATE {
                         push(Ev::Visible(s.Data[0] != 0));
+                    } else if s.PowerSetting == BRIGHTNESS {
+                        push(Ev::Brightness(s.Data[0].min(100)));
                     }
                 }
                 _ => push(Ev::Power),
@@ -397,6 +401,8 @@ pub fn register() -> Result<()> {
 fn home() -> HSTRING {
     smooth_platform::util::data_dir().as_os_str().into()
 }
+/// Utility: `GUID_VIDEO_CURRENT_MONITOR_BRIGHTNESS`: how bright the built-in screen is, in percent, whoever has changed it.
+const BRIGHTNESS: GUID = GUID::from_u128(0x8ffee2c6_2d01_46be_adb9_398addc5b4ff);
 /// The window that hears about the system. Never shown.
 /// Utility: its user data is 1 for a trial, so the app can tell.
 pub fn host(trial: bool) -> Result<isize> {
@@ -406,6 +412,7 @@ pub fn host(trial: bool) -> Result<isize> {
         SetWindowLongPtrW(h, GWLP_USERDATA, trial as _);
         let _ = RegisterShellHookWindow(h);
         let _ = RegisterPowerSettingNotification(h.into(), &windows::Win32::System::SystemServices::GUID_CONSOLE_DISPLAY_STATE, DEVICE_NOTIFY_WINDOW_HANDLE);
+        let _ = RegisterPowerSettingNotification(h.into(), &BRIGHTNESS, DEVICE_NOTIFY_WINDOW_HANDLE);
         let _ = WTSRegisterSessionNotification(h, NOTIFY_FOR_THIS_SESSION);
         // Another instance may run without our rights, or with more.
         let _ = ChangeWindowMessageFilterEx(h, call_message(), MSGFLT_ALLOW, None);

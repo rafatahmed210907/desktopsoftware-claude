@@ -708,6 +708,10 @@ impl App {
                 let _ = self.to.voice.send(smooth_platform::voice::Cmd::Volume(v));
                 self.dirty |= topic::VOICE;
             }
+            Slide::Switcher => {
+                let (least, most) = smooth_core::config::Switcher::SIZE;
+                self.set(|c| c.switcher.size = ((least + (most - least) * v) * 20.0).round() / 20.0)
+            }
             Slide::NotchSmall => {
                 let (least, most) = smooth_core::notch::Notch::SIZE;
                 self.set(|c| c.notch.small_size = Some(((least + (most - least) * v) * 20.0).round() / 20.0))
@@ -921,7 +925,7 @@ impl App {
         let Some((left, size)) = self.screens[n].surface(slot).and_then(|s| s.page.edit(f).map(|(r, q)| (r.x + s.rect.x, q))) else { return };
         let sh = self.gfx.shared.clone();
         let Some(t) = self.st.drafts.get_mut(&f) else { return };
-        let shown = if f == Field::WifiPassword { "•".repeat(t.len()) } else { t.text.clone() };
+        let shown = if f == Field::WifiPassword && !self.st.wifi_shown { "•".repeat(t.len()) } else { t.text.clone() };
         t.place(sh.char_at(&shown, size, 400, x - left), select);
         self.dirty |= topic::EDIT;
     }

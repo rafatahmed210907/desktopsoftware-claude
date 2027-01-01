@@ -165,6 +165,8 @@ export interface WidgetOptions {
   switcherStyle: 'grid' | 'flip' | 'cover';
   /** The windows of the row are reflected in the floor. */
   switcherReflections: boolean;
+  /** Of the windows in both 3D styles. */
+  switcherSize: number;
   clipboardKey: boolean;
   clipboardHistory: boolean;
   /** Leaves out what looks like an access key. */

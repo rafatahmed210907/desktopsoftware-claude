@@ -623,7 +623,16 @@ fn bluetooth(ui: &mut Ui, mut a: Rect) {
         // Windows has nothing to add there, so nothing leads to it.
         return ui.empty(a, g::BLUETOOTH, tr("No Bluetooth adapter"), tr("Plug one in, or switch it on in the BIOS"));
     }
-    let foot = a.cut_bottom(36.0);
+    let mut foot = a.cut_bottom(36.0);
+    if on {
+        let refresh = foot.cut_left(132.0);
+        foot.cut_left(8.0);
+        if st.devices_again {
+            ui.button(refresh, None, tr("Refreshing…"), Kind::Quiet, Act::None).glow = None;
+        } else {
+            ui.button(refresh, Some(g::REFRESH), tr("Refresh"), Kind::Normal, Act::RefreshDevices);
+        }
+    }
     ui.button(foot, Some(g::ADD), tr("Add a device"), Kind::Normal, Act::Url(DEVICES.into()));
     a.cut_bottom(10.0);
     if !on {
@@ -952,6 +961,47 @@ mod tests {
         assert!(device(&st, &phones).is_none() && device(&st, &mouse).is_some());
         st.net.asked = asked(true);
         assert!(matches!(device(&st, &phones), Some(Act::Device(_, true))));
+    }
+    /// Utility: a password is hidden until somebody wants to see it, and both lists can be read again.
+    #[test]
+    fn a_password_can_be_looked_at_and_lists_are_read_again() {
+        let mut st = crate::render::demo(true, None, None);
+        st.net.wifi = Some(true);
+        (st.net.blocked, st.net.scanning) = (false, false);
+        let ssid = st.net.networks.iter().find(|n| !n.connected).unwrap().ssid.clone();
+        st.wifi_ask = Some(ssid);
+        st.drafts.insert(Field::WifiPassword, smooth_core::edit::TextBox::new("correct horse"));
+        let has = |o: &Out, label: &str| o.spots.iter().any(|s| s.label == label);
+        crate::render::com_stays();
+        let _queue = unsafe {
+            use windows::Win32::System::WinRT::*;
+            CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })
+        };
+        let paint = |st: &State| {
+            let gfx = smooth_compose::Gfx::new().unwrap();
+            let ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+            let mut out = Out::default();
+            gfx.offscreen(360, 600, 1.0, |p| {
+                let mut ui = Ui::new(p, st, ctx);
+                body(&mut ui, Quick::Wifi);
+                out = ui.out;
+            })
+            .unwrap();
+            out
+        };
+        assert!(!st.wifi_shown, "at first nobody reads it");
+        let hidden = paint(&st);
+        assert!(has(&hidden, tr("Show password")) && !has(&hidden, tr("Hide password")));
+        // The button lies on the field, and answers before it.
+        let eye = hidden.spots.iter().find(|s| s.label == tr("Show password")).unwrap().r;
+        assert!(matches!(hidden.spots.iter().rfind(|s| s.r.contains(eye.cx(), eye.cy())).unwrap().act, Act::ShowPassword));
+        st.wifi_shown = true;
+        assert!(has(&paint(&st), tr("Hide password")));
+        assert!(has(&painted(&st, Quick::Wifi), tr("Refresh")));
+        st.net.bluetooth = Some(true);
+        assert!(has(&painted(&st, Quick::Bluetooth), tr("Refresh")));
+        st.devices_again = true;
+        assert!(has(&painted(&st, Quick::Bluetooth), tr("Refreshing…")));
     }
     /// Utility: who has many programs in the background folds them.
     #[test]

@@ -75,9 +75,13 @@ describe('the pages of Advanced control', () => {
     const reflections = () => screen.getByRole('switch', { name: 'Reflections on the floor', hidden: true });
     expect(screen.getByRole('radio', { name: 'Grid' })).toBeChecked();
     expect(reflections()).toBeDisabled();
+    const size = () => screen.getByRole('slider', { name: 'Size of the windows', hidden: true });
+    expect(size()).toBeDisabled();
     fireEvent.click(screen.getByRole('radio', { name: 'Cover flow' }));
     expect(pending()).toEqual({ switcherStyle: 'cover' });
     expect(reflections()).toBeEnabled();
+    expect(size()).toBeEnabled();
+    expect(size()).toHaveValue('1');
     cleanup();
     open('widgetDesktop', { altTab: false });
     fireEvent.click(screen.getByRole('button', { name: 'Use this one' }));

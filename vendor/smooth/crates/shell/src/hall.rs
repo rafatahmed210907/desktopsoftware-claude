@@ -180,7 +180,7 @@ impl Hall {
 
     fn open(gfx: &Rc<Gfx>, st: &State, motion: Motion, (m, scale): (&Monitor, f32), scenery: Option<&Bitmap>) -> std::result::Result<Hall, Fault> {
         let style = st.cfg.switcher.style;
-        let room = Room::new(m.w as f32, m.h as f32, scale);
+        let room = Room::new(m.w as f32, m.h as f32, scale, st.cfg.switcher.scale());
         let win = win::stage(m.x, m.y, m.w, m.h).map_err(at("window"))?;
         let mut h = Hall {
             win,
