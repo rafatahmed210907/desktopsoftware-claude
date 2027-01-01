@@ -79,7 +79,7 @@ fn name(exe: &str) -> &str {
 }
 /// What starts programs that have nothing to do with it. Our own bar does, too.
 fn launcher(exe: &str) -> bool {
-    const ALL: [&str; 14] = [
+    const ALL: [&str; 15] = [
         "explorer.exe",
         "services.exe",
         "svchost.exe",
@@ -94,6 +94,8 @@ fn launcher(exe: &str) -> bool {
         "taskhostw.exe",
         "system",
         "smooth.exe",
+        // Utility: what it is called here.
+        "utility-widgets.exe",
     ];
     ALL.iter().any(|l| name(exe).eq_ignore_ascii_case(l))
 }
@@ -182,7 +184,7 @@ mod tests {
     }
     #[test]
     fn what_a_launcher_starts_is_an_app_of_its_own() {
-        for launcher in [r"C:\Windows\Explorer.EXE", "svchost.exe", r"C:\Programs\Smooth\smooth.exe"] {
+        for launcher in [r"C:\Windows\Explorer.EXE", "svchost.exe", r"C:\Programs\Smooth\smooth.exe", r"C:\Programs\Utility\utility-widgets.exe"] {
             assert_eq!(list([sample(10, 1, launcher, 0.0, 10), sample(20, 10, "app.exe", 0.5, 20)], &[]), [is("app.exe", 0.5, 20), is(launcher, 0.0, 10)]);
         }
         // So is whatever has a window.
