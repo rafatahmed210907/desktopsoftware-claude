@@ -87,6 +87,15 @@ pub fn remove(
             }
         }
     }
+    if with_data
+        && !shared
+        && let Some(backups) = protected_backups()
+    {
+        notes.push(format!(
+            "The backups of drivers and firewall rules are still there, because only an administrator may delete them. If you don't need them, delete this folder: {}",
+            backups.display()
+        ));
+    }
     // Only when nothing is left in it.
     let _ = std::fs::remove_dir(folder);
     Ok(Report { notes })
@@ -211,6 +220,21 @@ fn delete_files(folder: &Path) -> Vec<String> {
     left.iter()
         .filter_map(|path| Some(path.file_name()?.to_string_lossy().into_owned()))
         .collect()
+}
+
+/// The folder that only administrators can change, if there are backups in it.
+fn protected_backups() -> Option<PathBuf> {
+    ["driver-backups", "firewall-backups"]
+        .into_iter()
+        .filter_map(core_system::protected::existing)
+        .find(|folder| {
+            // The app leaves a note there, which is no backup.
+            std::fs::read_dir(folder).is_ok_and(|all| {
+                all.flatten()
+                    .any(|entry| entry.path().extension().is_none_or(|end| end != "txt"))
+            })
+        })
+        .and_then(|folder| folder.parent().map(Path::to_path_buf))
 }
 
 /// The folders with what the user has made: settings, widgets, notes,
