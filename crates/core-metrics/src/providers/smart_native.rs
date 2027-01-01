@@ -251,29 +251,56 @@ fn caution_text(
 
 // -- Windows I/O -------------------------------------------------------------
 
+/// Why a drive couldn't be read. The text has words of Windows in it, and those
+/// come in its language: only `denied` tells whether administrator rights help.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadError {
+    pub text: String,
+    pub denied: bool,
+}
+
+impl From<&str> for ReadError {
+    fn from(text: &str) -> Self {
+        Self {
+            text: text.to_owned(),
+            denied: false,
+        }
+    }
+}
+
+#[cfg(windows)]
+impl ReadError {
+    fn from_windows(what: &str, error: &windows::core::Error) -> Self {
+        Self {
+            text: format!("{what}: {}", error.message()),
+            denied: error.code() == windows::Win32::Foundation::E_ACCESSDENIED,
+        }
+    }
+}
+
 /// Reads SMART from physical drive `index`. `nvme` picks the protocol (from
 /// the storage stack's bus type); `is_ssd` matters for ATA only.
 #[cfg(windows)]
-pub fn read(index: u32, nvme: bool, is_ssd: bool) -> Result<NativeSmart, String> {
+pub fn read(index: u32, nvme: bool, is_ssd: bool) -> Result<NativeSmart, ReadError> {
     let handle = DriveHandle::open(index)?;
     if nvme {
         let log = handle.nvme_health_log()?;
         parse_nvme_health_log(&log)
-            .ok_or_else(|| "The drive returned a short NVMe health log".to_owned())
+            .ok_or_else(|| "The drive returned a short NVMe health log".into())
     } else {
         let values = handle.ata_smart(0xD0)?;
         let thresholds = handle.ata_smart(0xD1).ok();
         let attributes = parse_ata_attributes(&values, thresholds.as_deref());
         if attributes.is_empty() {
-            return Err("The drive returned no SMART attributes".to_owned());
+            return Err("The drive returned no SMART attributes".into());
         }
         Ok(interpret_ata(&attributes, is_ssd))
     }
 }
 
 #[cfg(not(windows))]
-pub fn read(_index: u32, _nvme: bool, _is_ssd: bool) -> Result<NativeSmart, String> {
-    Err("SMART is read on Windows only".to_owned())
+pub fn read(_index: u32, _nvme: bool, _is_ssd: bool) -> Result<NativeSmart, ReadError> {
+    Err("SMART is read on Windows only".into())
 }
 
 #[cfg(windows)]
@@ -284,7 +311,7 @@ struct DriveHandle {
 
 #[cfg(windows)]
 impl DriveHandle {
-    fn open(index: u32) -> Result<Self, String> {
+    fn open(index: u32) -> Result<Self, ReadError> {
         use windows::Win32::Foundation::{GENERIC_READ, GENERIC_WRITE};
         use windows::Win32::Storage::FileSystem::{
             CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE,
@@ -309,10 +336,17 @@ impl DriveHandle {
         open(GENERIC_READ.0 | GENERIC_WRITE.0)
             .or_else(|_| open(0))
             .map(|handle| Self { handle, index })
-            .map_err(|error| format!("Couldn't open drive {index}: {}", error.message()))
+            .map_err(|error| {
+                ReadError::from_windows(&format!("Couldn't open drive {index}"), &error)
+            })
     }
 
-    fn ioctl(&self, code: u32, buffer: &mut [u8], input_len: usize) -> Result<usize, String> {
+    fn ioctl(
+        &self,
+        code: u32,
+        buffer: &mut [u8],
+        input_len: usize,
+    ) -> windows::core::Result<usize> {
         use windows::Win32::System::IO::DeviceIoControl;
         let mut returned = 0u32;
         let ptr = buffer.as_mut_ptr().cast();
@@ -329,10 +363,9 @@ impl DriveHandle {
             )
         }
         .map(|()| returned as usize)
-        .map_err(|error| error.message().to_string())
     }
 
-    fn nvme_health_log(&self) -> Result<Vec<u8>, String> {
+    fn nvme_health_log(&self) -> Result<Vec<u8>, ReadError> {
         const IOCTL_STORAGE_QUERY_PROPERTY: u32 = 0x002D_1400;
         const STORAGE_DEVICE_PROTOCOL_SPECIFIC_PROPERTY: u32 = 50;
         const PROTOCOL_TYPE_NVME: u32 = 3;
@@ -357,9 +390,9 @@ impl DriveHandle {
         let len = buffer.len();
         self.ioctl(IOCTL_STORAGE_QUERY_PROPERTY, &mut buffer, len)
             .map_err(|error| {
-                format!(
-                    "Drive {} didn't return its NVMe health log: {error}",
-                    self.index
+                ReadError::from_windows(
+                    &format!("Drive {} didn't return its NVMe health log", self.index),
+                    &error,
                 )
             })?;
 
@@ -377,11 +410,11 @@ impl DriveHandle {
         buffer
             .get(data_offset..data_offset + data_len)
             .map(<[u8]>::to_vec)
-            .ok_or_else(|| "The NVMe health log reply was malformed".to_owned())
+            .ok_or_else(|| "The NVMe health log reply was malformed".into())
     }
 
     /// Sends SMART READ ATTRIBUTES (D0h) or READ THRESHOLDS (D1h).
-    fn ata_smart(&self, feature: u8) -> Result<Vec<u8>, String> {
+    fn ata_smart(&self, feature: u8) -> Result<Vec<u8>, ReadError> {
         const SMART_RCV_DRIVE_DATA: u32 = 0x0007_C088;
         const IN_LEN: usize = 33; // SENDCMDINPARAMS without its data byte
         const OUT_HEADER: usize = 16; // SENDCMDOUTPARAMS up to bBuffer
@@ -399,9 +432,9 @@ impl DriveHandle {
         buffer[12] = self.index as u8; // bDriveNumber
         self.ioctl(SMART_RCV_DRIVE_DATA, &mut buffer, IN_LEN)
             .map_err(|error| {
-                format!(
-                    "Drive {} didn't answer the SMART command: {error}",
-                    self.index
+                ReadError::from_windows(
+                    &format!("Drive {} didn't answer the SMART command", self.index),
+                    &error,
                 )
             })?;
         Ok(buffer[OUT_HEADER..].to_vec())
