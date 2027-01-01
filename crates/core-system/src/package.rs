@@ -12,6 +12,8 @@
 /// Names of the two entries in `crates/app/msix/AppxManifest.xml`.
 pub const APP: &str = "App";
 pub const WIDGETS: &str = "Widgets";
+/// Says that [`start_as_app`] has started it.
+const AS_APP: &str = "--as-app";
 
 /// The folder of this package for settings. Everybody can see it, unlike what is
 /// written elsewhere in AppData, and it goes when the app is removed. `None`
@@ -26,6 +28,48 @@ pub fn folder() -> Option<std::path::PathBuf> {
     {
         None
     }
+}
+
+/// The edition of the Store was started by its file and not as an app, as the
+/// shortcut on the desktop does: then it has no package, writes its settings
+/// elsewhere, and Windows doesn't end it when the app is removed. Starts the app
+/// as Windows means it. True: that one runs, and this copy is not needed.
+pub fn start_as_app(arguments: &[String]) -> bool {
+    #[cfg(windows)]
+    {
+        // Once is enough: if Windows gave it no package then either, it goes on without.
+        if folder().is_some() || arguments.iter().any(|argument| argument == AS_APP) {
+            return false;
+        }
+        let manifest = std::env::current_exe()
+            .ok()
+            .and_then(|exe| std::fs::read_to_string(exe.with_file_name("AppxManifest.xml")).ok());
+        let Some(family) = manifest.as_deref().and_then(family_in) else {
+            return false;
+        };
+        let (app, arguments) = (
+            format!("{family}!{APP}"),
+            [arguments, &[AS_APP.to_owned()]].concat().join(" "),
+        );
+        imp::on_its_own(move || imp::activate(&app, &arguments)).unwrap_or(false)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = arguments;
+        false
+    }
+}
+
+/// The package this manifest is of, as Windows calls it: its name, and a short
+/// form of its publisher.
+#[cfg(windows)]
+fn family_in(manifest: &str) -> Option<String> {
+    let identity = manifest.split_once("<Identity ")?.1.split_once('>')?.0;
+    let value = |name: &str| {
+        let rest = identity.split_once(&format!("{name}=\""))?.1;
+        Some(rest.split_once('"')?.0.replace("&amp;", "&"))
+    };
+    imp::family_of(&value("Name")?, &value("Publisher")?)
 }
 
 /// Whether Windows starts this at sign-in. `None`: it is off, and nobody has
@@ -82,14 +126,17 @@ pub fn open_outside(target: &str, arguments: &str) -> Result<(), String> {
 mod imp {
     use windows::ApplicationModel::Activation::ActivationKind;
     use windows::ApplicationModel::{AppInstance, StartupTask, StartupTaskState};
-    use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFamilyName;
+    use windows::Win32::Storage::Packaging::Appx::{
+        GetCurrentPackageFamilyName, PACKAGE_ID, PackageFamilyNameFromId,
+    };
     use windows::Win32::System::Com::{
-        CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, IDispatch,
-        IServiceProvider,
+        CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, CoAllowSetForegroundWindow,
+        CoCreateInstance, CoInitializeEx, IDispatch, IServiceProvider,
     };
     use windows::Win32::System::Variant::VARIANT;
     use windows::Win32::UI::Shell::{
-        IShellBrowser, IShellDispatch2, IShellFolderViewDual, IShellWindows, SID_STopLevelBrowser,
+        AO_NONE, ApplicationActivationManager, IApplicationActivationManager, IShellBrowser,
+        IShellDispatch2, IShellFolderViewDual, IShellWindows, SID_STopLevelBrowser,
         SVGIO_BACKGROUND, SWC_DESKTOP, SWFO_NEEDDISPATCH, ShellWindows,
     };
     use windows::Win32::UI::WindowsAndMessaging::{
@@ -113,6 +160,45 @@ mod imp {
             .ok()?;
         // The end is counted.
         String::from_utf16(name.get(..(size as usize).checked_sub(1)?)?).ok()
+    }
+
+    pub fn family_of(name: &str, publisher: &str) -> Option<String> {
+        let (mut name, mut publisher) = (wide(name), wide(publisher));
+        let id = PACKAGE_ID {
+            name: PWSTR(name.as_mut_ptr()),
+            publisher: PWSTR(publisher.as_mut_ptr()),
+            ..Default::default()
+        };
+        let (mut size, mut family) = (128, [0; 128]);
+        // SAFETY: the texts live until the call is over, and the buffer is as long as said.
+        unsafe { PackageFamilyNameFromId(&id, &mut size, Some(PWSTR(family.as_mut_ptr()))) }
+            .ok()
+            .ok()?;
+        String::from_utf16(family.get(..(size as usize).checked_sub(1)?)?).ok()
+    }
+
+    fn wide(text: &str) -> Vec<u16> {
+        text.encode_utf16().chain([0]).collect()
+    }
+
+    /// False if there is no such app for this user.
+    pub fn activate(app: &str, arguments: &str) -> bool {
+        // SAFETY: plain COM calls on a thread of their own.
+        unsafe {
+            let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+            let Ok(manager) = CoCreateInstance::<_, IApplicationActivationManager>(
+                &ApplicationActivationManager,
+                None,
+                CLSCTX_LOCAL_SERVER,
+            ) else {
+                return false;
+            };
+            // Otherwise its window would stay behind the others.
+            let _ = CoAllowSetForegroundWindow(&manager, None);
+            manager
+                .ActivateApplication(&HSTRING::from(app), &HSTRING::from(arguments), AO_NONE)
+                .is_ok()
+        }
     }
 
     fn task(entry: &str) -> windows::core::Result<StartupTask> {
@@ -218,6 +304,23 @@ mod tests {
         for entry in [APP, WIDGETS] {
             assert!(manifest.contains(&format!("TaskId=\"{entry}\" Enabled=\"false\"")));
         }
+    }
+
+    /// The name is the one Windows has given the app in the Store.
+    #[cfg(windows)]
+    #[test]
+    fn finds_its_own_name_as_an_app() {
+        let manifest = r#"<Package xmlns="x">
+  <Identity Name="ProjectcoreLabs.DesktopUtilityWidgets" Publisher="CN=63AFA054-18F0-424D-BC62-8AD6BDB942D4" Version="1.6.4.0" ProcessorArchitecture="x64" />
+</Package>"#;
+        assert_eq!(
+            family_in(manifest).as_deref(),
+            Some("ProjectcoreLabs.DesktopUtilityWidgets_exk8pw6wkzms2")
+        );
+        assert_eq!(family_in("<Package></Package>"), None);
+        // Without such a file, as here, and when it has been done already, it goes on.
+        assert!(!start_as_app(&[]) && !start_as_app(&[AS_APP.to_owned()]));
+        assert!(!imp::activate("Nobody.IsCalledThis_exk8pw6wkzms2!App", ""));
     }
 
     /// Explorer does it, so it needs a desktop. The script has no window.

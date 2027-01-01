@@ -56,6 +56,7 @@ Your wishes and bug reports of the first day with 1.6.3. Thank you all for writi
   the old look back.
 - Muting yourself in Discord uses its own shortcut, so the others in the call see it, and your microphone stays on for everybody else. For
   other voice programs only what they record is muted.
+- What builds a release on GitHub is up to date. Thanks to Augus1217.
 
 ### Fixed
 
@@ -78,6 +79,8 @@ Your wishes and bug reports of the first day with 1.6.3. Thank you all for writi
 - **"More apps" closes when nothing is left in it.** Found by RrfKey.
 - **Notifications of the Clock** said `ms-resource:TimerDoneText`, and now what they mean. Found by RrfKey.
 - **With *Hide the bar*, the blurred background was gone with the bar**, and the open windows stayed where they were.
+- **The edition from the Microsoft Store always runs as an app**, also when it is started by its shortcut on the desktop. Otherwise the widgets
+  could stay on the screen after the app was removed.
 - **Removing the app while idle mode had hidden your desktop icons** left them hidden. They were never lost, only invisible. Everything is given
   back now when Windows removes or renews the app.
 - **The blurred background did not come while music played** in a browser, even in a minimised one, as soon as a call or another program kept the
