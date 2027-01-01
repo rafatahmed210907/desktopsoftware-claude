@@ -131,7 +131,7 @@ impl List {
             out.push(Proc { disk, efficient, fixed, ..r.rest });
         }
         self.known = known;
-        out.iter_mut().zip(crate::load::parts(&worked, whole)).for_each(|(p, cpu)| p.cpu = cpu);
+        out.iter_mut().zip(crate::load::parts(&worked, whole)).for_each(|(p, cpu)| p.cpu = crate::stats::stretched(cpu));
         out
     }
     fn details(&mut self, pid: u32, was: Option<Arc<Fixed>>) -> (Arc<Fixed>, bool) {

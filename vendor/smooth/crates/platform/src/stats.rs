@@ -7,6 +7,7 @@ use smooth_core::flow::{Count, Flow};
 use smooth_core::stats::{entries, Entry, Sample};
 pub use smooth_core::stats::{By, Instance, Process};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use std::sync::LazyLock;
 use std::time::{Duration, Instant};
 use windows::core::*;
@@ -104,14 +105,30 @@ pub(crate) fn cpu_times() -> (u64, u64) {
 
 /// How much the processor got done, compared with its normal clock. That is what the Task Manager shows on Windows 10. With a
 /// clock above the normal one it is far more than the time it was at work: 39 % instead of 15 % on a laptop. Windows 11 shows
-/// the time since 2025, also in 23H2, and then the programs in the list add up to the number above them.
+/// the time since March 2025: KB5053657 for 22H2 and 23H2, KB5053656 for 24H2.
 struct Utility {
     counters: Counters,
     was: (u64, u64),
 }
-static BY_UTILITY: LazyLock<bool> = LazyLock::new(|| by_utility(crate::util::build()));
-fn by_utility(build: u32) -> bool {
-    build < 22000
+static BY_UTILITY: LazyLock<bool> = LazyLock::new(|| by_utility(crate::util::build(), crate::util::revision()));
+fn by_utility(build: u32, revision: u32) -> bool {
+    match build {
+        // The first version of Windows 11 never got it.
+        ..=22000 => true,
+        22621 | 22631 => revision < 5126,
+        26100 => revision < 3624,
+        _ => false,
+    }
+}
+/// Utility: how much larger that number is than the time, at the last look. The programs in a list are told from the time, and have
+/// to add up to the number above them, as they do in the Task Manager of Windows.
+static STRETCH: AtomicU32 = AtomicU32::new(f32::to_bits(1.0));
+pub(crate) fn stretched(part: f32) -> f32 {
+    (part * f32::from_bits(STRETCH.load(Relaxed))).min(1.0)
+}
+/// Next to nothing was done in next to no time: that says nothing about the clock.
+fn stretch(done: Option<f32>, time: f32) -> f32 {
+    done.filter(|_| time > 0.001).map_or(1.0, |d| (d / time).clamp(0.1, 8.0))
 }
 impl Utility {
     fn new() -> Option<Utility> {
@@ -138,7 +155,9 @@ impl Sampler {
             self.utility = Utility::new();
         }
         let time = if first || dt == 0 { 0.0 } else { (1.0 - di as f32 / dt as f32).clamp(0.0, 1.0) };
-        let cpu = self.utility.as_mut().and_then(Utility::load).unwrap_or(time);
+        let done = self.utility.as_mut().and_then(Utility::load);
+        STRETCH.store(stretch(done, time).to_bits(), Relaxed);
+        let cpu = done.unwrap_or(time);
         let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
         unsafe {
             let _ = GlobalMemoryStatusEx(&mut m);
@@ -218,7 +237,7 @@ impl Sampler {
             seen.insert(e.id, (used, exe.clone()));
             samples.push(Sample { id: e.id, parent: e.parent, exe, cpu: 0.0, memory: e.memory });
         }
-        samples.iter_mut().zip(crate::load::parts(&worked, whole)).for_each(|(s, cpu)| s.cpu = cpu);
+        samples.iter_mut().zip(crate::load::parts(&worked, whole)).for_each(|(s, cpu)| s.cpu = stretched(cpu));
         self.per_process = seen;
         self.process_total = total;
         self.top_at = Some(now);
@@ -414,8 +433,37 @@ mod tests {
     }
     /// Utility: a user of Windows 11 23H2 read 39 % here and 15 % in the Task Manager.
     #[test]
-    fn windows_11_counts_the_time() {
-        assert_eq!([19045, 22000, 22631, 26100].map(by_utility), [true, false, false, false]);
+    fn windows_11_counts_the_time_since_march_2025() {
+        for (build, revision, utility) in [(19045, 6000, true), (22000, 3260, true), (22631, 5039, true), (22631, 5126, false), (22621, 5335, false), (26100, 1742, true), (26100, 4061, false), (26200, 1, false), (26300, 1, false)] {
+            assert_eq!(by_utility(build, revision), utility, "{build}.{revision}");
+        }
+    }
+    #[test]
+    fn a_list_is_stretched_to_the_number_above_it() {
+        assert!((stretch(Some(0.39), 0.15) - 2.6).abs() < 0.001);
+        assert_eq!([stretch(None, 0.15), stretch(Some(0.2), 0.0)], [1.0, 1.0]);
+    }
+    /// What Windows 10 shows. `SMOOTH_AS_10` has to be set.
+    #[test]
+    #[ignore = "measures this computer"]
+    fn the_list_adds_up_to_the_utility() {
+        assert!(*BY_UTILITY);
+        let (mut s, mut list) = (Sampler::default(), crate::procs::List::default());
+        s.sample(&Ask::default());
+        list.look();
+        let (mut above, mut below) = (vec![], vec![]);
+        for n in 0..12 {
+            std::thread::sleep(Duration::from_secs(1));
+            let total = s.sample(&Ask::default()).cpu;
+            let sum = list.look().iter().map(|p| p.cpu).sum::<f32>();
+            println!("{total:.3} {sum:.3} stretched {:.2}", f32::from_bits(STRETCH.load(Relaxed)));
+            if n > 0 {
+                above.push(total);
+                below.push(sum);
+            }
+        }
+        let mean = |v: &[f32]| v.iter().sum::<f32>() / v.len() as f32;
+        assert!((mean(&above) - mean(&below)).abs() < 0.03, "{} and {}", mean(&above), mean(&below));
     }
     #[test]
     fn this_process_is_found_with_what_it_uses() {

@@ -496,6 +496,12 @@ pub fn build() -> u32 {
     *BUILD.get_or_init(|| reg_text(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber").and_then(|s| s.parse().ok()).unwrap_or(0))
 }
 
+/// Utility: the number behind the dot, which every update of Windows raises.
+pub fn revision() -> u32 {
+    static REVISION: OnceLock<u32> = OnceLock::new();
+    *REVISION.get_or_init(|| reg_u32(HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "UBR").unwrap_or(0))
+}
+
 /// The full path of a program that comes with Windows. By its name alone Windows would look next to our own file first,
 /// and that may still be in the folder for downloads.
 pub fn system(name: &str) -> String {
