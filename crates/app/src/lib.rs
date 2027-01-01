@@ -190,6 +190,13 @@ fn ignore_webview_overrides() {
 /// Runs the desktop application.
 pub fn run() {
     ipc::widgets::help_with_keys_if_asked();
+    if core_model::STORE {
+        let arguments: Vec<String> = std::env::args().skip(1).collect();
+        if core_system::package::start_as_app(&arguments) {
+            return;
+        }
+    }
+    core_system::os::leave_own_folder();
     // Started by our own elevated relaunch: let the old copy exit first so
     // the single-instance check doesn't mistake it for a running instance.
     core_system::elevation::wait_for_relauncher(5_000);
@@ -370,6 +377,8 @@ pub fn run() {
             overlay::overlay_get,
             overlay::overlay_set,
             overlay::overlay_hotkeys,
+            overlay::overlay_frame_rights,
+            overlay::overlay_set_frame_rights,
             overlay::overlay_panel_toggle,
             overlay::overlay_panel_close,
             overlay::overlay_capture,

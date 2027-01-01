@@ -329,7 +329,9 @@ pub async fn widgets_configure(
     let names: Vec<&str> = patch.keys().map(String::as_str).collect();
     let detail = format!("Changed widget settings: {}", names.join(", "));
     // The statistics and the keys on the screen wait just as long.
-    let waits = patch.contains_key("desktopIconsAfter") || patch.contains_key("idleScreensOff");
+    let waits = ["desktopIconsAfter", "idleScreensOff", "idleWakeClick"]
+        .iter()
+        .any(|name| patch.contains_key(*name));
     let done = change(app.clone(), "widgets.configure", detail, move |desktop| {
         desktop.configure(&patch)
     })
@@ -343,6 +345,11 @@ pub async fn widgets_configure(
 /// After how many seconds without input nobody is there. One time for all.
 pub fn idle_after() -> u32 {
     desktop().map_or(30, |desktop| desktop.idle_after())
+}
+
+/// Whether only a key or a click ends that.
+pub fn wakes_by_click() -> bool {
+    desktop().is_ok_and(|desktop| desktop.wakes_by_click())
 }
 
 /// The keys of the screens that stay as they are then.

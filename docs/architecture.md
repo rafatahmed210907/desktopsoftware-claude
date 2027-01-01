@@ -64,8 +64,9 @@ No missing sensor is ever rendered as `0`:
 - **GPU:** NVML provides utilisation, temperature, power and VRAM on NVIDIA hardware.
   Other vendors report the specific reason they are unsupported by stock Windows.
 - **Frame rate:** present events (ETW) counted per process for the app in front,
-  only while the overlay shows FPS; needs administrator rights.
-- **CPU temperature:** MSI Afterburner's shared readings when it runs, else a best-effort ACPI thermal zone, labelled as a *system* zone —
+  only while the overlay shows FPS; needs administrator rights, or the user in the group *Performance Log Users*
+  (`crates/core-system/src/frame_rights.rs`).
+- **CPU temperature:** the shared readings of MSI Afterburner, Core Temp or HWiNFO when one of them runs, else a best-effort ACPI thermal zone, labelled as a *system* zone —
   not a CPU-package sensor. Absent or implausible readings are `Unavailable`.
 - **CPU package watts:** from MSI Afterburner when it runs, else `Unavailable`;
   stock Windows has no supported API.

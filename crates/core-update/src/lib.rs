@@ -13,6 +13,7 @@ use sha2::{Digest, Sha256};
 use thiserror::Error;
 
 pub mod github;
+pub mod small;
 
 /// The project's Ed25519 update **public** key (hex). Public keys can only
 /// check signatures, so it is safe to publish. CI builds may override it
@@ -63,6 +64,10 @@ pub struct UpdateInfo {
     /// Windows' Apps list stays correct. Covered by the same checksums.
     #[serde(default)]
     pub installer: Option<UpdateAsset>,
+    /// Only what has changed since the version that is installed, when the
+    /// release has that. Covered by the same checksums. See [`small`].
+    #[serde(default)]
+    pub small: Option<UpdateAsset>,
 }
 
 /// One downloadable release file.
@@ -145,6 +150,7 @@ pub fn check(
     current: &str,
     channel: UpdateChannel,
 ) -> Result<Option<UpdateInfo>, UpdateError> {
+    let small = small::ending(current);
     let current = semver::Version::parse(current)?;
     let mut best: Option<(semver::Version, UpdateInfo)> = None;
 
@@ -174,17 +180,20 @@ pub fn check(
             .iter()
             .find(|a| a.name == "SHA256SUMS.sig")
             .map(|a| a.browser_download_url.clone());
-        let installer = release
-            .assets
-            .iter()
-            .find(|a| a.name.to_ascii_lowercase().ends_with(ENDINGS.0))
-            .map(|a| UpdateAsset {
-                name: a.name.clone(),
-                size: a.size,
-                url: a.browser_download_url.clone(),
-            });
+        let named = |wanted: &dyn Fn(&str) -> bool| {
+            release
+                .assets
+                .iter()
+                .find(|a| wanted(&a.name))
+                .map(|a| UpdateAsset {
+                    name: a.name.clone(),
+                    size: a.size,
+                    url: a.browser_download_url.clone(),
+                })
+        };
         let info = UpdateInfo {
-            installer,
+            installer: named(&|name| name.to_ascii_lowercase().ends_with(ENDINGS.0)),
+            small: named(&|name| name.ends_with(&small)),
             version: version.to_string(),
             channel,
             notes: release.body,
@@ -407,6 +416,39 @@ mod tests {
         .unwrap()
         .unwrap();
         assert_eq!(found.installer.unwrap().size, 9);
+    }
+
+    #[test]
+    fn a_small_update_is_for_one_version_and_one_processor() {
+        let mut new = release("v1.6.6", false);
+        let mine = small::ending("1.6.5");
+        let arm = if mine.contains("arm64") {
+            "x64"
+        } else {
+            "arm64"
+        };
+        for (size, end) in [
+            (1, small::ending("1.6.4")),
+            (2, format!("-{arm}-from-1.6.5.update")),
+            (3, mine),
+        ] {
+            new.assets.push(ReleaseAsset {
+                name: format!("windows-all-in-one-utility-1.6.6{end}"),
+                size,
+                browser_download_url: "https://example.invalid/small".into(),
+            });
+        }
+        let source = StaticSource(vec![new]);
+        let small = |current| {
+            check(&source, current, UpdateChannel::Stable)
+                .unwrap()
+                .unwrap()
+                .small
+                .map(|a| a.size)
+        };
+        assert_eq!(small("1.6.5"), Some(3));
+        assert_eq!(small("1.6.4"), Some(1));
+        assert_eq!(small("1.6.3"), None);
     }
 
     #[test]

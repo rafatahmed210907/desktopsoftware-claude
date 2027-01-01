@@ -341,7 +341,19 @@ pub unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRE
             WM_ENDSESSION if w.0 != 0 => {
                 // Every window of ours is told. Once is enough, and waiting each time would hold up the shutdown.
                 static TOLD: std::sync::Once = std::sync::Once::new();
-                TOLD.call_once(|| smooth_platform::taskbar::give_back(std::time::Duration::from_secs(2)));
+                TOLD.call_once(|| {
+                    smooth_platform::taskbar::give_back(std::time::Duration::from_secs(2));
+                    // Utility: nobody knows whether we are there again after the next sign-in. If so, they go again.
+                    smooth_platform::banners::give_back();
+                    hold_edge(false);
+                    smooth_platform::deskicons::end();
+                    smooth_platform::idle::hide_pointer(false);
+                });
+                // Utility: the PC stays on, and only this program is to close: Windows removes or renews it, when it comes from the
+                // Store. Who stays is ended after half a minute, with whatever still had to be given back.
+                if l.0 as u32 & ENDSESSION_CLOSEAPP != 0 {
+                    push(Ev::Call(Call::Quit));
+                }
             }
             WM_GETOBJECT => {
                 if let Some(r) = crate::uia::answer(h, w, l) {
@@ -537,10 +549,32 @@ pub fn capture(h: Option<isize>) {
         }
     }
 }
+/// Utility: everywhere the pointer can be, and the same without the lowest rows. 12 of them, because that of WinRust comes out 8 above
+/// the edge, and not at 10.
+fn edge_held() -> (RECT, RECT) {
+    let (x, y, w, h) = unsafe { (GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN), GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN)) };
+    (RECT { left: x, top: y, right: x + w, bottom: y + h }, RECT { left: x, top: y, right: x + w, bottom: y + h - 12 })
+}
+/// Utility: keep the pointer off the lower edge, or let it go there again. Windows forgets it whenever another window comes to the front.
+/// What another program has asked for, such as a game, is left alone.
+pub fn hold_edge(on: bool) {
+    let (all, held) = edge_held();
+    unsafe {
+        let mut now = RECT::default();
+        if GetClipCursor(&mut now).is_err() {
+            return;
+        }
+        if on && now == all {
+            let _ = ClipCursor(Some(&held));
+        } else if !on && now == held {
+            let _ = ClipCursor(None);
+        }
+    }
+}
 pub fn cursor_confined() -> bool {
     unsafe {
         let mut r = RECT::default();
-        GetClipCursor(&mut r).is_ok() && (r.right - r.left < GetSystemMetrics(SM_CXVIRTUALSCREEN) || r.bottom - r.top < GetSystemMetrics(SM_CYVIRTUALSCREEN))
+        GetClipCursor(&mut r).is_ok() && r != edge_held().1 && (r.right - r.left < GetSystemMetrics(SM_CXVIRTUALSCREEN) || r.bottom - r.top < GetSystemMetrics(SM_CYVIRTUALSCREEN))
     }
 }
 pub fn release_cursor() {

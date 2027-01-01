@@ -13,8 +13,10 @@ Privilege levels:
 | GPU telemetry (NVIDIA) | L0 | n/a | NVML, needs NVIDIA driver |
 | Read CPU temperature (ACPI zone) | L0 | n/a | Best-effort system zone, not a CPU-package sensor; often absent on desktops |
 | Read CPU temperature and power from MSI Afterburner | L0 | n/a | Reads the sensor values Afterburner shares while it runs; no driver is installed |
+| Read CPU temperature from Core Temp or HWiNFO | L0 | n/a | The same way, from what they share for other programs |
 | Start as administrator at sign-in | L1 | n/a | Optional scheduled task with highest privileges. It runs a copy in Program Files, which standard programs can't modify; removed from Settings or by the uninstaller |
-| Count a game's frames (overlay FPS) | L1 | n/a | Listens to Windows' own DirectX and graphics-kernel events (ETW), which Windows limits to administrators; never opens or injects into the game |
+| Count a game's frames (overlay FPS) | L1 | n/a | Listens to Windows' own DirectX and graphics-kernel events (ETW), which Windows limits to administrators and the group *Performance Log Users*; never opens or injects into the game |
+| Put your account into the group *Performance Log Users* | L1 | Yes | Only when you ask for it on the Overlay page, so that FPS works without administrator rights. Every program of the account can then listen to such events. Taken back on the same page or by the uninstaller; the Store edition shows the command instead |
 | Show pressed keys and mouse buttons (keyboard overlay) | L0 | n/a | Raw Input, no hooks, nothing injected; off by default; only the shown keys leave the input thread and nothing is stored. See [keyboard-overlay.md](keyboard-overlay.md) |
 | Read disk predictive-failure flag | L0 | n/a | WMI `MSStorageDriver_FailurePredictStatus`; not a wear percentage |
 | Read full SMART attributes | L1 | n/a | Requires admin/vendor tooling; not implemented |

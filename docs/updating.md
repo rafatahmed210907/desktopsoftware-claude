@@ -36,6 +36,8 @@ This is about the version from GitHub. The one from the Microsoft Store is updat
 - `windows-all-in-one-utility-X.Y.Z-portable.zip`: unzip anywhere. The
   `portable.flag` file makes the app keep settings, quarantine, audit log and
   logs in the `data` folder beside the exe.
+- `windows-all-in-one-utility-X.Y.Z-x64-from-A.B.C.update`: only for Utility Updater. It holds what has
+  changed since A.B.C, see [utility-updater.md](utility-updater.md#small-updates).
 - Not part of a release yet, but known to the updater: `…-setup-x86.exe` and `…-x86.zip`, `…-setup-arm64.exe` and
   `…-arm64.zip` for other processors, built by `scripts/build-arch.ps1`. They must not end in `-setup.exe` or have `portable` in their name: versions up to 1.6.1
   take the first file that does, whatever it is for.

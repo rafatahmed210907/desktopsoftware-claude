@@ -248,6 +248,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Memory => tr("Memory"),
         Island::Cpu => tr("Processor"),
         Island::Gpu => tr("Graphics card"),
+        Island::Heat => tr("Temperature"),
         Island::Disk => tr("Disks"),
         Island::Network => tr("Network"),
         Island::Ai => tr("AI limits"),
@@ -355,7 +356,13 @@ fn rows(l: &mut List, p: Page) {
                     picks!(cfg.desktop.icons, desktop.icons; tr("Always shown") => Icons::Show, tr("Hidden when idle") => Icons::Idle, tr("Always hidden") => Icons::Hide),
                 );
                 l.toggle(tr("Blur the rest when idle"), tr("Widgets and bar stand out. Not while a video plays"), cfg.desktop.blur, |c| c.desktop.blur ^= true);
-                if cfg.desktop.blur || cfg.desktop.icons == Icons::Idle || cfg.desktop.on && cfg.desktop.shown == Shown::Idle {
+                if cfg.desktop.blur {
+                    l.toggle(tr("Hide open windows when idle"), "", cfg.desktop.hide_windows, |c| c.desktop.hide_windows ^= true);
+                }
+                l.toggle(tr("Hide the bar when idle"), "", cfg.desktop.hide_bar, |c| c.desktop.hide_bar ^= true);
+                l.toggle(tr("Hide the pointer when idle"), "", cfg.desktop.hide_pointer, |c| c.desktop.hide_pointer ^= true);
+                if cfg.desktop.rests() || cfg.desktop.icons == Icons::Idle {
+                    l.toggle(tr("Wake only by a click or a key"), "", cfg.desktop.wake_click, |c| c.desktop.wake_click ^= true);
                     l.pick(
                         tr("Idle after"),
                         tr("Without a key or the mouse for so long"),
@@ -457,6 +464,7 @@ fn rows(l: &mut List, p: Page) {
                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
+            l.toggle(tr("Keep the mouse off the bottom edge"), tr("For another taskbar that comes out there when the mouse touches it"), cfg.bar.hold_edge, |c| c.bar.hold_edge ^= true);
             l.section(tr("Islands"));
             l.toggle(tr("Make room for all of them"), tr("Everything gets a little smaller when the bar is full"), cfg.bar.shrink, |c| c.bar.shrink ^= true);
             l.note(tr("Drag islands along the bar to arrange them."));
@@ -466,9 +474,16 @@ fn rows(l: &mut List, p: Page) {
                 l.toggle(tr("Only while Ctrl is held"), "", cfg.bar.wheel_ctrl, |c| c.bar.wheel_ctrl ^= true);
             }
             l.toggle(tr("Middle click on the volume icon mutes"), "", cfg.bar.middle_mutes, |c| c.bar.middle_mutes ^= true);
+            l.toggle(tr("Network icon opens all of quick settings"), "", cfg.bar.net_opens_all, |c| c.bar.net_opens_all ^= true);
+            l.toggle(tr("Volume icon opens all of quick settings"), "", cfg.bar.sound_opens_all, |c| c.bar.sound_opens_all ^= true);
+            l.toggle(tr("Show a window while pointing at its picture"), "", cfg.bar.peek, |c| c.bar.peek ^= true);
             l.button(tr("Tray icons"), "", tr("Choose"), Act::Open(What::Quick(Quick::Tray)));
+            l.pick(tr("Tray icons on the bar"), "", picks!(cfg.bar.tray_shows, bar.tray_shows; tr("Pinned") => TrayShows::Pins, tr("With an arrow") => TrayShows::Arrow, tr("Only the arrow") => TrayShows::Pill));
             l.toggle(tr("Show new tray icons by themselves"), tr("Those you switch off stay off"), cfg.bar.tray_auto, |c| c.bar.tray_auto ^= true);
             l.toggle(tr("Pill"), tr("Without it, it still comes out for notifications, screenshots, the timer and the volume"), cfg.bar.show_pill, |c| c.bar.show_pill ^= true);
+            if cfg.bar.show_clock {
+                l.toggle(tr("One panel for everything"), tr("The clock opens music, timer, calendar and notifications together, and the pill goes"), cfg.bar.one_panel, |c| c.bar.one_panel ^= true);
+            }
             l.toggle(tr("Weather"), "", cfg.bar.show_weather, |c| c.bar.show_weather ^= true);
             l.toggle(tr("Quick settings"), "", cfg.bar.show_quick, |c| c.bar.show_quick ^= true);
             l.button(tr("Tiles of quick settings"), "", tr("Arrange"), Act::Open(What::Quick(Quick::Tiles)));
@@ -546,7 +561,11 @@ fn rows(l: &mut List, p: Page) {
                 for a in Activity::ALL.iter().copied() {
                     l.switch(super::notch::name(a), "", cfg.notch.show.contains(&a), Act::Set(Rc::new(move |c| c.notch.toggle(a))));
                 }
-                l.toggle(tr("Lyrics"), tr("The line that is sung now. They come from lrclib.net, which is told the title and the artist."), cfg.home.lyrics, |c| c.home.lyrics ^= true);
+                l.toggle(tr("Lyrics"), tr("The line that is sung now. They come from lrclib.net, which is told the title and the artist."), super::player::in_island(st), |c| {
+                    let on = !(c.home.lyrics && c.notch.lyrics);
+                    c.notch.lyrics = on;
+                    c.home.lyrics |= on;
+                });
                 l.toggle(tr("Keep it all on the bar, too"), tr("Otherwise it moves up from the bar and the pill"), cfg.notch.bar_too, |c| c.notch.bar_too ^= true);
                 l.section(tr("Where and when"));
                 l.pick(tr("Show it on"), "", picks!(cfg.notch.screens, notch.screens; tr("Main screen") => Screens::Main, tr("Screen in use") => Screens::Active, tr("Every screen") => Screens::Every));
@@ -638,11 +657,15 @@ fn rows(l: &mut List, p: Page) {
             if st.notes_denied {
                 l.button(tr("Windows is not sharing notifications"), tr("Allow access in Windows settings"), tr("Open settings"), Act::Url("ms-settings:privacy-notifications".into()));
             }
+            if !smooth_platform::package::STORE {
+                l.toggle(tr("Hide the banners of Windows"), tr("While they are shown here. Alarms, reminders and calls keep theirs"), cfg.alerts.hide_banners, |c| c.alerts.hide_banners ^= true);
+            }
             l.button(tr("Windows shows its own banners too"), tr("You can switch them off there"), tr("Open settings"), Act::Url("ms-settings:notifications".into()));
         }
         Page::Keys => {
             l.section(tr("Taken over from Windows"));
             l.toggle(tr("Windows key"), tr("Start, Win+1–9, Win+A, Win+N, Win+B, Win+S"), cfg.general.win_key, |c| c.general.win_key ^= true);
+            l.toggle(tr("Use the task manager of Windows"), "", cfg.general.their_taskman, |c| c.general.their_taskman ^= true);
             l.toggle("Alt+Tab", tr("Live window switcher; type to filter, Del closes"), cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
             if cfg.general.alt_tab {
                 let hint = match cfg.switcher.style {

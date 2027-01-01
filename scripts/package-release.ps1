@@ -8,9 +8,12 @@
 #
 # -Arch x86 or arm64 packs what `cargo build --target` made for another
 # processor and adds it to what is in dist already; pack x64 first.
+# -Before is a folder with the portable zips of earlier versions. For each one
+# there is also a small update with only what has changed since (.update, see
+# crates/core-update/src/small.rs).
 # UTILITY_SIGN_COMMAND, if set, signs every program, with "%1" where the file
 # goes. The edition for the Microsoft Store has scripts/build-msix.ps1.
-param([Parameter(Mandatory = $true)][string]$Version, [ValidateSet('x64', 'x86', 'arm64')][string]$Arch = 'x64')
+param([Parameter(Mandatory = $true)][string]$Version, [ValidateSet('x64', 'x86', 'arm64')][string]$Arch = 'x64', [string]$Before = '')
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -96,12 +99,30 @@ if (-not $makensis) {
 $setup = Join-Path $dist "windows-all-in-one-utility-$clean-setup$suffix.exe"
 $extra = @()
 if ($sign) { $extra += '/DSIGN' } # the command itself is read from UTILITY_SIGN_COMMAND
-if ($makensis) {
-  & $makensis /V2 "/DVERSION=$clean" "/DVERSION_NUMBERS=$(($clean -split '-')[0])" "/DSOURCE_EXE=$exe" "/DUPDATER_EXE=$updater" "/DWIDGETS_EXE=$widgets" "/DUNINSTALLER_EXE=$uninstaller" "/DROOT=$root" "/DOUT_FILE=$setup" @extra (Join-Path $root 'scripts/installer.nsi')
+function New-Setup([string]$file, [string[]]$more) {
+  & $makensis /V2 "/DVERSION=$clean" "/DVERSION_NUMBERS=$(($clean -split '-')[0])" "/DSOURCE_EXE=$exe" "/DUPDATER_EXE=$updater" "/DWIDGETS_EXE=$widgets" "/DUNINSTALLER_EXE=$uninstaller" "/DROOT=$root" "/DOUT_FILE=$file" @more (Join-Path $root 'scripts/installer.nsi')
   if ($LASTEXITCODE -ne 0) { throw "makensis failed with $LASTEXITCODE" }
-  Set-Signature $setup
-} else {
+  Set-Signature $file
+}
+if ($makensis) { New-Setup $setup $extra } else {
   Write-Warning 'makensis not found (PATH or .tools/nsis-*); skipping the installer.'
+}
+
+# -- Small updates -----------------------------------------------------------
+$ending = if ($suffix) { "$suffix.zip" } else { '-portable.zip' }
+$earlier = @(if ($Before -and $makensis) { Get-ChildItem $Before -File -Filter "windows-all-in-one-utility-*$ending" })
+if ($earlier) {
+  $small = Join-Path ([IO.Path]::GetTempPath()) "aio-small-setup-$PID.exe"
+  New-Setup $small ($extra + '/DSMALL')
+  foreach ($zip in $earlier) {
+    $from = $zip.Name.Substring('windows-all-in-one-utility-'.Length)
+    $from = $from.Substring(0, $from.Length - $ending.Length)
+    if ($from -eq $clean) { continue }
+    $out = Join-Path $dist "windows-all-in-one-utility-$clean-$Arch-from-$from.update"
+    cargo run --quiet --release --locked --manifest-path (Join-Path $root 'Cargo.toml') -p core-update --bin small -- $from $zip.FullName $clean (Join-Path $dist "$portableName.zip") $small $out
+    if ($LASTEXITCODE -ne 0) { throw "The small update from $from failed with $LASTEXITCODE" }
+  }
+  Remove-Item $small -Force
 }
 
 # -- Checksums ---------------------------------------------------------------

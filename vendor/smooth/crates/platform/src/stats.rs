@@ -51,6 +51,9 @@ pub struct Stats {
     pub adapter: String,
     /// The one that stands for all comes first.
     pub gpus: Vec<Gpu>,
+    /// Utility: how warm the processor is, in degrees Celsius, and who says so. And the drives, by their letters.
+    pub heat: Option<(f32, crate::heat::Source)>,
+    pub warm: Vec<(String, f32)>,
 }
 /// What is wanted besides the load of the processor, the memory and the traffic.
 #[derive(Clone, Debug, Default)]
@@ -63,6 +66,8 @@ pub struct Ask {
     /// The name of a graphics card; empty for the busiest.
     pub card: String,
     pub celsius: bool,
+    /// Utility: how warm the processor is, and with the second one the drives, too.
+    pub heat: (bool, bool),
     /// The programs that take the most of something, and which processes have a window.
     pub top: Option<(By, HashSet<u32>)>,
 }
@@ -70,6 +75,9 @@ pub struct Ask {
 #[derive(Default)]
 pub struct Sampler {
     cpu: (u64, u64),
+    /// Utility: the same in cycles, where they can be counted; and for `top()`.
+    cycles: Option<crate::load::Cycles>,
+    process_cycles: Option<crate::load::Cycles>,
     net: Flow,
     net_at: Option<Instant>,
     /// Idle time and clock of each drive, by its number.
@@ -81,6 +89,7 @@ pub struct Sampler {
     top_at: Option<Instant>,
     cards: Cards,
     utility: Option<Utility>,
+    heat: crate::heat::Heat,
 }
 
 fn ft(t: FILETIME) -> u64 {
@@ -131,6 +140,8 @@ impl Sampler {
             self.utility = Utility::new();
         }
         let time = if first || dt == 0 { 0.0 } else { 1.0 - di as f32 / dt as f32 };
+        let now = crate::load::Cycles::now();
+        let time = std::mem::replace(&mut self.cycles, now).zip(now).and_then(|(was, now)| now.since(was)).unwrap_or(time);
         let cpu = self.utility.as_mut().and_then(Utility::load).unwrap_or(time);
         let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
         unsafe {
@@ -152,8 +163,13 @@ impl Sampler {
             self.cards.rest();
             vec![]
         };
+        let heat = if ask.heat.0 { self.heat.processor() } else { None };
+        if !ask.heat.0 {
+            self.heat.rest();
+        }
+        let warm = if ask.heat.1 { warm() } else { vec![] };
         let uptime = unsafe { GetTickCount64() } as i64 / 1000;
-        Stats { cpu, uptime, mem_used: m.ullTotalPhys - m.ullAvailPhys, mem_total: m.ullTotalPhys, disks: list, down, up, adapter, gpus }
+        Stats { cpu, uptime, mem_used: m.ullTotalPhys - m.ullAvailPhys, mem_total: m.ullTotalPhys, disks: list, down, up, adapter, gpus, heat, warm }
     }
     /// Utility: how much of the graphics cards each process used, by the last `sample`.
     pub fn graphics(&self) -> HashMap<u32, f32> {
@@ -193,20 +209,26 @@ impl Sampler {
             self.clear_top();
         }
         let (_, total) = cpu_times();
-        let dt = total.saturating_sub(self.process_total).max(1);
+        let cycles = crate::load::Cycles::now();
+        let by_cycles = cycles.is_some();
+        let all = self.process_cycles.zip(cycles).map_or(0, |(was, now)| now.whole.saturating_sub(was.whole));
+        let dt = if by_cycles { all } else { total.saturating_sub(self.process_total) }.max(1);
+        let first = by_cycles && all == 0;
         let mut seen = HashMap::with_capacity(self.per_process.len());
         let mut samples = vec![];
         // The first one is nobody: what the processor does while it does nothing.
         for e in self.processes().into_iter().filter(|e| e.id.pid != 0) {
             let old = self.per_process.remove(&e.id);
-            let cpu = old.as_ref().map_or(0.0, |o| e.used.saturating_sub(o.0) as f32 / dt as f32);
+            let used = if by_cycles { e.cycles } else { e.used };
+            let cpu = old.as_ref().filter(|_| !first).map_or(0.0, |o| used.saturating_sub(o.0) as f32 / dt as f32);
             // The path stays the same. Those of Windows itself keep it to themselves.
             let exe = old.map(|o| o.1).or_else(|| process_path(e.id.pid)).filter(|p| !p.is_empty()).unwrap_or(e.name);
-            seen.insert(e.id, (e.used, exe.clone()));
+            seen.insert(e.id, (used, exe.clone()));
             samples.push(Sample { id: e.id, parent: e.parent, exe, cpu, memory: e.memory });
         }
         self.per_process = seen;
         self.process_total = total;
+        self.process_cycles = cycles;
         self.top_at = Some(now);
         let gpu = |all: &[Instance]| self.cards.program(&all.iter().map(|i| i.pid).collect::<Vec<_>>());
         smooth_core::stats::top(&samples, windows, n, by, gpu)
@@ -332,6 +354,18 @@ pub(crate) fn ask_with<Q, T: Default>(path: &str, code: u32, question: Option<&Q
 /// The number of the drive a letter is on. A volume over several drives has none.
 pub(crate) fn drive(letter: char) -> Option<u32> {
     ask::<STORAGE_DEVICE_NUMBER>(&format!(r"\\.\{letter}:"), IOCTL_STORAGE_GET_DEVICE_NUMBER).map(|d| d.DeviceNumber)
+}
+/// Utility: each drive once, with the letters on it.
+fn warm() -> Vec<(String, f32)> {
+    let mut all: Vec<(u32, String)> = vec![];
+    for l in fixed() {
+        let Some(n) = drive(l) else { continue };
+        match all.iter_mut().find(|a| a.0 == n) {
+            Some(a) => a.1 += &format!(", {l}:"),
+            None => all.push((n, format!("{l}:"))),
+        }
+    }
+    all.into_iter().filter_map(|(n, name)| Some((name, crate::heat::drive(n)?))).collect()
 }
 fn drive_times(n: u32) -> Option<(i64, i64)> {
     ask::<DISK_PERFORMANCE>(&format!(r"\\.\PhysicalDrive{n}"), IOCTL_DISK_PERFORMANCE).map(|p| (p.IdleTime, p.QueryTime))

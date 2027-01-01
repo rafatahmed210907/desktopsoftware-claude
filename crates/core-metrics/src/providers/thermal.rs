@@ -114,6 +114,11 @@ impl CpuTemperature {
         self.resting = !watched;
     }
 
+    /// Does somebody look at it?
+    pub fn is_watched(&self) -> bool {
+        !self.resting
+    }
+
     pub fn read(&mut self) -> Metric<f32> {
         let good_for = if self.resting { ASK_AGAIN } else { GOOD_FOR };
         if let Some((since, value)) = self.last
@@ -135,7 +140,7 @@ impl CpuTemperature {
             self.source = None;
         }
         Metric::unavailable(
-            "This PC doesn't share its CPU temperature with Windows. Run MSI Afterburner in the background and it shows here",
+            "This PC doesn't share its CPU temperature with Windows. Keep MSI Afterburner, Core Temp or HWiNFO running in the background and it shows here",
         )
     }
 }

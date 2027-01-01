@@ -53,6 +53,8 @@ pub fn watch(pid: u32, trial: bool) {
     if !running() {
         taskbar::restore_unless(running);
         smooth_platform::glassed::restore();
+        smooth_platform::banners::give_back();
+        crate::win::hold_edge(false);
         smooth_platform::deskicons::restore();
     }
     if trial {

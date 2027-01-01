@@ -7,7 +7,15 @@
 #
 # -Arch x86 or arm64 makes it for another processor; the Store takes one file for
 # each and gives everybody the right one. -PackOnly packs what was built before.
-param([ValidateSet('x64', 'x86', 'arm64')][string]$Arch = 'x64', [switch]$PackOnly)
+#
+# To try a newer build over one that is installed: another -Out folder and a higher
+# -Revision. The Store takes only revision 0.
+param(
+  [ValidateSet('x64', 'x86', 'arm64')][string]$Arch = 'x64',
+  [switch]$PackOnly,
+  [string]$Out = 'dist/store',
+  [ValidateRange(0, 99)][int]$Revision = 0
+)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
@@ -51,8 +59,8 @@ if (-not $PackOnly) {
 }
 
 # -- What goes in ------------------------------------------------------------
-$out = Join-Path $root 'dist/store'
-$stage = Join-Path $out "package-$Arch"
+$folder = Join-Path $root $Out
+$stage = Join-Path $folder "package-$Arch"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 $programs = @{
@@ -78,7 +86,7 @@ $words = @{
   NAME           = $(if ($real) { $identity.name } else { 'Test.DesktopUtilityWidgets' })
   PUBLISHER      = $(if ($real) { $identity.publisher } else { 'CN=Test' })
   PUBLISHER_NAME = $(if ($real) { $identity.publisherName } else { 'Test' })
-  VERSION        = "$version.0"
+  VERSION        = "$version.$Revision"
   ARCH           = $Arch
 }
 $manifest = Get-Content crates/app/msix/AppxManifest.xml -Raw -Encoding UTF8
@@ -88,14 +96,14 @@ foreach ($word in $words.Keys) {
 [IO.File]::WriteAllText((Join-Path $stage 'AppxManifest.xml'), $manifest)
 
 # -- The list of its pictures, one for each size -----------------------------
-$config = Join-Path $out "priconfig-$Arch.xml"
+$config = Join-Path $folder "priconfig-$Arch.xml"
 Invoke-Step { & "$tools\makepri.exe" createconfig /cf $config /dq en-US /o | Out-Null }
 # Otherwise the sharper pictures would go into packages of their own.
 $lines = Get-Content $config | Where-Object { $_ -notmatch 'autoResourcePackage' }
 [IO.File]::WriteAllLines($config, $lines)
 Invoke-Step { & "$tools\makepri.exe" new /pr $stage /cf $config /mn "$stage\AppxManifest.xml" /of "$stage\resources.pri" /o | Out-Null }
 
-$package = Join-Path $out "desktop-utility-widgets-$version-$Arch.msix"
+$package = Join-Path $folder "desktop-utility-widgets-$version-$Arch.msix"
 Invoke-Step { & "$tools\makeappx.exe" pack /d $stage /p $package /h SHA256 /o | Out-Null }
 if (-not $real) { Write-Warning 'identity.json is empty: this package is for testing only, the Store refuses it.' }
 Get-Item $package | Select-Object FullName, Length

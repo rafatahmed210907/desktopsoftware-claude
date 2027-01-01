@@ -54,6 +54,8 @@ pub mod topic {
     pub const DOWNLOADS: u32 = 1 << 26;
     /// Utility: the next word of a song.
     pub const WORDS: u32 = 1 << 27;
+    /// Utility: another line of the song is sung.
+    pub const VERSE: u32 = 1 << 29;
     /// Utility: the next second, for the clock on the bar alone.
     pub const SECONDS: u32 = 1 << 28;
     pub const ALL: u32 = u32::MAX;
@@ -95,7 +97,7 @@ pub fn topics(w: &What) -> u32 {
     match w {
         What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS,
         What::Island(I::Status) => CLOCK | SECONDS | NET | SOUND | POWER | WEATHER | PRIVACY,
-        What::Island(I::Tray) => TRAY | ICONS,
+        What::Island(I::Tray) | What::Widget(I::Tray) => TRAY | ICONS,
         What::Island(I::ShowDesktop) => 0,
         What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS,
         What::Island(I::Batteries) | What::Widget(I::Batteries) => POWER | EDIT | VIEW,
@@ -108,13 +110,13 @@ pub fn topics(w: &What) -> u32 {
         What::Notch(_) => ALL,
         What::Island(I::Voice) => VOICE,
         What::Island(I::Music) => MEDIA | ICONS,
-        What::Player | What::Widget(I::Music) => MEDIA | WORDS | SOUND | ICONS | VIEW,
+        What::Player | What::Widget(I::Music) => MEDIA | VERSE | SOUND | ICONS | VIEW,
         What::Widget(I::Voice) => VOICE | ICONS | VIEW,
         What::Island(I::Find) => 0,
         What::Widget(I::Find) => VIEW | EDIT | ICONS | SEARCH | APPS,
-        What::Island(I::Memory | I::Cpu | I::Gpu | I::Disk | I::Network | I::TaskManager) => STATS,
+        What::Island(I::Memory | I::Cpu | I::Gpu | I::Heat | I::Disk | I::Network | I::TaskManager) => STATS,
         What::Widget(I::TaskManager) => STATS | ICONS | NET | VIEW | EDIT | SCREEN,
-        What::Widget(I::Memory | I::Cpu | I::Gpu | I::Disk | I::Network) => STATS | ICONS,
+        What::Widget(I::Memory | I::Cpu | I::Gpu | I::Heat | I::Disk | I::Network) => STATS | ICONS,
         What::Island(I::Ai) | What::Widget(I::Ai) => LIMITS | CLOCK,
         What::Island(I::Github) | What::Widget(I::Github) => GITHUB,
         What::Island(I::ScreenTime) | What::Widget(I::ScreenTime) => SCREEN | ICONS | VIEW,
@@ -179,6 +181,8 @@ pub fn key(st: &State, w: &What) -> Key {
             },
             String::new(),
         ),
+        // Utility: the greeting takes the place of the clock for a moment.
+        What::Island(I::Status) => (format!("status{}", st.greets_on_bar()), String::new()),
         What::Island(i) => (format!("{i:?}"), String::new()),
         What::Home => ("home".into(), format!("{:?}", st.tab)),
         What::Clips => ("clips".into(), format!("{:?}", st.sort)),
@@ -221,7 +225,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Switcher => switcher::size(st, ctx),
         What::Quick(q) => quick::size(st, ctx, *q),
         What::Widget(_) | What::Weather | What::Windows(_) => widgets::size(st, ctx, w),
-        What::Carried(_) => widgets::PREVIEW,
+        What::Carried(w) => widgets::carried(st, *w),
         What::Menu(m) => menu::size(st, sh, ctx, m),
         What::Tip(t) => (sh.measure(t, 12.5, 400, None).0.min(420.0).ceil() + 22.0 + if swatch(t).is_some() { 22.0 } else { 0.0 }, 30.0),
         What::Settings(_) => (settings::W.min(ctx.w - 24.0), settings::H.min(ctx.h - 90.0)),

@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use core_system::elevated_start::{ElevatedStart, REMOVE_ARG};
+use core_system::frame_rights;
 
 use crate::rules::{self, APP_EXE, DATA_FOLDER, Kind, SETUP_UNINSTALLER, WIDGETS_EXE};
 use crate::system;
@@ -50,6 +51,15 @@ pub fn remove(
     let shared = system::installed_elsewhere(folder);
     take_back_widgets(folder, shared);
     system::forget_start(folder);
+
+    if kind == Kind::Installed && !shared && frame_rights::given_by_us() {
+        say("Taking back the permission to count frames\u{2026}");
+        let done = frame_rights::take_back_argument()
+            .is_some_and(|argument| system::run_elevated(&app, &argument));
+        if !done {
+            notes.push("Your account is still in the Windows group \u{201c}Performance Log Users\u{201d}, because Windows didn't get your permission to take it out.".to_owned());
+        }
+    }
 
     say("Removing the app\u{2026}");
     if kind == Kind::Installed {

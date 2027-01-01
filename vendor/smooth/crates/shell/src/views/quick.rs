@@ -20,7 +20,7 @@ const TRAY_COLS: usize = 8;
 /// Where Windows has its Bluetooth devices, and pairs new ones.
 const DEVICES: &str = "ms-settings:bluetooth";
 
-fn tray(st: &State) -> Vec<usize> {
+pub(super) fn tray(st: &State) -> Vec<usize> {
     st.tray.iter().enumerate().filter(|(_, i)| i.available()).map(|(i, _)| i).collect()
 }
 
@@ -44,6 +44,21 @@ pub(super) fn tray_icon(ui: &mut Ui, i: usize, q: Rect) {
     s.tip = Some(tip);
     ui.picture(&IconRef::File(format!("tray:{i}")), q.center(16.0, 16.0));
 }
+/// Utility: the panel of the pill they are in: nothing but the icons.
+pub(super) fn tray_size(st: &State, ctx: Ctx) -> (f32, f32) {
+    let n = super::bar::tray_others(st, ctx).len().max(1);
+    (n.clamp(3, TRAY_COLS) as f32 * 44.0 + 24.0, n.div_ceil(TRAY_COLS) as f32 * 44.0 + 24.0)
+}
+pub(super) fn tray_panel(ui: &mut Ui) {
+    let mut a = ui.p.area().inset(12.0, 12.0);
+    let icons = super::bar::tray_others(ui.st, ui.ctx);
+    let cols = icons.len().clamp(3, TRAY_COLS);
+    for row in icons.chunks(cols) {
+        for (i, r) in row.iter().zip(a.cut_top(44.0).columns(cols, 0.0)) {
+            tray_icon(ui, *i, r.center(40.0, 40.0));
+        }
+    }
+}
 fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
     st.screens.iter().find(|s| s.monitor == ctx.monitor)
 }
@@ -52,7 +67,7 @@ fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
 fn brightness_never_controls_a_different_screen() {
     let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
     let mut st = State::new(Default::default(), look);
-    let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+    let ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
     st.screens.push(smooth_platform::power::Screen { monitor: 2, level: 0.5 });
     assert!(brightness(&st, ctx).is_none());
     st.screens.push(smooth_platform::power::Screen { monitor: 1, level: 0.3 });
@@ -940,7 +955,7 @@ mod tests {
     fn folded_icons_take_one_line() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
-        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
         let without = size(&st, ctx, Quick::Main).1;
         let mut icon = smooth_platform::tray::Icon::default();
         icon.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
@@ -956,7 +971,7 @@ mod tests {
             CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA })
         };
         let gfx = smooth_compose::Gfx::new().unwrap();
-        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
         let (w, h) = size(st, ctx, q);
         let mut out = Out::default();
         gfx.offscreen(w as u32, h as u32, 1.0, |p| {
@@ -1008,7 +1023,7 @@ mod tests {
     fn the_tiles_decide_how_high_it_is() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
-        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
         let usual = size(&st, ctx, Quick::Main).1;
         assert_eq!(usual, PAD * 2.0 + 2.0 * 62.0 + 8.0 + 12.0 + 48.0 + 2.0 * 66.0 + 8.0 + 12.0 + 36.0, "as it always was");
         let k = smooth_platform::keyboards::Keyboard::example("ENG", "English", "US");
@@ -1025,7 +1040,7 @@ mod tests {
     fn mixer_keeps_volume_and_tray_in_place() {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
-        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
         let closed = size(&st, ctx, Quick::Main);
         st.mixer = true;
         assert_eq!(size(&st, ctx, Quick::Main), closed);

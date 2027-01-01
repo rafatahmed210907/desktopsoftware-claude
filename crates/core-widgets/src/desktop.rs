@@ -121,6 +121,12 @@ impl Desktop {
         seconds.map_or(30, |seconds| seconds as u32)
     }
 
+    /// Whether only a key or a click ends that, not a mouse that was moved.
+    pub fn wakes_by_click(&self) -> bool {
+        let saved = options::read(&self.settings_file()).ok();
+        saved.is_some_and(|all| all.get("idleWakeClick").and_then(|on| on.as_bool()) == Some(true))
+    }
+
     /// The keys of the connected screens that stay as they are meanwhile. As
     /// in the widgets one of them goes idle in any case, the main one.
     pub fn idle_screens_off(&self) -> Vec<String> {

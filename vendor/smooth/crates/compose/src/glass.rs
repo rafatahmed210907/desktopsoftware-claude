@@ -130,6 +130,7 @@ pub struct Glass {
     washed: RefCell<Option<Wash>>,
 }
 struct Wash {
+    visual: SpriteVisual,
     brush: CompositionColorBrush,
     now: (Color, f32),
 }
@@ -252,7 +253,8 @@ impl Glass {
             let brush = c.CreateColorBrushWithColor(ui_color(colour.alpha(0.0)))?;
             v.SetBrush(&brush)?;
             self.tint.Parent()?.Children()?.InsertBelow(&v, &self.tint)?;
-            *washed = Some(Wash { brush, now: (colour.alpha(0.0), 1.0) });
+            v.SetIsVisible(!self.bared.get())?;
+            *washed = Some(Wash { visual: v, brush, now: (colour.alpha(0.0), 1.0) });
         }
         let Some(w) = washed.as_mut().filter(|w| w.now != (colour, own)) else { return Ok(()) };
         // Leaving, it keeps its colour and only fades.
@@ -388,8 +390,17 @@ impl Glass {
         for v in [&self.tint, &self.shadow] {
             v.SetIsVisible(!on)?;
         }
+        // The colour it may have had from the window above the bar: the glass it lies on now has that itself.
+        if let Some(w) = &*self.washed.borrow() {
+            w.visual.SetIsVisible(!on)?;
+        }
         self.see_behind()?;
         self.rim.SetIsVisible(!on)
+    }
+    /// Does anything of the glass itself show? For tests.
+    pub fn plain(&self) -> Result<bool> {
+        let washed = self.washed.borrow().as_ref().map_or(Ok(false), |w| w.visual.IsVisible())?;
+        Ok(!washed && !self.tint.IsVisible()? && !self.rim.IsVisible()? && !self.backdrop.IsVisible()?)
     }
     pub fn is_bare(&self) -> bool {
         self.bared.get()

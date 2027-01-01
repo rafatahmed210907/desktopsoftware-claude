@@ -485,7 +485,7 @@ fn system(ui: &mut Ui, card: &Card) {
     let disk = s.disks.first().map(|d| 1.0 - d.free as f32 / d.total.max(1) as f32);
     let all = [(tr("Processor"), g::CPU, Some(s.cpu)), (tr("Memory"), g::MEMORY, (s.mem_total > 0).then_some(memory)), (tr("Disk"), g::DISK, disk)];
     let said = |v: Option<f32>| v.map_or("–".into(), percent);
-    open(ui, area, tr("Task Manager"), What::Widget(smooth_core::config::Island::TaskManager));
+    ui.spot(area, tr("Task Manager"), RADIUS, st.taskman());
     let mut a = area.inset(15.0, 14.0);
     if card.small() {
         let row = a.h / 3.0;

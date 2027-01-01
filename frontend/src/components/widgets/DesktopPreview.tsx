@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import type { CSSProperties } from 'react';
 import { cn } from '../../lib/cn';
 import { springSoft } from '../../lib/motion';
+import { bySide } from './sides';
 import { useWidgetsStore } from '../../stores/widgetsStore';
 import type { WidgetOptions } from '../../types/widgets';
 import { IslandPicture, RealGlass, RealPanel } from './RealWidgets';
@@ -108,13 +109,14 @@ function Islands({ options, order, rendering, ...choosing }: { options: WidgetOp
     </AnimatePresence>
   );
   const button = corner && <div className="absolute" style={{ right: u(10) }}>{show(['show-desktop'])}</div>;
-  if ((!options.appsInMiddle && !options.atEdges) || apps < 0) return <>{show(islands)}{button}</>;
+  const chosen = bySide(islands, options);
+  if (!chosen && ((!options.appsInMiddle && !options.atEdges) || apps < 0)) return <>{show(islands)}{button}</>;
   const side = (justifyContent: string): CSSProperties => ({ display: 'flex', alignItems: 'center', flex: '1 1 0', gap: u(8), justifyContent });
   return (
     <>
-      <div style={{ ...side(options.atEdges ? 'flex-start' : 'flex-end'), paddingLeft: u(8) }}>{show(islands.slice(0, apps))}</div>
-      {show(middle)}
-      <div style={{ ...side(options.atEdges ? 'flex-end' : 'flex-start'), paddingRight: u(options.atEdges && corner ? 64 : 8) }}>{show(islands.slice(apps + middle.length))}</div>
+      <div style={{ ...side(options.atEdges ? 'flex-start' : 'flex-end'), paddingLeft: u(8) }}>{show(chosen?.left ?? islands.slice(0, apps))}</div>
+      {show(chosen?.middle ?? middle)}
+      <div style={{ ...side(options.atEdges ? 'flex-end' : 'flex-start'), paddingRight: u(options.atEdges && corner ? 64 : 8) }}>{show(chosen?.right ?? islands.slice(apps + middle.length))}</div>
       {button}
     </>
   );

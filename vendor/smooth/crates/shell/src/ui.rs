@@ -337,6 +337,8 @@ pub struct Out {
     pub pins_of_all: bool,
     /// Utility: what belongs into the middle of the list, such as the line that is sung.
     pub centre: Option<Rect>,
+    /// Utility: the lines of a song, each of which moves by itself.
+    pub verses: Vec<crate::verses::Verse>,
     /// Utility: where an island gets more room between two things, and how much of what is asked for: 0 – 1.
     pub cuts: Vec<(f32, f32)>,
 }
@@ -372,6 +374,8 @@ pub struct Ui<'a, 'p> {
     pub c: Palette,
     pub out: Out,
     pub ctx: Ctx,
+    /// Utility: what moves by itself is not painted but told, see `Out::verses`.
+    pub live: bool,
 }
 
 /// What depends on the screen the view is on.
@@ -379,6 +383,8 @@ pub struct Ui<'a, 'p> {
 pub struct Ctx {
     /// How many app buttons fit in the bar.
     pub apps: usize,
+    /// Utility: there is no room for the icons of the tray, so they are one pill.
+    pub tray_small: bool,
     pub monitor: isize,
     pub w: f32,
     pub h: f32,
@@ -393,7 +399,7 @@ pub enum Kind {
 
 impl<'a, 'p> Ui<'a, 'p> {
     pub fn new(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx) -> Self {
-        Ui { p, st, c: st.pal, out: Out::default(), ctx }
+        Ui { p, st, c: st.pal, out: Out::default(), ctx, live: false }
     }
     pub fn style(size: f32, weight: u16, color: Color, align: Align) -> TextStyle {
         TextStyle { size, weight, align, color, wrap: false }

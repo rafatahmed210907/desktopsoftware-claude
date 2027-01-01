@@ -8,6 +8,8 @@
 ; - Registers in Settings > Apps with version, size and uninstaller.
 ; - Silent mode for the in-app updater: setup.exe /S /RELAUNCH upgrades in
 ;   place, keeps the user's choices and restarts the app.
+; - With /DSMALL it has no programs inside. It is part of a small update:
+;   Utility Updater builds the programs and puts them beside it.
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -199,7 +201,27 @@ Var Relaunch
   ${EndIf}
 !macroend
 
+; One of the programs: from this setup, or from beside it in a small update.
+!macro PROGRAM NAME SOURCE
+  !ifdef SMALL
+    CopyFiles /SILENT "$EXEDIR\${NAME}" "$INSTDIR\${NAME}"
+    Delete "$EXEDIR\${NAME}"
+  !else
+    File "/oname=${NAME}" "${SOURCE}"
+  !endif
+!macroend
+
 Function .onInit
+  !ifdef SMALL
+    ; Alone it can't install anything.
+    ${IfNot} ${FileExists} "$EXEDIR\${APP_EXE}"
+    ${OrIfNot} ${FileExists} "$EXEDIR\utility-updater.exe"
+    ${OrIfNot} ${FileExists} "$EXEDIR\${WIDGETS}.exe"
+    ${OrIfNot} ${FileExists} "$EXEDIR\utility-uninstaller.exe"
+      MessageBox MB_OK|MB_ICONEXCLAMATION "This is only a part of an update. Use the setup from the release page." /SD IDOK
+      Abort
+    ${EndIf}
+  !endif
   ${GetParameters} $R0
   ClearErrors
   ${GetOptions} $R0 "/RELAUNCH" $R1
@@ -213,17 +235,17 @@ FunctionEnd
 
 Section "Install"
   SetOutPath "$INSTDIR"
-  File "/oname=${APP_EXE}" "${SOURCE_EXE}"
+  !insertmacro PROGRAM "${APP_EXE}" "${SOURCE_EXE}"
   !insertmacro WAIT_FOR_UPDATER
-  File "/oname=utility-updater.exe" "${UPDATER_EXE}"
+  !insertmacro PROGRAM "utility-updater.exe" "${UPDATER_EXE}"
   ; The widgets may be on screen. A running program can't be overwritten, but
   ; it can be renamed; the app then restarts them in the new version.
   Delete "$INSTDIR\${WIDGETS}.old.exe"
   Rename "$INSTDIR\${WIDGETS}.exe" "$INSTDIR\${WIDGETS}.old.exe"
   ClearErrors
-  File "/oname=${WIDGETS}.exe" "${WIDGETS_EXE}"
+  !insertmacro PROGRAM "${WIDGETS}.exe" "${WIDGETS_EXE}"
   Delete "$INSTDIR\${WIDGETS}.old.exe"
-  File "/oname=utility-uninstaller.exe" "${UNINSTALLER_EXE}"
+  !insertmacro PROGRAM "utility-uninstaller.exe" "${UNINSTALLER_EXE}"
   File "/oname=WIDGETS-LICENSE.txt" "${ROOT}\vendor\smooth\LICENSE"
   File "/oname=WIDGETS-README.txt" "${ROOT}\vendor\smooth\README.txt"
   File "/oname=app.ico" "${ROOT}\crates\app\icons\icon.ico"

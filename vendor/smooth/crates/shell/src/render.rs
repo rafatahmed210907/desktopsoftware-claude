@@ -88,7 +88,7 @@ pub fn run(args: &[String]) -> Result<()> {
                 if has("desktop") {
                     st.battery = None;
                 }
-                st.cfg.bar.order.splice(0..0, [Island::Network, Island::ScreenTime, Island::TaskManager, Island::Batteries, Island::Downloads]);
+                st.cfg.bar.order.splice(0..0, [Island::Network, Island::ScreenTime, Island::Gpu, Island::Heat, Island::TaskManager, Island::Batteries, Island::Downloads]);
                 steam(&mut st);
                 call(&mut st, false);
                 downloads(&mut st, 1);
@@ -432,6 +432,17 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.can_caption = true;
             What::Player
         }
+        // Utility: issue 51. One panel behind the clock, Start out of the apps, and the greeting in place of the clock.
+        "one-panel" | "one-start" | "one-greets" => {
+            st.cfg.bar.one_panel = true;
+            st.cfg.bar.start_at = smooth_core::config::StartAt::Pill;
+            st.greets = (name == "one-greets").then(|| std::time::Instant::now() + std::time::Duration::from_secs(60));
+            match name {
+                "one-panel" => What::Home,
+                "one-start" => What::Start,
+                _ => return Some(vec![]),
+            }
+        }
         "search" => {
             st.drafts.insert(Field::Search, TextBox::new("no"));
             st.field = Some(Field::Search);
@@ -481,7 +492,31 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "switcher" => What::Switcher,
-        "windows" => What::Windows("Notes".into()),
+        // Utility: windows of different shapes, beside each other and in "More apps".
+        "windows" | "windows-many" | "widget-apps" | "widget-apps-plain" => {
+            let (id, sizes): (&str, &[(f32, f32)]) = match name {
+                "windows" => ("Notes", &[]),
+                "windows-many" => ("Notes", &[(1900.0, 1000.0), (520.0, 980.0), (900.0, 700.0), (1280.0, 720.0), (600.0, 600.0), (1700.0, 400.0), (420.0, 900.0)]),
+                _ => ("Mail", &[(1400.0, 900.0), (480.0, 900.0)]),
+            };
+            for (n, s) in sizes.iter().enumerate() {
+                let hwnd = 700 + n as isize;
+                st.owner.insert(hwnd, id.into());
+                st.shapes.insert(hwnd, *s);
+                st.wins.push(os::wins::Win { hwnd, title: ["Trip to the lake", "List", "Ideas for the garden"][n % 3].into(), aumid: id.into(), exe: String::new(), pid: 1, minimized: n == 1, monitor: 1 });
+            }
+            if name.starts_with("widget") {
+                while st.tasks.len() < 10 {
+                    st.tasks.push(smooth_core::tasks::Task { id: format!("App {}", st.tasks.len()), windows: vec![], pinned: true });
+                }
+                for (id, windows) in [("Mail", vec![700, 701]), ("Calendar", vec![]), ("Music", vec![])] {
+                    st.tasks.push(smooth_core::tasks::Task { id: id.into(), windows, pinned: true });
+                }
+                st.more = (name == "widget-apps").then(|| id.into());
+                return Some(vec![What::Widget(Island::Apps)]);
+            }
+            What::Windows(id.into())
+        }
         "media-preview" | "media-paused" => {
             let id = "MSEdge";
             st.players.push(os::media::Player { key: 1, app: id.into(), playing: name == "media-preview", can_play_pause: true, can_prev: true, can_next: true });
@@ -580,6 +615,41 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         }
         "bar-gpu" => {
             st.cfg.bar.order = vec![Island::Cpu, Island::Gpu, Island::Pill, Island::Apps, Island::Memory, Island::Status];
+            return Some(vec![]);
+        }
+        // Utility: how warm it is, and what is said where nobody tells it of the processor.
+        "bar-heat" => {
+            st.cfg.bar.order = vec![Island::Cpu, Island::Heat, Island::Pill, Island::Apps, Island::Memory, Island::Status];
+            return Some(vec![]);
+        }
+        "widget-heat" | "widget-heat-card" => {
+            if name == "widget-heat-card" {
+                (st.stats.heat, st.stats.warm) = (None, vec![]);
+            }
+            What::Widget(Island::Heat)
+        }
+        // Utility: all tray icons in one pill, and its panel.
+        "bar-tray-pill" | "widget-tray" | "bar-tray-arrow" => {
+            use smooth_core::config::TrayShows;
+            tray(st);
+            st.cfg.bar.tray_shows = if name == "bar-tray-arrow" { TrayShows::Arrow } else { TrayShows::Pill };
+            if name == "bar-tray-arrow" {
+                st.cfg.bar.tray_pins.truncate(3);
+            }
+            st.tray_calls.extend(st.tray.last().map(|i| i.pin_key.clone()));
+            st.cfg.bar.order = vec![Island::Disk, Island::Memory, Island::Pill, Island::Apps, Island::Tray, Island::Status];
+            if name != "widget-tray" {
+                return Some(vec![]);
+            }
+            What::Widget(Island::Tray)
+        }
+        // Utility: the apps at the left edge, each other widget where it was put.
+        "bar-sides" => {
+            use smooth_core::config::Flank;
+            st.cfg.bar.at_edges = true;
+            st.cfg.bar.order = vec![Island::Disk, Island::Memory, Island::Pill, Island::Apps, Island::Heat, Island::Status];
+            st.cfg.bar.sides = [(Island::Apps, Flank::Left), (Island::Disk, Flank::Right), (Island::Memory, Flank::Right)].into();
+            st.code = None;
             return Some(vec![]);
         }
         "bar-edges" => {
@@ -988,7 +1058,7 @@ fn cards(gfx: &Rc<Gfx>, st: &mut State, dir: &std::path::Path, items: Option<&st
         let paint = |st: &State| {
             gfx.offscreen((w * scale).ceil() as u32, (h * scale).ceil() as u32, scale, |p| {
                 // The editor has no room around a folder like an icon.
-                p.inner(card.frame(rect(0.0, 0.0, w, h)), |p| views::desk::draw(&mut Ui::new(p, st, Ctx { apps: 0, monitor: 0, w: 1920.0, h: 1040.0 }), &card))
+                p.inner(card.frame(rect(0.0, 0.0, w, h)), |p| views::desk::draw(&mut Ui::new(p, st, Ctx { tray_small: false, apps: 0, monitor: 0, w: 1920.0, h: 1040.0 }), &card))
             })
         };
         let mut bgra = paint(st)?;
@@ -1103,7 +1173,7 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
         }
         let whole = list.is_empty();
         // All islands at once need a wide screen; on a normal one those without room would be missing.
-        let mut ctx = Ctx { apps: 10, monitor: 1, w: if whole { 3840.0 } else { 1920.0 }, h: 1080.0 };
+        let mut ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: if whole { 3840.0 } else { 1920.0 }, h: 1080.0 };
         let parts: Vec<(What, Rect)> = if whole {
             layout::islands(&st, sh, &mut ctx, None).into_iter().map(|(i, r)| (What::Island(i), r)).collect()
         } else {
@@ -1259,7 +1329,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
 }
 fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
-    let mut ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+    let mut ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
     let (w, h) = match list.first() {
         None => (1920.0, 130.0),
         Some(x) => {
@@ -1342,7 +1412,7 @@ fn computer(st: &mut State) {
             },
             suspended: file == "hh",
             efficient: file == "write",
-            fixed: std::sync::Arc::new(os::procs::Fixed { exe: format!(r"C:\Windows\{file}.exe"), user: "Ada".into(), description: description.into(), arch: "x64" }),
+            fixed: std::sync::Arc::new(os::procs::Fixed { exe: format!(r"C:\Windows\{file}.exe"), user: "Ada".into(), description: description.into(), arch: "x64", ..Default::default() }),
         }
     };
     st.tm.procs = vec![
@@ -1376,7 +1446,7 @@ fn computer(st: &mut State) {
 fn many(st: &mut State) {
     let first = st.tm.procs[0].clone();
     let mut add = |n: u32, exe: String, description: &str, cpu: f32, mb: u64, disk: f64| {
-        let fixed = std::sync::Arc::new(os::procs::Fixed { exe, user: "Ada".into(), description: description.into(), arch: "x64" });
+        let fixed = std::sync::Arc::new(os::procs::Fixed { exe, user: "Ada".into(), description: description.into(), arch: "x64", ..Default::default() });
         st.tm.procs.push(os::procs::Proc {
             pid: 2000 + n * 4,
             file: format!("{}.exe", description.to_lowercase()),
@@ -1464,7 +1534,7 @@ pub fn call(st: &mut State, muted: bool) {
     let discord = std::env::var_os("LOCALAPPDATA").map(|d| std::path::Path::new(&d).join(r"Discord\Discord.exe"));
     let exe = discord.filter(|p| p.is_file()).map_or(r"C:\Windows\System32\notepad.exe".into(), |p| p.to_string_lossy().into_owned());
     let since = Instant::now().checked_sub(Duration::from_secs(754)).unwrap_or_else(Instant::now);
-    st.voice = Some(os::voice::Call { name: "Discord", exe, muted, talking: !muted, level: if muted { 0 } else { 13 }, volume: Some(0.7), since });
+    st.voice = Some(os::voice::Call { name: "Discord", exe, muted, deaf: false, talking: !muted, level: if muted { 0 } else { 13 }, volume: Some(0.7), since });
     for i in [Island::Find, Island::Voice] {
         if !st.cfg.bar.order.contains(&i) {
             st.cfg.bar.put(i);
@@ -1620,6 +1690,8 @@ pub fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         down: 1.4e6,
         up: 9.2e4,
         gpus: vec![os::stats::Gpu { id: 1, name: "NVIDIA GeForce RTX 4070".into(), load: 0.37, used: 5 * GB, total: 12 * GB, celsius: Some(54.0) }],
+        heat: Some((61.0, os::heat::Source::Processor)),
+        warm: vec![("C:".into(), 41.0), ("D:".into(), 38.0)],
         ..Default::default()
     };
     (0..60).for_each(|i| st.graphics.next([(1, 0.22 + 0.2 * (i as f32 * 0.21).sin().abs())].into_iter(), 60));
@@ -1717,7 +1789,7 @@ mod tests {
     use super::*;
     /// What a click at the middle of `label` does.
     fn click(gfx: &Rc<Gfx>, st: &State, what: &What, label: &str) -> Act {
-        let ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
+        let ctx = Ctx { tray_small: false, apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
         let (w, h) = views::size(st, &gfx.shared, ctx, what);
         let mut out = Out::default();
         gfx.offscreen(w as u32, h as u32, 1.0, |p| {

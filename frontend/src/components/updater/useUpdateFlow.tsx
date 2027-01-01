@@ -11,6 +11,7 @@ import { ProgressBar } from '../ui/Display';
 
 /** Download size the user will actually fetch for this kind of install. */
 export function downloadSize(info: UpdateInfo, updater: UpdaterInfo | null): number {
+  if (info.small?.size && updater?.updaterAvailable && updater.signingConfigured && updater.installKind !== 'standalone') return info.small.size;
   return updater?.installKind === 'installed' && info.installer ? info.installer.size : info.assetSize;
 }
 

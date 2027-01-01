@@ -188,6 +188,9 @@ async function mockInvoke<T>(command: string, args?: Record<string, unknown>): P
       return mockKeyboard(command, args) as T;
     case 'overlay_hotkeys':
       return ['Alt+W', 'Alt+Shift+W', 'Ctrl+Shift+O', 'Alt+F10'] as T;
+    case 'overlay_frame_rights':
+    case 'overlay_set_frame_rights':
+      return { state: args?.on === true ? 'afterSignIn' : 'off', command: 'Add-LocalGroupMember -SID S-1-5-32-559 -Member S-1-5-21-1-2-3-1001' } as T;
     case 'overlay_panel_toggle':
     case 'overlay_panel_close':
     case 'overlay_capture':

@@ -9,23 +9,47 @@
 mod nvml {
     use core_model::{GpuSnapshot, Metric};
     use nvml_wrapper::Nvml;
-    use nvml_wrapper::enum_wrappers::device::{Clock, ClockId, TemperatureSensor};
+    use nvml_wrapper::enum_wrappers::device::{Clock, TemperatureSensor};
+    use nvml_wrapper::error::NvmlError;
 
-    use super::super::GpuProvider;
+    use super::super::{GpuParts, GpuProvider};
 
     /// NVIDIA GPU telemetry via NVML.
     pub struct NvidiaGpuProvider {
         nvml: Nvml,
+        parts: GpuParts,
     }
 
     impl NvidiaGpuProvider {
         /// Returns a provider when an NVIDIA driver/GPU is present.
         pub fn init() -> Option<Self> {
-            Nvml::init().ok().map(|nvml| Self { nvml })
+            Nvml::init().ok().map(|nvml| Self {
+                nvml,
+                parts: GpuParts::ALL,
+            })
         }
     }
 
+    /// The value, if it is wanted and the driver has it.
+    fn value<T, U>(
+        wanted: bool,
+        ask: impl FnOnce() -> Result<T, NvmlError>,
+        read: impl FnOnce(T) -> U,
+        missing: &str,
+    ) -> Metric<U> {
+        if !wanted {
+            return Metric::unavailable("Only asked for while somebody looks");
+        }
+        ask()
+            .map(|value| Metric::available(read(value)))
+            .unwrap_or_else(|_| Metric::unavailable(missing))
+    }
+
     impl GpuProvider for NvidiaGpuProvider {
+        fn want(&mut self, parts: GpuParts) {
+            self.parts = parts;
+        }
+
         fn sample(&mut self) -> GpuSnapshot {
             let Ok(device) = self.nvml.device_by_index(0) else {
                 return unavailable("NVML could not open device 0");
@@ -37,41 +61,50 @@ mod nvml {
                 .map(|rates| Metric::available(rates.gpu as f32))
                 .unwrap_or_else(|_| Metric::unavailable("NVML utilisation unavailable"));
 
-            let temperature_c = device
-                .temperature(TemperatureSensor::Gpu)
-                .map(|temp| Metric::available(temp as f32))
-                .unwrap_or_else(|_| Metric::unavailable("NVML temperature unavailable"));
-
-            let power_watts = device
-                .power_usage()
-                .map(|milliwatts| Metric::available(milliwatts as f32 / 1000.0))
-                .unwrap_or_else(|_| Metric::unavailable("NVML power reading unavailable"));
-
-            let memory = device.memory_info();
+            let parts = self.parts;
+            let temperature_c = value(
+                parts.temperature,
+                || device.temperature(TemperatureSensor::Gpu),
+                |degrees| degrees as f32,
+                "NVML temperature unavailable",
+            );
+            let power_watts = value(
+                parts.power,
+                || device.power_usage(),
+                |milliwatts| milliwatts as f32 / 1000.0,
+                "NVML power reading unavailable",
+            );
+            let memory = value(
+                parts.memory,
+                || device.memory_info(),
+                |info| (info.used / (1024 * 1024), info.total / (1024 * 1024)),
+                "NVML memory info unavailable",
+            );
             let (memory_used_mb, memory_total_mb) = match memory {
-                Ok(info) => (
-                    Metric::available(info.used / (1024 * 1024)),
-                    Metric::available(info.total / (1024 * 1024)),
-                ),
-                Err(_) => (
-                    Metric::unavailable("NVML memory info unavailable"),
-                    Metric::unavailable("NVML memory info unavailable"),
+                Metric::Available {
+                    value: (used, total),
+                } => (Metric::available(used), Metric::available(total)),
+                Metric::Unavailable { reason } => (
+                    Metric::unavailable(reason.clone()),
+                    Metric::unavailable(reason),
                 ),
             };
-
-            let clock = |kind: Clock| {
-                // Explicitly the current clock (not the default or boost one).
-                device
-                    .clock(kind, ClockId::Current)
-                    .map(Metric::available)
-                    .unwrap_or_else(|_| Metric::unavailable("NVML clock unavailable"))
+            // The current one. `clock` knows the others as well, and takes
+            // more than twice the time for it.
+            let clock = |wanted, kind: Clock| {
+                value(
+                    wanted,
+                    || device.clock_info(kind),
+                    |megahertz| megahertz,
+                    "NVML clock unavailable",
+                )
             };
-            let fan_percent = device
-                .fan_speed(0)
-                .map(Metric::available)
-                .unwrap_or_else(|_| {
-                    Metric::unavailable("no fan reading (passive cooling or no sensor)")
-                });
+            let fan_percent = value(
+                parts.fan,
+                || device.fan_speed(0),
+                |percent| percent,
+                "no fan reading (passive cooling or no sensor)",
+            );
 
             GpuSnapshot {
                 name,
@@ -80,8 +113,8 @@ mod nvml {
                 power_watts,
                 memory_used_mb,
                 memory_total_mb,
-                core_clock_mhz: clock(Clock::Graphics),
-                memory_clock_mhz: clock(Clock::Memory),
+                core_clock_mhz: clock(parts.core_clock, Clock::Graphics),
+                memory_clock_mhz: clock(parts.memory_clock, Clock::Memory),
                 fan_percent,
             }
         }

@@ -19,6 +19,8 @@ export interface UpdateInfo {
   assetSize: number;
   assetUrl: string;
   installer?: UpdateAsset | null;
+  /** Only what has changed since this version. Utility Updater can use it. */
+  small?: UpdateAsset | null;
 }
 
 export interface UpdateStatus {

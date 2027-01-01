@@ -24,6 +24,11 @@ const APP_EXE: &str = "windows-all-in-one-utility.exe";
 const UPDATER_EXE: &str = "utility-updater.exe";
 const NEEDS_ADMIN: &str = "restart the app as administrator to change this";
 
+/// The SID of the signed-in user.
+pub(crate) fn user_sid() -> Option<String> {
+    imp::user_sid()
+}
+
 /// The sign-in task of one user, and the protected copy it runs.
 #[derive(Debug, Clone)]
 pub struct ElevatedStart {

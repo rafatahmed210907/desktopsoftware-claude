@@ -180,7 +180,8 @@ impl Tasks {
         self.procs.iter().find(|p| (p.pid, p.created) == w)
     }
     pub fn of(&self, program: &str) -> Vec<&Proc> {
-        self.procs.iter().filter(|p| program_of(p) == program).collect()
+        let same = copies(&self.procs);
+        self.procs.iter().filter(|p| same.get(&p.pid).map_or_else(|| program_of(p) == program, |k| k == program)).collect()
     }
 }
 /// What the processes of a program have in common.
@@ -190,6 +191,38 @@ pub fn program_of(p: &Proc) -> String {
     } else {
         p.exe().to_lowercase()
     }
+}
+/// Utility: a program that starts another file of the same name, from another folder, is one program to Windows and to whoever
+/// uses it, such as an app and the tool it brings up to date by itself. For those processes: the key of the one that started them.
+fn copies(all: &[Proc]) -> HashMap<u32, String> {
+    let by: HashMap<u32, &Proc> = all.iter().map(|p| (p.pid, p)).collect();
+    let mut out = HashMap::new();
+    for p in all {
+        let mut top = p;
+        // A number may belong to a younger process than the one that started this.
+        while let Some(up) = by.get(&top.parent).filter(|u| u.pid != top.pid && u.created <= top.created && u.file.eq_ignore_ascii_case(&top.file)) {
+            if out.len() > all.len() || up.pid == p.pid {
+                break;
+            }
+            top = up;
+        }
+        // Without its path nobody knows which one it is.
+        if top.pid != p.pid && !p.exe().is_empty() && !top.exe().is_empty() && program_of(top) != program_of(p) {
+            out.insert(p.pid, program_of(top));
+        }
+    }
+    out
+}
+/// Utility: what else belongs to the package of an app with a window, such as a service of it and the helper of Windows that works
+/// for it alone. Windows counts them with the app. They are not ended with it: they go by themselves, or are still needed.
+fn helpers(all: &[Proc], windows: &HashSet<String>) -> HashMap<u32, String> {
+    let mut apps: HashMap<&str, HashSet<String>> = HashMap::new();
+    for p in all.iter().filter(|p| !p.fixed.package.is_empty() && windows.contains(&program_of(p))) {
+        apps.entry(&p.fixed.package).or_default().insert(program_of(p));
+    }
+    // With two of them in one package nobody can tell whose it is.
+    let only = |p: &Proc| apps.get(p.fixed.package.as_str()).filter(|a| a.len() == 1).and_then(|a| a.iter().next());
+    all.iter().filter_map(|p| only(p).filter(|a| **a != program_of(p)).map(|a| (p.pid, a.clone()))).collect()
 }
 fn which(p: &Proc) -> Which {
     (p.pid, p.created)
@@ -257,6 +290,11 @@ pub(super) fn heat(st: &State, celsius: f32) -> String {
         Units::Celsius => format!("{celsius:.0} °C"),
         Units::Fahrenheit => format!("{:.0} °F", celsius * 1.8 + 32.0),
     }
+}
+/// The same without the unit, for the bar.
+pub(super) fn degrees(st: &State, celsius: f32) -> String {
+    let t = heat(st, celsius);
+    t.split_once(' ').map_or(t.clone(), |(n, _)| format!("{n}°"))
 }
 /// `1:08:45:10`, days first, as the Task Manager has it.
 fn up(secs: u64) -> String {
@@ -769,7 +807,9 @@ fn programs(st: &State, find: &str) -> Vec<Item> {
     programs_of(st, find, own_file())
 }
 fn programs_of(st: &State, find: &str, us: &str) -> Vec<Item> {
-    let ours = ours(&st.tm.procs, us);
+    let windows: HashSet<String> = st.wins.iter().map(|w| w.exe.to_lowercase()).collect();
+    let (ours, mut same) = (ours(&st.tm.procs, us), helpers(&st.tm.procs, &windows));
+    same.extend(copies(&st.tm.procs));
     struct Sum<'a> {
         key: String,
         name: String,
@@ -779,7 +819,7 @@ fn programs_of(st: &State, find: &str, us: &str) -> Vec<Item> {
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut sums: Vec<Sum> = vec![];
     for p in &st.tm.procs {
-        let key = ours.get(&p.pid).map_or_else(|| program_of(p), |o| o.0.clone());
+        let key = ours.get(&p.pid).map(|o| &o.0).or(same.get(&p.pid)).cloned().unwrap_or_else(|| program_of(p));
         let n = *index.entry(key.clone()).or_insert_with(|| {
             sums.push(Sum { key, name: label(st, p), all: vec![], takes: Takes::default() });
             sums.len() - 1
@@ -787,6 +827,11 @@ fn programs_of(st: &State, find: &str, us: &str) -> Vec<Item> {
         let s = &mut sums[n];
         s.takes = s.takes.and(p);
         s.all.push(p);
+    }
+    // The one that has started the others gives them its name and its icon.
+    for s in sums.iter_mut().filter(|s| s.all.iter().any(|p| same.contains_key(&p.pid))) {
+        s.all.sort_by_key(|p| (program_of(p) != s.key, p.created));
+        s.name = label(st, s.all[0]);
     }
     // Utility: the app gives them its name and its icon.
     for s in sums.iter_mut().filter(|s| s.all.iter().any(|p| ours.contains_key(&p.pid))) {
@@ -806,7 +851,6 @@ fn programs_of(st: &State, find: &str, us: &str) -> Vec<Item> {
         };
         (if down { o.reverse() } else { o }).then_with(|| a.key.cmp(&b.key))
     });
-    let windows: HashSet<String> = st.wins.iter().map(|w| w.exe.to_lowercase()).collect();
     let kind = |s: &Sum| {
         if windows.contains(&s.key) {
             0
@@ -1234,6 +1278,53 @@ mod tests {
         // Under details there is each of them.
         st.tm.sheet = Sheet::Details;
         assert_eq!(shown(&st).len(), 2);
+    }
+    /// Issue 32: Windows showed 833 MB for an app, and we 730 MB and 101 MB for its tool.
+    #[test]
+    fn a_program_and_the_copy_it_starts_are_one_entry() {
+        let mut st = example();
+        st.tm.procs = vec![
+            process(21, 20, r"C:\Users\a\tool\claude.exe", 0.0, 100 << 20),
+            process(20, 1, r"C:\Apps\Claude.exe", 0.1, 700 << 20),
+            process(22, 20, r"C:\Apps\Claude.exe", 0.0, 30 << 20),
+            process(23, 20, r"C:\Tools\node.exe", 0.0, 9 << 20),
+            // The same file started by somebody else stands for itself.
+            process(24, 1, r"C:\Users\b\claude.exe", 0.0, 5 << 20),
+        ];
+        // The older one has the smaller number here.
+        st.tm.procs.iter_mut().for_each(|p| p.created = p.pid as i64);
+        let rows: Vec<(String, String)> = programs_of(&st, "", "").into_iter().filter_map(|i| if let Item::Row(r) = i { Some((r.name, r.cells[2].0.clone())) } else { None }).collect();
+        let of = |mb: u64| Takes { memory: mb << 20, ..Default::default() }.cells()[1].0.clone();
+        assert_eq!(rows.len(), 3, "{rows:?}");
+        assert!(rows.iter().any(|r| r.0.ends_with(" (3)") && r.1 == of(830)), "{rows:?}");
+        // And it is ended as a whole.
+        let Some(Act::Task(Do::Ask(Some(Ask::End { which, .. })))) = end(&st, &Key::Program(r"c:\apps\claude.exe".into())) else { panic!() };
+        assert_eq!(which.len(), 3);
+    }
+    #[test]
+    fn what_belongs_to_the_package_of_an_app_counts_with_it() {
+        let mut st = example();
+        let packed = |pid, exe: &str, package: &str| {
+            let mut p = process(pid, 1, exe, 0.0, 10 << 20);
+            p.fixed = std::sync::Arc::new(Fixed { package: package.into(), ..(*p.fixed).clone() });
+            p
+        };
+        st.tm.procs = vec![
+            packed(20, r"C:\Apps\Claude.exe", "claude_x"),
+            packed(21, "cowork-svc.exe", "claude_x"),
+            packed(22, r"C:\Windows\System32\RuntimeBroker.exe", "claude_x"),
+            packed(23, r"C:\Windows\System32\RuntimeBroker.exe", "store_y"),
+            packed(24, r"C:\Windows\System32\RuntimeBroker.exe", ""),
+        ];
+        st.wins.truncate(1);
+        st.wins[0].exe = r"C:\Apps\Claude.exe".into();
+        let names = |st: &State| programs_of(st, "", "").into_iter().filter_map(|i| if let Item::Row(r) = i { Some(r.name) } else { None }).collect::<Vec<_>>();
+        let rows = names(&st);
+        assert!(rows.len() == 2 && rows.iter().any(|n| n.to_lowercase().starts_with("claude") && n.ends_with(" (3)")), "{rows:?}");
+        assert_eq!(st.tm.of(r"c:\apps\claude.exe").len(), 1, "only the app itself is ended");
+        // Without a window it is a program like others.
+        st.wins.clear();
+        assert_eq!(names(&st).len(), 3);
     }
     #[test]
     fn every_process_is_under_details_in_the_chosen_order() {

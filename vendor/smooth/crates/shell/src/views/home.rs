@@ -59,6 +59,11 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     }
     (W, y.min(ctx.h - 24.0))
 }
+/// Utility: how high the list is. On a low screen it gives way, or there would be no room for the days.
+fn list_high(st: &State, high: f32) -> f32 {
+    let all = size(st, Ctx { apps: 0, tray_small: false, monitor: 0, w: 0.0, h: f32::MAX }).1;
+    (LIST - (all - high).max(0.0)).max(92.0)
+}
 fn calendar_height(st: &State) -> f32 {
     34.0 + 22.0 + weeks(st) as f32 * 40.0 + 8.0 + agenda_height(st) + 8.0 + 40.0
 }
@@ -135,6 +140,7 @@ fn list_of(ui: &mut Ui, list: Rect, on: Tab) {
 pub fn draw(ui: &mut Ui) {
     let (st, c) = (ui.st, ui.c);
     let h = &st.cfg.home;
+    let list_high = list_high(st, ui.p.area().h);
     let mut a = ui.p.area().inset(PAD, PAD);
     let mut head = a.cut_top(50.0);
     a.cut_top(12.0);
@@ -152,7 +158,16 @@ pub fn draw(ui: &mut Ui) {
     ui.right(&time, head.cut_right(w), 30.0, 600, c.text);
     head.cut_right(10.0);
     ui.text(&greeting(st), rect(head.x, head.y + 2.0, head.w, 26.0), 19.0, 600, c.text);
-    ui.text(&capital(&long_date(st.today())), rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
+    let date = capital(&long_date(st.today()));
+    ui.text(&date, rect(head.x, head.y + 28.0, head.w, 18.0), 12.5, 400, c.dim);
+    // Utility: with one panel for all the weather is here as well.
+    if let Some(w) = st.weather.as_ref().filter(|_| st.cfg.bar.one()) {
+        let r = rect(head.x + ui.p.measure(&date, 12.5, 400) + 10.0, head.y + 28.0, 64.0, 18.0);
+        if r.right() <= head.right() {
+            ui.text(&format!("{} {}", super::bar::sky_glyph(w.sky, w.day), super::bar::degrees(st, w.temp)), r, 12.5, 600, c.text);
+            ui.spot(r.inset(-4.0, -3.0), tr("Weather"), 9.0, Act::Open(What::Weather));
+        }
+    }
 
     if h.media && st.track.is_some() {
         media(ui, a.cut_top(116.0));
@@ -176,7 +191,7 @@ pub fn draw(ui: &mut Ui) {
             .collect();
         ui.segments(a.cut_top(36.0), &items);
         a.cut_top(10.0);
-        let mut list = a.cut_top(LIST);
+        let mut list = a.cut_top(list_high);
         a.cut_top(10.0);
         if on == Tab::Todo {
             ui.field(list.cut_bottom(36.0), Field::Todo, tr("Add a to-do"), Some(g::ADD), 13.0);

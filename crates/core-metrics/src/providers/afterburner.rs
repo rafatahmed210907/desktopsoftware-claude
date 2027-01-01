@@ -9,6 +9,8 @@
 //! administrator rights. The section is another program's data, so every
 //! offset is checked against the mapped size before it is read.
 
+use super::shared::{copy_section, now_secs, u32_at};
+
 /// What Afterburner reports that Windows doesn't.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Readings {
@@ -34,11 +36,6 @@ const SOURCE_CPU_TEMPERATURE: u32 = 0x80;
 const SOURCE_CPU_POWER: u32 = 0x100;
 /// Instance number of whole-CPU readings (cores count from 0).
 const WHOLE_CPU: u32 = u32::MAX;
-
-fn u32_at(bytes: &[u8], offset: usize) -> Option<u32> {
-    let raw = bytes.get(offset..offset.checked_add(4)?)?;
-    Some(u32::from_le_bytes(raw.try_into().ok()?))
-}
 
 /// Parses a copy of the shared section. `now_secs` is Unix time.
 fn parse(bytes: &[u8], now_secs: u32) -> Option<Readings> {
@@ -98,58 +95,9 @@ fn parse(bytes: &[u8], now_secs: u32) -> Option<Readings> {
 
 /// Current readings, or empty ones when Afterburner isn't running.
 pub fn read() -> Readings {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|elapsed| elapsed.as_secs() as u32)
-        .unwrap_or_default();
-    imp::copy_section()
-        .and_then(|bytes| parse(&bytes, now))
+    copy_section("MAHMSharedMemory")
+        .and_then(|bytes| parse(&bytes, now_secs()))
         .unwrap_or_default()
-}
-
-#[cfg(windows)]
-mod imp {
-    use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::System::Memory::{
-        FILE_MAP_READ, MEMORY_BASIC_INFORMATION, MapViewOfFile, OpenFileMappingW, UnmapViewOfFile,
-        VirtualQuery,
-    };
-    use windows::core::w;
-
-    const MAX_BYTES: usize = 4 * 1024 * 1024;
-
-    /// Copies the section, so parsing never races Afterburner's updates.
-    pub fn copy_section() -> Option<Vec<u8>> {
-        unsafe {
-            let mapping = OpenFileMappingW(FILE_MAP_READ.0, false, w!("MAHMSharedMemory")).ok()?;
-            let view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
-            let mut copy = None;
-            if !view.Value.is_null() {
-                let mut info = MEMORY_BASIC_INFORMATION::default();
-                let size = std::mem::size_of::<MEMORY_BASIC_INFORMATION>();
-                if VirtualQuery(Some(view.Value), &mut info, size) != 0 {
-                    let length = info.RegionSize.min(MAX_BYTES);
-                    let mut bytes = vec![0u8; length];
-                    std::ptr::copy_nonoverlapping(
-                        view.Value.cast::<u8>(),
-                        bytes.as_mut_ptr(),
-                        length,
-                    );
-                    copy = Some(bytes);
-                }
-                let _ = UnmapViewOfFile(view);
-            }
-            let _ = CloseHandle(mapping);
-            copy
-        }
-    }
-}
-
-#[cfg(not(windows))]
-mod imp {
-    pub fn copy_section() -> Option<Vec<u8>> {
-        None
-    }
 }
 
 #[cfg(test)]

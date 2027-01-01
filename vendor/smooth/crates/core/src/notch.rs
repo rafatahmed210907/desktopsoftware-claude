@@ -138,6 +138,8 @@ pub struct Notch {
     pub hover: bool,
     /// What is shown in it stays on the bar as well.
     pub bar_too: bool,
+    /// Utility: with the words of a song, the line that is sung, and more of them in its card.
+    pub lyrics: bool,
     /// Calls may come through while something is full screen.
     pub games: bool,
     pub small: Small,
@@ -158,6 +160,7 @@ impl Default for Notch {
             seconds: 10,
             hover: true,
             bar_too: false,
+            lyrics: true,
             games: false,
             small: Small::Icons,
             look: Look::Black,

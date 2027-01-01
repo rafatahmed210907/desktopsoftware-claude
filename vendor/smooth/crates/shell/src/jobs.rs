@@ -38,6 +38,8 @@ pub enum Msg {
     Net(os::net::Net),
     Batteries(Vec<os::batteries::Device>),
     Voice(Option<os::voice::Call>),
+    /// Utility: whether the shortcut of a voice program was pressed, a moment after that.
+    VoiceKeys(bool),
     Downloads(os::downloads::Report),
     Steam(Option<os::steam::Steam>),
     Games(Vec<os::steam::Game>),
@@ -280,6 +282,7 @@ pub struct StatsAsk {
     pub gpu: bool,
     /// Utility: how warm it is, too. That may keep the card of a laptop awake.
     pub celsius: bool,
+    pub heat: (bool, bool),
     pub top: Option<By>,
     /// Utility: what the task manager shows now, if it is open.
     pub tasks: Option<crate::views::taskman::Need>,
@@ -313,7 +316,7 @@ pub fn stats(link: &Link) -> Sender<StatsAsk> {
             while let Ok(next) = rx.try_recv() {
                 ask = next;
             }
-            let now = s.sample(&os::stats::Ask { disks: ask.disks, disk_activity: ask.disk_activity, gpu: ask.gpu, celsius: ask.celsius, ..Default::default() });
+            let now = s.sample(&os::stats::Ask { disks: ask.disks, disk_activity: ask.disk_activity, gpu: ask.gpu, celsius: ask.celsius, heat: ask.heat, ..Default::default() });
             let list = match ask.top {
                 Some(by) => Some(s.top(6, by, &Default::default())),
                 None => {
@@ -673,7 +676,7 @@ pub fn edge_colour(link: &Link, beside: Edging, monitor: isize, window: isize, l
 }
 /// Utility: the words of what is playing, from the free library of lyrics at lrclib.net. One question after the other, and only
 /// as many as it takes.
-pub fn lyrics(link: &Link, key: String, asks: Vec<String>, duration: f64) {
+pub fn lyrics(link: &Link, key: String, asks: Vec<String>, title: String, duration: f64) {
     let link = link.clone();
     thread("lyrics", move || {
         use smooth_core::lyrics;
@@ -683,11 +686,11 @@ pub fn lyrics(link: &Link, key: String, asks: Vec<String>, duration: f64) {
                 Ok(j) => all.push(lyrics::songs(&j)),
                 Err(e) => failed |= !os::web::missing(&e),
             }
-            if all.last().is_some_and(|a| lyrics::pick(a, duration).is_some()) {
+            if all.last().is_some_and(|a| lyrics::settles(a, &title, duration)) {
                 break;
             }
         }
-        let found = lyrics::choose(&all, duration);
+        let found = lyrics::choose(&all, &title, duration);
         // Without the network nobody knows; it is asked again later.
         link.send(Msg::Lyrics(key, (!failed || !found.lines.is_empty()).then_some(found)));
     });

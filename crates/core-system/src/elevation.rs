@@ -58,6 +58,20 @@ pub fn relaunch_elevated() -> Result<(), String> {
     }
 }
 
+/// Runs a program as administrator without a window, after the question of
+/// Windows, and waits for its exit code.
+pub fn run_and_wait(program: &std::path::Path, arguments: &str) -> Result<u32, String> {
+    #[cfg(windows)]
+    {
+        windows_impl::run_and_wait(program, arguments)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (program, arguments);
+        Err("elevation is only supported on Windows".to_owned())
+    }
+}
+
 #[cfg(windows)]
 mod windows_impl {
     use std::os::windows::ffi::OsStrExt;
@@ -122,6 +136,39 @@ mod windows_impl {
             );
             CloseHandle(token);
             ok != 0 && elevation.TokenIsElevated != 0
+        }
+    }
+
+    pub fn run_and_wait(program: &std::path::Path, arguments: &str) -> Result<u32, String> {
+        use windows_sys::Win32::System::Threading::{
+            GetExitCodeProcess, INFINITE, WaitForSingleObject,
+        };
+        use windows_sys::Win32::UI::Shell::{
+            SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+        };
+        let (verb, file, arguments) = (
+            wide("runas"),
+            wide(&program.to_string_lossy()),
+            wide(arguments),
+        );
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
+            lpVerb: verb.as_ptr(),
+            lpFile: file.as_ptr(),
+            lpParameters: arguments.as_ptr(),
+            ..Default::default()
+        };
+        // SAFETY: the texts live until the call is over; the handle is closed.
+        unsafe {
+            if ShellExecuteExW(&mut info) == 0 || info.hProcess.is_null() {
+                return Err("Windows didn't get your permission. Nothing was changed.".to_owned());
+            }
+            let mut code = 1;
+            WaitForSingleObject(info.hProcess, INFINITE);
+            GetExitCodeProcess(info.hProcess, &mut code);
+            CloseHandle(info.hProcess);
+            Ok(code)
         }
     }
 

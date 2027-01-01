@@ -47,6 +47,8 @@ pub struct Entry {
     pub memory: u64,
     /// Processor time so far, in units of 100 ns.
     pub used: u64,
+    /// Utility: and in cycles of the processor, which is exact.
+    pub cycles: u64,
 }
 /// The answer of `NtQuerySystemInformation` for the processes (64 bits). `base`: where it was in memory, for the names
 /// are given as addresses in it.
@@ -59,7 +61,7 @@ pub fn entries(b: &[u8], base: usize) -> Vec<Entry> {
         let text = at.and_then(|at| b.get(at..at + (number(e, 56)? & 0xFFFF) as usize)).unwrap_or(&[]);
         let name = String::from_utf16_lossy(&text.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>());
         let id = Instance { pid: number(e, 80)? as u32, started: number(e, 32)? };
-        Some((number(e, 0)? as u32 as usize, Entry { id, parent: number(e, 88)? as u32, name, memory: number(e, 8)?, used: number(e, 40)? + number(e, 48)? }))
+        Some((number(e, 0)? as u32 as usize, Entry { id, parent: number(e, 88)? as u32, name, memory: number(e, 8)?, used: number(e, 40)? + number(e, 48)?, cycles: number(e, 24)? }))
     };
     let (mut out, mut at) = (vec![], 0);
     while let Some((next, e)) = b.get(at..).and_then(one) {
@@ -230,12 +232,12 @@ mod tests {
         for (at, next, pid, text) in [(0usize, 160u32, 4u64, ""), (160, 0, 77, "ąb.exe")] {
             let text: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
             b[at..at + 4].copy_from_slice(&next.to_le_bytes());
-            for (k, v) in [(8, pid * 1000), (32, 5), (40, 20), (48, 30), (56, 0xFF_0000 | text.len() as u64), (64, if pid == 4 { 0 } else { BASE + at + 100 } as u64), (80, pid), (88, 3)] {
+            for (k, v) in [(8, pid * 1000), (24, 7), (32, 5), (40, 20), (48, 30), (56, 0xFF_0000 | text.len() as u64), (64, if pid == 4 { 0 } else { BASE + at + 100 } as u64), (80, pid), (88, 3)] {
                 b[at + k..at + k + 8].copy_from_slice(&v.to_le_bytes());
             }
             b[at + 100..at + 100 + text.len()].copy_from_slice(&text);
         }
-        let entry = |pid, name: &str| Entry { id: Instance { pid, started: 5 }, parent: 3, name: name.into(), memory: pid as u64 * 1000, used: 50 };
+        let entry = |pid, name: &str| Entry { id: Instance { pid, started: 5 }, parent: 3, name: name.into(), memory: pid as u64 * 1000, used: 50, cycles: 7 };
         assert_eq!(entries(&b, BASE), [entry(4, ""), entry(77, "ąb.exe")]);
         assert_eq!(entries(&b[..200], BASE), [entry(4, "")]);
         assert_eq!(entries(&b, 7)[1].name, "", "an address from elsewhere is not followed");

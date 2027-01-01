@@ -41,18 +41,22 @@ function Strip({ options }: { options: WidgetOptions | null }) {
   const steps = useWidgetsStore((s) => s.steps.length);
   const setSearchOpen = useUiStore((s) => s.setSearchOpen);
   return (
-    <div className="glass-raised sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-full p-1.5" style={{ background: 'color-mix(in srgb, var(--bg) 90%, transparent)' }}>
-      <SegmentedControl label="How much to show" options={LEVELS} value={level} onChange={switchLevel} />
-      <span className="flex-1" />
-      <AnimatePresence initial={false}>
-        {steps > 0 && (
-          <motion.span initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }}>
-            <Button variant="secondary" icon={Undo2} onClick={undo}>Undo last change</Button>
-          </motion.span>
-        )}
-      </AnimatePresence>
-      <ResetButton options={options} />
-      <Button variant="ghost" icon={Search} onClick={() => setSearchOpen(true)}>Find an option</Button>
+    // Above everything that scrolls below it, for the eye and for the mouse.
+    <div className="sticky top-0 z-20">
+      <div aria-hidden className="absolute inset-x-0 -top-3 bottom-1/2 backdrop-blur-xl [mask-image:linear-gradient(to_right,transparent,black_28px,black_calc(100%-28px),transparent)]" />
+      <div className="glass-raised relative flex flex-wrap items-center gap-2 rounded-full p-1.5" style={{ background: 'color-mix(in srgb, var(--bg) 96%, transparent)' }}>
+        <SegmentedControl label="How much to show" options={LEVELS} value={level} onChange={switchLevel} />
+        <span className="flex-1" />
+        <AnimatePresence initial={false}>
+          {steps > 0 && (
+            <motion.span initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }}>
+              <Button variant="secondary" icon={Undo2} onClick={undo}>Undo last change</Button>
+            </motion.span>
+          )}
+        </AnimatePresence>
+        <ResetButton options={options} />
+        <Button variant="ghost" icon={Search} onClick={() => setSearchOpen(true)}>Find an option</Button>
+      </div>
     </div>
   );
 }

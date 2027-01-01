@@ -100,6 +100,12 @@ choice!(MotionStyle { Springy, Calm });
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
 choice!(Clock { Auto, H24, H12 });
 choice!(Units { Celsius, Fahrenheit });
+choice!(
+    /// Utility: the icons of the tray on the bar: those that are pinned; those and an arrow that opens the others; or only the arrow.
+    TrayShows { Pins, Arrow, Pill }
+);
+// Utility: a part of the bar that is spread out.
+choice!(Flank { Middle, Left, Right });
 choice!(Size { Normal, Small, Large, Larger });
 choice!(Engine { Google, DuckDuckGo, Bing, Brave });
 
@@ -167,6 +173,8 @@ pub enum Island {
     Music,
     /// Utility: how busy the graphics card is.
     Gpu,
+    /// Utility: how warm the processor and the graphics card are.
+    Heat,
 }
 
 impl Island {
@@ -192,6 +200,7 @@ impl Island {
         Island::Steam,
         Island::Music,
         Island::Gpu,
+        Island::Heat,
     ];
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
@@ -265,6 +274,8 @@ pub struct General {
     pub replace_taskbar: bool,
     pub win_key: bool,
     pub alt_tab: bool,
+    /// Utility: whatever opens our task manager opens that of Windows, or the program somebody has put in its place.
+    pub their_taskman: bool,
     pub media_keys: bool,
     /// Win+V opens our list of copied things.
     pub clips_key: bool,
@@ -352,6 +363,15 @@ pub struct Bar {
     /// Utility: the parts of the bar that cannot be taken out of `order`, each with a switch. Without the first, the pill comes
     /// only for what it has to say, and goes again.
     pub show_pill: bool,
+    /// Utility: no pill, and the clock opens one panel with all there is: music, timer, kept things, to-dos, calendar and
+    /// notifications. Start comes out of the apps then. Issue 51.
+    pub one_panel: bool,
+    /// Utility: where the greeting has no pill, or there is an island at the top, it comes now and then: every so many minutes (0: never),
+    /// for so many seconds, when the pointer comes to the bar, and when the bar comes back.
+    pub greet_every: u32,
+    pub greet_for: u32,
+    pub greet_hover: bool,
+    pub greet_back: bool,
     pub show_weather: bool,
     pub show_quick: bool,
     pub show_clock: bool,
@@ -393,6 +413,8 @@ pub struct Bar {
     /// App icon size in device-independent pixels.
     pub icon_size: f32,
     pub magnify: bool,
+    /// Utility: pointing at the small picture of a window shows the window itself, in its place.
+    pub peek: bool,
     pub middle_click_closes: bool,
     pub labels: bool,
     /// What apps say on their icons: unread messages, how far a copy is.
@@ -415,6 +437,11 @@ pub struct Bar {
     pub tray_auto: bool,
     /// Utility: quick settings show only how many programs run in the background.
     pub tray_folded: bool,
+    /// Utility: what of them is on the bar.
+    pub tray_shows: TrayShows,
+    /// Utility: with `at_edges`, where an island stands. Who is not here stays on the side it has in `order`.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub sides: BTreeMap<Island, Flank>,
     /// Utility: the columns of the task manager island, in this order.
     pub gauges: Vec<Gauge>,
     /// Utility: the tiles of quick settings in their order, always all of them, and those that are switched off.
@@ -424,6 +451,11 @@ pub struct Bar {
     /// hundredths a notch; and only while Ctrl is held. A middle click on the icon of the sound mutes.
     pub wheel_volume: bool,
     pub middle_mutes: bool,
+    /// Utility: a click on the icon of the network, or of the sound, opens all of quick settings, not only its page.
+    pub net_opens_all: bool,
+    pub sound_opens_all: bool,
+    /// Utility: the pointer stays a little above the lower edge of the screen, where another taskbar would come out. Issue 33.
+    pub hold_edge: bool,
     pub wheel_everywhere: bool,
     pub wheel_step: u32,
     pub wheel_ctrl: bool,
@@ -457,6 +489,23 @@ impl Bar {
         let unseen = (0..Bar::LARGE).find(|j| gone.contains(&self.tiles[*j]) || self.tiles_off.contains(&self.tiles[*j]));
         self.tiles.swap(i, unseen.unwrap_or(Bar::LARGE - 1));
         self.tiles_off.retain(|x| *x != t);
+    }
+    /// Utility: where each of these stands while the bar is spread out: what the user said for it, or for one it shares a glass with,
+    /// or else the side it has in the order. The apps are in the middle then, with whatever is theirs (`inner`).
+    pub fn flank(&self, i: Island, order: &[Island], inner: &dyn Fn(Island) -> bool) -> Flank {
+        let ours = |o: &Island| *o == i || self.together(*o, i);
+        if let Some(f) = order.iter().filter(|o| ours(o)).find_map(|o| self.sides.get(o)) {
+            return *f;
+        }
+        let at = |o: Option<usize>| o.unwrap_or(0);
+        let (first, me) = (at(order.iter().position(|o| inner(*o))), at(order.iter().position(ours)));
+        if order.iter().any(|o| ours(o) && inner(*o)) {
+            Flank::Middle
+        } else if me < first {
+            Flank::Left
+        } else {
+            Flank::Right
+        }
     }
     /// Utility: whether the wheel changes the volume over this island.
     pub fn wheels(&self, i: Island, ctrl: bool) -> bool {
@@ -570,10 +619,18 @@ impl Bar {
     /// Utility: has the user taken this one off, although its place is kept?
     pub fn hides(&self, i: Island) -> bool {
         match i {
-            Island::Pill => !self.show_pill,
+            Island::Pill => !self.show_pill || self.one(),
             Island::Status => !(self.show_weather || self.show_quick || self.show_clock),
             _ => false,
         }
+    }
+    /// Utility: is all behind the clock? Without a clock nothing would lead there.
+    pub fn one(&self) -> bool {
+        self.one_panel && self.show_clock
+    }
+    /// Utility: does the greeting come now and then, in any way?
+    pub fn greets(&self) -> bool {
+        self.greet_every > 0 || self.greet_hover || self.greet_back
     }
     /// Utility: the group this island is a section of.
     pub fn group_of(&self, i: Island) -> Option<usize> {
@@ -611,7 +668,11 @@ impl Bar {
     }
     /// Utility: how many tray icons there can be at once. The bar shows no more, whatever is pinned.
     pub fn tray_room(&self) -> usize {
-        self.tray_pins.len().min(10)
+        match self.tray_shows {
+            TrayShows::Pill => 2,
+            TrayShows::Arrow => self.tray_pins.len().min(10) + 1,
+            TrayShows::Pins => self.tray_pins.len().min(10),
+        }
     }
     /// Utility: these are in the tray now. New ones come to the bar, unless the user has taken them off, or the whole
     /// island. `true` if anything has changed.
@@ -655,8 +716,8 @@ pub struct Home {
     pub notifications: bool,
     pub calendar: bool,
     pub focus_minutes: i64,
-    /// Utility: the words of what is playing. They come from lrclib.net, which gets title and artist, so this is off until
-    /// somebody switches it on.
+    /// Utility: the words of what is playing. They come from lrclib.net, which gets title and artist. On from the start since 1.6.4, and
+    /// the privacy text says so.
     pub lyrics: bool,
 }
 
@@ -712,6 +773,8 @@ pub struct Alerts {
     pub island_speed: NoteSpeed,
     /// Utility: one that does not fit opens up, so that all of it can be read.
     pub full: bool,
+    /// Utility: Windows does not show banners of its own while we do.
+    pub hide_banners: bool,
     /// Utility: between `quiet_from` and `quiet_to` new ones wait quietly by themselves, every day.
     pub quiet: bool,
     /// Utility: minutes after midnight. An end before the beginning means the hours go over midnight.
@@ -790,6 +853,7 @@ impl Default for General {
             replace_taskbar: true,
             win_key: true,
             alt_tab: true,
+            their_taskman: false,
             media_keys: true,
             clips_key: true,
             clock: Clock::Auto,
@@ -831,6 +895,11 @@ impl Default for Bar {
             edge: Edge::Bottom,
             order: vec![Disk, Memory, Find, Pill, Apps, Cpu, Downloads, Voice, Tray, Status, Ai, Steam, ShowDesktop],
             show_pill: true,
+            one_panel: false,
+            greet_every: 0,
+            greet_for: 6,
+            greet_hover: false,
+            greet_back: false,
             show_weather: true,
             show_quick: true,
             show_clock: true,
@@ -855,6 +924,7 @@ impl Default for Bar {
             reserve_space: true,
             icon_size: 26.0,
             magnify: true,
+            peek: true,
             middle_click_closes: false,
             labels: true,
             badges: true,
@@ -869,11 +939,16 @@ impl Default for Bar {
             tray_pins: vec![],
             tray_auto: true,
             tray_folded: false,
+            tray_shows: TrayShows::Pins,
+            sides: BTreeMap::new(),
             gauges: vec![Gauge::Cpu, Gauge::Memory, Gauge::Disk],
             tiles: Tile::ALL.to_vec(),
             tiles_off: vec![],
             wheel_volume: true,
             middle_mutes: true,
+            net_opens_all: false,
+            sound_opens_all: false,
+            hold_edge: false,
             wheel_everywhere: true,
             wheel_step: 2,
             wheel_ctrl: false,
@@ -884,7 +959,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, focus_minutes: 25, lyrics: false }
+        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, focus_minutes: 25, lyrics: true }
     }
 }
 impl Default for WeatherCfg {
@@ -912,6 +987,7 @@ impl Default for Alerts {
             island_on: NoteOn::Active,
             island_speed: NoteSpeed::Smooth,
             full: true,
+            hide_banners: false,
             quiet: false,
             quiet_from: 22 * 60,
             quiet_to: 7 * 60,

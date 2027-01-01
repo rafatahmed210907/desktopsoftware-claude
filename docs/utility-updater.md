@@ -35,7 +35,8 @@ check ──► download ──► verify ──► wait for app to exit ──�
 3. **Check.** Same release logic as the app (`core_update::check`): the newest
    non-draft release above the current version; beta releases only on the beta
    channel.
-4. **Download.** Installed copies get `…-setup.exe`, portable copies get
+4. **Download.** First a small update, if the release has one from the installed
+   version (see below). Otherwise installed copies get `…-setup.exe`, portable copies get
    `…-portable.zip`, with live progress. The download is capped at 200 MB and
    goes to `%TEMP%\windows-all-in-one-utility-update`.
 5. **Verify (fail closed).** `SHA256SUMS.sig` must be a valid Ed25519
@@ -54,6 +55,31 @@ check ──► download ──► verify ──► wait for app to exit ──�
      `utility-updater.old.exe` so its new version can be written; the old file
      is removed on the next run.
 8. **Relaunch** the app (portable), show "Updated to vX.Y.Z" and close.
+
+## Small updates
+
+A release holds `…-<version>-x64-from-<older version>.update` for each of the last
+three versions, from 1.6.4 on. It is a zip with
+
+- `update.json`: each file of the new version with its SHA-256, and the SHA-256
+  of the old file it is made from,
+- `difference/`: the differences between the old and the new programs, made and
+  applied by `msdelta.dll`, the part of Windows its own updates use (loaded only
+  from the system folder),
+- `whole/`: the other files, which are small,
+- `setup.exe`: the setup without the programs. It takes them from beside it.
+
+The file is listed in `SHA256SUMS` like every other, so it is verified in the same
+way **before** anything in it is used. Then the updater checks that the installed
+programs are the expected ones, builds the new ones in `%TEMP%` and compares them
+with their SHA-256. Installed copies run the small setup, portable ones get the
+files. If anything does not fit (a changed program, a damaged or missing file, a
+Windows without `msdelta.dll`), the updater says so in its log and downloads the
+whole file as before.
+
+`scripts/package-release.ps1 -Before <folder>` makes them from the portable zips in
+that folder; the release workflow fetches those of the last versions. The code is in
+`crates/core-update/src/small.rs`.
 
 ## Window
 

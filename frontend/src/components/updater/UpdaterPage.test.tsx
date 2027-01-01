@@ -2,7 +2,9 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '../../lib/bridge';
+import type { UpdateInfo, UpdaterInfo } from '../../types/update';
 import { UpdaterPage } from './UpdaterPage';
+import { downloadSize } from './useUpdateFlow';
 
 vi.mock('../../lib/bridge', () => ({ invoke: vi.fn() }));
 
@@ -42,5 +44,16 @@ describe('UpdaterPage', () => {
     render(<UpdaterPage />);
     await user.click(await screen.findByRole('button', { name: 'Check for updates' }));
     expect(await screen.findByRole('button', { name: /Download and install/ })).toBeTruthy();
+  });
+
+  it('names the size of what is really downloaded', () => {
+    const file = (size: number) => ({ name: '', size, url: '' });
+    const info = { ...available, assetSize: 10, installer: file(7), small: file(2) } as UpdateInfo;
+    const copy = (more: Partial<UpdaterInfo>) => ({ installKind: 'installed', signingConfigured: true, updaterAvailable: true, ...more }) as UpdaterInfo;
+    expect(downloadSize(info, copy({}))).toBe(2);
+    expect(downloadSize(info, copy({ installKind: 'portable' }))).toBe(2);
+    expect(downloadSize(info, copy({ installKind: 'standalone' }))).toBe(10);
+    expect(downloadSize(info, copy({ updaterAvailable: false }))).toBe(7);
+    expect(downloadSize({ ...info, small: null }, copy({}))).toBe(7);
   });
 });

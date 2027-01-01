@@ -54,31 +54,43 @@ pub fn grows_from(st: &State, w: &What) -> Option<Island> {
     if floats(st, w) {
         None
     } else {
-        panel_owner(w)
+        owner(st, w)
     }
 }
 
 /// Does it open beside the bar, with nothing on the bar moving?
 pub fn floats(st: &State, w: &What) -> bool {
     // Nothing grows out of what is not on the bar.
-    panel_owner(w).is_some_and(|i| st.cfg.bar.hides(i)) || panel_owner(w).is_some() && (section_of(st, w).is_some() || st.cfg.bar.floating_panels || *w == What::Start && st.cfg.bar.start_at != StartAt::Pill)
+    owner(st, w).is_some_and(|i| st.cfg.bar.hides(i)) || owner(st, w).is_some() && (section_of(st, w).is_some() || st.cfg.bar.floating_panels || *w == What::Start && st.cfg.bar.start_at != StartAt::Pill)
 }
 
 /// Utility: the section of a group this panel belongs to. It opens around the whole group then.
 pub fn section_of(st: &State, w: &What) -> Option<Island> {
+    // With floating panels nothing opens around anything: they stand above the bar, also those of a group.
+    if st.cfg.bar.floating_panels {
+        return None;
+    }
     let i = match w {
         What::Widget(i) => *i,
         What::Weather => Island::Status,
         What::Start if st.cfg.bar.start_at != StartAt::Pill => return None,
-        w => panel_owner(w)?,
+        w => owner(st, w)?,
     };
     // What is not on the bar has no place there. Its panel belongs to the clock then, which leads to it.
     let i = if st.cfg.bar.hides(i) { Island::Status } else { i };
     st.cfg.bar.group_of(i).filter(|_| !st.cfg.bar.hides(i)).map(|_| i)
 }
 
+/// Utility: where the pill is not on the bar, Start comes out of the apps, and with one panel for all the rest out of the clock.
+pub fn owner(st: &State, w: &What) -> Option<Island> {
+    match (panel_owner(w), w) {
+        (Some(Island::Pill), What::Start) if st.cfg.bar.hides(Island::Pill) => Some(Island::Apps),
+        (Some(Island::Pill), _) if st.cfg.bar.one() => Some(Island::Status),
+        (i, _) => i,
+    }
+}
 /// The island that normally expands, even when the panel is set to float.
-pub fn panel_owner(w: &What) -> Option<Island> {
+fn panel_owner(w: &What) -> Option<Island> {
     match w {
         What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update | What::Player => Some(Island::Pill),
         What::Quick(_) | What::Day => Some(Island::Status),
@@ -383,7 +395,7 @@ impl Overlay {
             mist: None,
             shelf_on: 0.0,
             beside: Beside::default(),
-            ctx: Ctx { apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale },
+            ctx: Ctx { tray_small: false, apps: 0, monitor: m.id, w: m.w as f32 / scale, h: m.h as f32 / scale },
             foot: 0,
             m: m.clone(),
             scale,
@@ -497,7 +509,8 @@ impl Overlay {
 
     /// Utility: blur the whole screen below the bar, or no longer. What is behind it stays to be guessed, and the wallpaper over that
     /// makes sure that the cards can be read whatever it is. Comes slowly and goes quickly.
-    pub fn mist(&mut self, motion: Motion, on: bool, solid: bool, wall: Option<&Rc<Bitmap>>) -> Result<()> {
+    /// `whole`: the wallpaper alone, without what is behind.
+    pub fn mist(&mut self, motion: Motion, on: bool, (solid, whole): (bool, bool), wall: Option<&Rc<Bitmap>>) -> Result<()> {
         if on == self.mist.as_ref().is_some_and(|m| m.gone.is_none()) {
             return Ok(());
         }
@@ -514,6 +527,11 @@ impl Overlay {
         if let Some(old) = self.mist.take() {
             self.under.Children()?.Remove(&old.root)?;
         }
+        if self.side == Side::Gone && self.hide_at.is_none() {
+            // The bar was hidden before, and its window with it. That goes again afterwards.
+            win::visible(self.show, true);
+            self.hide_at = Some(Instant::now());
+        }
         let c = &self.gfx.compositor;
         let root = c.CreateContainerVisual()?;
         let size = Vector2 { X: self.m.w as f32, Y: self.m.h as f32 };
@@ -524,6 +542,8 @@ impl Overlay {
             Ok(v)
         };
         let mut behind = None;
+        // Without a picture of the wallpaper there is only the blur.
+        let solid = solid || whole && wall.is_some();
         if let Some(blur) = c.CreateHostBackdropBrush().ok().filter(|_| !solid) {
             let v = sheet()?;
             v.SetBrush(&blur)?;
@@ -531,7 +551,8 @@ impl Overlay {
         }
         let mut layer = None;
         // The cards have chosen their colours by the wallpaper, so it goes with it: a little darker, or a little lighter.
-        let mut shade = Color::BLACK.alpha(if solid { 0.6 } else { 0.34 });
+        // Without a picture of that, windows that are to be gone are at least hardly to be seen.
+        let mut shade = Color::BLACK.alpha(if whole { 0.86 } else if solid { 0.6 } else { 0.34 });
         if let Some(b) = wall {
             let l = self.gfx.layer()?;
             l.paint(b.w as f32, b.h as f32, 1.0, |p| p.image(b, p.area(), 0.0, 1.0))?;
@@ -1013,14 +1034,14 @@ impl Overlay {
     }
 
     /// The picture of a carried window, if any of it is on this screen.
-    fn card(&self, c: &Cargo) -> Option<Rect> {
+    fn card(&self, st: &State, c: &Cargo) -> Option<Rect> {
         let (x, y) = self.point(c.at.0 - self.m.x, c.at.1 - self.m.y);
-        let (w, h) = views::widgets::PREVIEW;
+        let (w, h) = views::widgets::carried(st, c.win);
         let r = rect(x - c.grip.0, y - c.grip.1, w, h);
         (r.right() > 0.0 && r.x < self.ctx.w && r.bottom() > 0.0 && r.y < self.ctx.h).then_some(r)
     }
-    pub fn concerns(&self, c: &Cargo) -> bool {
-        c.to.is_some_and(|l| l.monitor == self.m.id) || self.card(c).is_some()
+    pub fn concerns(&self, st: &State, c: &Cargo) -> bool {
+        c.to.is_some_and(|l| l.monitor == self.m.id) || self.card(st, c).is_some()
     }
     /// The pointer moves with a window, or without one again. Screens next to each other each show
     /// their part of the picture.
@@ -1030,7 +1051,7 @@ impl Overlay {
         }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         let size = (self.m.w as f32, self.m.h as f32);
-        let card = cargo.and_then(|c| Some((What::Carried(c.win), self.card(c)?)));
+        let card = cargo.and_then(|c| Some((What::Carried(c.win), self.card(st, c)?)));
         match (self.cargo.as_mut(), &card) {
             (Some(s), Some((what, r))) => s.update(&cx, what, *r, dirty, None)?,
             (None, Some((what, r))) => {
@@ -1262,6 +1283,10 @@ impl Overlay {
         self.bar.iter().find(|b| b.0 == i).map(|b| b.1.rect)
     }
 
+    #[cfg(test)]
+    fn island_glass(&self, i: Island) -> &Glass {
+        &self.bar.iter().find(|b| b.0 == i).expect("it is on the bar").1.glass
+    }
     /// The pointer is over the apps, at `x` in units of the interface, or no longer there.
     pub fn magnify(&self, x: Option<f32>, motion: Motion) {
         let _ = match x {
@@ -1528,11 +1553,13 @@ impl Overlay {
             now < *t
         });
         soon(self.fading_drags.iter().map(|f| f.1).min());
-        if self.hide_at.is_some_and(|t| now >= t) {
+        // Utility: what blurs the screen lies in the same window as the bar. With the bar hidden it has to stay until that has gone, too.
+        let free = self.mist.is_none();
+        if free && self.hide_at.is_some_and(|t| now >= t) {
             self.hide_at = None;
             win::visible(self.show, false);
         }
-        soon(self.hide_at);
+        soon(self.hide_at.filter(|_| free));
         if let Some(h) = &mut self.hall {
             match h.tick(now) {
                 Some(t) => soon(t),
@@ -1646,6 +1673,16 @@ mod tests {
     }
     #[test]
     fn floating_panels_leave_their_islands_in_place() {
+        // Issue 38: also those of widgets that share a pill.
+        let mut st = crate::render::demo(true, None, None);
+        st.cfg.bar.order = vec![Island::Disk, Island::Memory, Island::Pill, Island::Apps, Island::Status];
+        (st.cfg.bar.combine, st.cfg.bar.groups) = (true, vec![vec![Island::Disk, Island::Memory], vec![Island::Apps, Island::Status]]);
+        for (floating, disk) in [(false, Some(Island::Disk)), (true, None)] {
+            st.cfg.bar.floating_panels = floating;
+            assert_eq!(section_of(&st, &What::Widget(Island::Disk)), disk);
+            assert_eq!(grows_from(&st, &What::Quick(Quick::Main)), None);
+            assert!(floats(&st, &What::Quick(Quick::Main)));
+        }
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
         let mut st = State::new(Default::default(), look);
         st.cfg.bar.start_at = StartAt::Pill;
@@ -1894,6 +1931,48 @@ mod tests {
         });
     }
 
+    /// Utility: every panel is opened and closed again and again, as in weeks of use.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn opening_and_closing_leaves_nothing_behind() {
+        crate::hidden::there(w!("SmoothEnduranceTest"), || {
+            use crate::hidden;
+            use windows::Win32::System::{ProcessStatus::*, Threading::*};
+            // Handles, things to draw with, windows, and memory in MB.
+            let used = || unsafe {
+                let me = GetCurrentProcess();
+                let (mut handles, mut m) = (0, PROCESS_MEMORY_COUNTERS_EX { cb: size_of::<PROCESS_MEMORY_COUNTERS_EX>() as u32, ..Default::default() });
+                GetProcessHandleCount(me, &mut handles).unwrap();
+                GetProcessMemoryInfo(me, &mut m as *mut _ as _, m.cb).unwrap();
+                [handles as i64, GetGuiResources(me, GR_GDIOBJECTS) as i64, GetGuiResources(me, GR_USEROBJECTS) as i64, (m.PrivateUsage >> 20) as i64]
+            };
+            let gfx = Gfx::new().unwrap();
+            let st = crate::render::demo(true, None, None);
+            let (m, motion, none) = (hidden::screen(), Motion::default(), Shown::default());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            o.refresh(&st, motion, &none, crate::views::topic::ALL).unwrap();
+            let all: Vec<What> = [What::Start, What::Day, What::Clips, What::Quick(Quick::Main), What::Quick(Quick::Tiles)].into_iter().chain(Island::ALL.iter().map(|i| What::Widget(*i))).collect();
+            let mut round = || {
+                for what in &all {
+                    let open = Shown { panel: Some(Panel { what: what.clone(), monitor: m.id, from: rect(0.0, 0.0, 1.0, 1.0) }), ..Default::default() };
+                    o.refresh(&st, motion, &open, crate::views::topic::ALL).unwrap();
+                    hidden::rest(Duration::from_millis(40), |now| o.tick(now));
+                    o.refresh(&st, motion, &none, crate::views::topic::ALL).unwrap();
+                    hidden::rest(Duration::from_millis(40), |now| o.tick(now));
+                }
+                hidden::rest(Duration::from_millis(700), |now| o.tick(now));
+            };
+            (0..3).for_each(|_| round());
+            let before = used();
+            (0..10).for_each(|_| round());
+            let after = used();
+            println!("{} panels, 10 times: handles, drawing, windows, MB: {before:?} -> {after:?}", all.len());
+            for (what, most) in [40, 10, 10, 8].into_iter().enumerate() {
+                assert!(after[what] - before[what] < most, "something stays: {before:?} -> {after:?}");
+            }
+        });
+    }
+
     /// Utility: what arranging the tiles costs, and that nothing of it stays. The pages follow each other as somebody goes through them.
     #[test]
     #[ignore = "makes windows on a desktop that is never shown"]
@@ -1996,6 +2075,100 @@ mod tests {
         });
     }
 
+    /// The large player while a song goes on: the next line comes in, and pictures of that are kept if somebody wants to look at them.
+    /// Nothing is painted in between, so what moves does it by itself.
+    #[test]
+    #[ignore = "needs a screen"]
+    fn the_lines_of_a_song_move_by_themselves() {
+        crate::hidden::there(w!("SmoothVersesTest"), || {
+            use crate::hidden;
+            use crate::views::topic;
+            use smooth_core::lyrics::{Line, Words};
+            let gfx = Gfx::new().unwrap();
+            let mut st = crate::render::demo(true, None, None);
+            let (m, motion) = (hidden::screen(), Motion::default());
+            st.cfg.home.lyrics = true;
+            let text = ["On my way, on my way", "You know that I have been on my way, on my way", "So tell me how the lights go down", "", "Just tell me how the lights go down", "And once more", "And again", "The end of it"];
+            let lines: Vec<Line> = text.iter().enumerate().map(|(n, t)| Line { at: n as f64 * 3.0, text: t.to_string() }).collect();
+            st.lyrics = Some(Words { lines: lines.into(), timed: true });
+            let t = st.track.as_mut().unwrap();
+            (t.playing, t.position, t.duration, t.at) = (true, 1.2, 60.0, Instant::now());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            let shown = Shown { panel: Some(Panel { what: What::Player, monitor: m.id, from: rect(0.0, 0.0, 1.0, 1.0) }), ..Default::default() };
+            o.refresh(&st, motion, &shown, topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(1380), |now| o.tick(now));
+            let (w, h) = (560.min(m.w), 700.min(m.h));
+            let part = (((m.w - w) / 2 - 340).max(0), m.h - h, w - 130, h);
+            hidden::picture(o.show, part, "verse-before");
+            let left = crate::views::player::next_in(&st).unwrap();
+            hidden::rest(Duration::from_secs_f64(left + 0.002), |now| o.tick(now));
+            let began = Instant::now();
+            o.refresh(&st, motion, &shown, topic::VERSE).unwrap();
+            println!("the next line: {:.1} ms", began.elapsed().as_secs_f32() * 1000.0);
+            for n in 0..14 {
+                hidden::rest(Duration::from_millis(25), |now| o.tick(now));
+                hidden::picture(o.show, part, &format!("verse-{n:02}-{:04}", began.elapsed().as_millis()));
+            }
+            // Paused it stays where it is, and goes on from there.
+            let now = st.track.as_ref().unwrap().now();
+            let t = st.track.as_mut().unwrap();
+            (t.playing, t.position) = (false, now);
+            o.refresh(&st, motion, &shown, topic::MEDIA).unwrap();
+            hidden::rest(Duration::from_millis(600), |now| o.tick(now));
+            hidden::picture(o.show, part, "verse-paused");
+            let t = st.track.as_mut().unwrap();
+            (t.playing, t.position, t.at) = (true, 21.5, Instant::now());
+            o.refresh(&st, motion, &shown, topic::MEDIA).unwrap();
+            hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+            hidden::picture(o.show, part, "verse-last");
+        });
+    }
+
+    /// Issue 51: without the pill Start grows out of the apps and the one panel out of the clock, and the bar is as before afterwards.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn start_grows_out_of_the_apps() {
+        crate::hidden::there(w!("SmoothOnePanelTest"), || {
+            use crate::hidden;
+            use crate::views::topic;
+            let gfx = Gfx::new().unwrap();
+            let (m, motion) = (hidden::screen(), Motion::default());
+            let mut st = crate::render::demo(true, None, None);
+            st.cfg.bar.one_panel = true;
+            st.cfg.bar.start_at = StartAt::Pill;
+            st.code = None;
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            o.refresh(&st, motion, &Shown::default(), topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(600), |now| o.tick(now));
+            assert!(o.island(Island::Pill).is_none(), "no pill");
+            let before = o.island(Island::Apps).unwrap();
+            for (what, island) in [(What::Start, Island::Apps), (What::Home, Island::Status), (What::Start, Island::Apps)] {
+                let shown = Shown { panel: Some(Panel { what: what.clone(), monitor: m.id, from: o.island(island).unwrap() }), ..Default::default() };
+                o.refresh(&st, motion, &shown, topic::VIEW).unwrap();
+                for n in 0..5 {
+                    hidden::rest(Duration::from_millis(60), |now| o.tick(now));
+                    hidden::picture(o.show, (0, 0, m.w, m.h), &format!("one-{what:?}-{n}"));
+                }
+                hidden::rest(Duration::from_millis(900), |now| o.tick(now));
+                hidden::picture(o.show, (0, 0, m.w, m.h), &format!("one-{what:?}-open"));
+                let s = o.surface(Slot::Bar(island)).unwrap();
+                assert!(s.what == what && s.rect.h > 300.0, "{what:?} is {:?} at {:?}", s.what, s.rect);
+                assert!(s.rect.x >= 0.0 && s.rect.right() <= o.ctx.w && s.rect.y >= 0.0);
+                assert!(o.surface(Slot::Pop).is_none(), "nothing floats beside it");
+                // Nothing of the bar lies under it.
+                let r = s.rect;
+                for i in Island::ALL.iter().filter(|i| **i != island) {
+                    let Some(q) = o.island(*i) else { continue };
+                    assert!(q.right() <= r.x + 1.0 || q.x >= r.right() - 1.0, "{i:?} at {q:?} under {what:?} at {r:?}");
+                }
+                o.refresh(&st, motion, &Shown::default(), topic::VIEW).unwrap();
+                hidden::rest(Duration::from_millis(700), |now| o.tick(now));
+                assert_eq!(o.island(Island::Apps).unwrap(), before, "as it was");
+            }
+            hidden::picture(o.show, (0, 0, m.w, m.h), "one-closed");
+        });
+    }
+
     /// A panel that has grown out of the bar stays as high as it is. On a laptop (a user's film, 12/2026) quick settings fell
     /// back to the height of the bar when the movement was over. Here its height changes once more, sooner or later, as it
     /// does when the brightness or an icon in the background is heard of.
@@ -2087,6 +2260,36 @@ mod tests {
                     hidden::picture(o.show, (460, y, 1000, 800), &format!("all-{}", n * 6 + k));
                     assert!(o.leaving.is_empty() && o.island(Apps).is_some());
                 }
+            }
+        });
+    }
+
+    /// A widget that had the colour of a maximised window leaves it behind when it joins a group: issue 42.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn a_coloured_island_joins_a_group() {
+        crate::hidden::there(w!("SmoothWashTest"), || {
+            use crate::{hidden, render};
+            use Island::*;
+            let gfx = Gfx::new().unwrap();
+            let (m, motion) = (hidden::screen(), Motion::default());
+            let mut st = render::demo(true, None, None);
+            st.cfg.bar.order = vec![Disk, Memory, Gpu, Pill, Apps, Status];
+            (st.cfg.bar.combine, st.cfg.bar.groups) = (true, vec![vec![Disk, Memory]]);
+            st.cfg.bar.shelf_colour = "#122334".into();
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            o.restyle(&st, motion, false, None).unwrap();
+            o.shelf_on = 1.0;
+            o.refresh(&st, motion, &Shown::default(), crate::views::topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(600), |now| o.tick(now));
+            assert!(!o.island_glass(Gpu).plain().unwrap() && o.island_glass(Disk).plain().unwrap());
+            st.cfg.bar.groups[0].push(Gpu);
+            st.cfg.bar.gather();
+            for colour in ["#122334", ""] {
+                st.cfg.bar.shelf_colour = colour.into();
+                o.refresh(&st, motion, &Shown::default(), crate::views::topic::ALL).unwrap();
+                hidden::rest(Duration::from_millis(600), |now| o.tick(now));
+                assert!([Disk, Memory, Gpu].iter().all(|i| o.island_glass(*i).plain().unwrap()), "one glass for all of them");
             }
         });
     }
@@ -2244,20 +2447,41 @@ mod tests {
                 hidden::picture(o.show, (0, 0, m.w, m.h), name);
             };
             look(&mut o, 500, "mist-0");
-            o.mist(motion, true, false, Some(&wall)).unwrap();
+            o.mist(motion, true, (false, false), Some(&wall)).unwrap();
             look(&mut o, 350, "mist-1");
             // Asked again, as every few seconds: it goes on.
-            o.mist(motion, true, false, Some(&wall)).unwrap();
+            o.mist(motion, true, (false, false), Some(&wall)).unwrap();
             look(&mut o, 900, "mist-2");
-            o.mist(motion, false, false, Some(&wall)).unwrap();
+            o.mist(motion, false, (false, false), Some(&wall)).unwrap();
             // Somebody touches the mouse and lets go again before it has gone.
             hidden::rest(Duration::from_millis(100), |now| o.tick(now));
-            o.mist(motion, true, false, Some(&wall)).unwrap();
+            o.mist(motion, true, (false, true), Some(&wall)).unwrap();
+            assert!(o.mist.as_ref().is_some_and(|m| m.behind.is_none()), "no window shines through");
             hidden::rest(Duration::from_millis(1000), |now| o.tick(now));
             assert_eq!(o.under.Children().unwrap().Count().unwrap(), 1);
-            o.mist(motion, false, false, None).unwrap();
+            o.mist(motion, false, (false, false), None).unwrap();
             look(&mut o, 500, "mist-3");
             assert!(o.mist.is_none() && o.under.Children().unwrap().Count().unwrap() == 0, "nothing is left of it");
+            // With the bar hidden as well, whichever of the two goes first, the blur stays (a user's film, 1/2027). Only when it has gone
+            // is the window free.
+            let seen = |o: &Overlay| unsafe { windows::Win32::UI::WindowsAndMessaging::IsWindowVisible(smooth_platform::util::hwnd(o.show)) }.as_bool();
+            for bar_first in [true, false] {
+                if bar_first {
+                    o.step_aside(&st, motion, Side::Gone, None);
+                    look(&mut o, 900, "mist-4");
+                    assert!(!seen(&o), "nothing to show");
+                }
+                o.mist(motion, true, (false, true), Some(&wall)).unwrap();
+                o.step_aside(&st, motion, Side::Gone, None);
+                look(&mut o, 1500, "mist-5");
+                assert!(seen(&o) && o.mist.as_ref().is_some_and(|m| m.gone.is_none()), "the blur is there, bar first: {bar_first}");
+                o.mist(motion, false, (false, true), Some(&wall)).unwrap();
+                look(&mut o, 900, "mist-6");
+                assert!(!seen(&o) && o.mist.is_none(), "and gone, with its window");
+                o.step_aside(&st, motion, Side::Here, None);
+                look(&mut o, 700, "mist-7");
+                assert!(seen(&o), "the bar is back");
+            }
         });
     }
 }

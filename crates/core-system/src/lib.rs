@@ -11,6 +11,7 @@ pub mod dialog;
 pub mod displays;
 pub mod elevated_start;
 pub mod elevation;
+pub mod frame_rights;
 pub mod os;
 pub mod package;
 pub mod power_plans;

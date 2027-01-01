@@ -93,12 +93,26 @@ pub struct Desktop {
     pub shown: Shown,
     /// Utility: while nobody uses the computer, all but the cards and the bar is blurred.
     pub blur: bool,
+    /// Utility: and the windows are gone behind it, instead of shining through.
+    pub hide_windows: bool,
     /// With `Icons::Idle`, `Shown::Idle` or `blur`: after so many seconds without a key or the mouse.
     pub icons_after: u32,
+    /// Utility: meanwhile the bar is not there either, nor the pointer.
+    pub hide_bar: bool,
+    pub hide_pointer: bool,
+    /// Utility: only a key or a button of the mouse ends it, not a mouse that was merely moved.
+    pub wake_click: bool,
     /// Utility: `ScreenName::key` of those that stay as they are while nobody uses the computer. All others go idle.
     pub idle_off: Vec<String>,
     #[serde(deserialize_with = "tolerant")]
     pub items: Vec<Item>,
+}
+
+impl Desktop {
+    /// Utility: is anything but the icons of Windows to change while nobody uses the computer?
+    pub fn rests(&self) -> bool {
+        self.blur || self.hide_bar || self.hide_pointer || self.on && self.shown == Shown::Idle
+    }
 }
 
 /// One card that makes no sense, or one of a newer version, does not take the others with it.
@@ -134,7 +148,7 @@ pub fn photo(path: &str) -> bool {
 
 impl Default for Desktop {
     fn default() -> Self {
-        Self { on: false, lock: false, icons: Icons::Show, shown: Shown::Always, blur: false, icons_after: 30, idle_off: vec![], items: first() }
+        Self { on: false, lock: false, icons: Icons::Show, shown: Shown::Always, blur: false, hide_windows: true, icons_after: 30, hide_bar: false, hide_pointer: false, wake_click: false, idle_off: vec![], items: first() }
     }
 }
 

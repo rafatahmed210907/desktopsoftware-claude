@@ -15,6 +15,8 @@ use std::time::Instant;
 use core_model::{
     CpuSnapshot, DiskIoSnapshot, MemorySnapshot, Metric, NetworkSnapshot, SystemSnapshot,
 };
+use core_process::cycles::Cycles;
+pub use providers::GpuParts;
 use providers::{GpuProvider, NoGpuProvider, default_gpu_provider, thermal};
 use sysinfo::{Disks, MINIMUM_CPU_UPDATE_INTERVAL, Networks, System};
 
@@ -60,6 +62,8 @@ pub struct Sampler {
     asked: Graphics,
     /// There is a library of the maker of the card.
     known: bool,
+    /// How much the processor had done until the last sample.
+    cycles: Option<Cycles>,
     cpu_clock: Option<providers::cpu_clock::CpuClock>,
     frames: providers::frames::FrameCounter,
     temperature: thermal::CpuTemperature,
@@ -99,6 +103,7 @@ impl Sampler {
             gpu: None,
             asked: Graphics::Nothing,
             known: providers::has_vendor_library(),
+            cycles: Cycles::now(),
             cpu_clock: providers::cpu_clock::CpuClock::open(),
             frames: providers::frames::FrameCounter::default(),
             temperature: thermal::CpuTemperature::default(),
@@ -118,6 +123,13 @@ impl Sampler {
     /// for once a minute while nobody does.
     pub fn set_watched(&mut self, watched: bool) {
         self.temperature.set_watched(watched);
+    }
+
+    /// Which of its values are shown anywhere, while all of it is asked for.
+    pub fn set_graphics_parts(&mut self, parts: GpuParts) {
+        if let Some(gpu) = self.gpu.as_mut() {
+            gpu.want(parts);
+        }
     }
 
     /// How much the graphics card is asked for. What is not asked for is reported
@@ -188,8 +200,20 @@ impl Sampler {
             }
         };
 
-        let cpu = self.system.global_cpu_usage();
-        let per_core: Vec<f32> = self.system.cpus().iter().map(|core| core.usage()).collect();
+        // Counted in cycles, as the Task Manager of Windows does. The times
+        // sysinfo reads jump about when programs work for a moment only.
+        let cycles = Cycles::now();
+        let exact = std::mem::replace(&mut self.cycles, cycles.clone())
+            .zip(cycles)
+            .and_then(|(was, now)| now.busy(&was))
+            .filter(|cores| cores.len() == self.system.cpus().len());
+        let (cpu, per_core) = match exact {
+            Some(cores) => (cores.iter().sum::<f32>() / cores.len() as f32, cores),
+            None => (
+                self.system.global_cpu_usage(),
+                self.system.cpus().iter().map(|core| core.usage()).collect(),
+            ),
+        };
         let cpu_name = self
             .system
             .cpus()
@@ -198,8 +222,19 @@ impl Sampler {
             .filter(|b| !b.is_empty())
             .unwrap_or_else(|| "CPU".to_owned());
 
-        // A real CPU sensor when Afterburner runs, else Windows' own zones.
+        // A real CPU sensor when a program runs that shares one, else Windows'
+        // own zones.
         let shared = providers::afterburner::read();
+        let warm = shared
+            .cpu_temperature_c
+            .or_else(|| {
+                let watched = self.temperature.is_watched();
+                watched.then(providers::core_temp::read).flatten()
+            })
+            .or_else(|| {
+                let watched = self.temperature.is_watched();
+                watched.then(providers::hwinfo::read).flatten()
+            });
         let frame_rate = match (self.frames.sample(), shared.frame_rate) {
             (Metric::Unavailable { .. }, Some(value)) => Metric::available(value),
             (counted, _) => counted,
@@ -214,8 +249,7 @@ impl Sampler {
                 name: cpu_name,
                 usage_percent: cpu,
                 cores: self.system.cpus().len(),
-                temperature_c: shared
-                    .cpu_temperature_c
+                temperature_c: warm
                     .map_or_else(|| self.temperature.read(), Metric::available),
                 package_watts: shared.cpu_power_watts.map_or_else(
                     || {

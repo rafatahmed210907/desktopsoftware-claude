@@ -20,6 +20,9 @@ pub struct Fixed {
     pub user: String,
     pub description: String,
     pub arch: &'static str,
+    /// Utility: the family of the package it belongs to, such as `claude_pzs8sxrjxfjjc`, in small letters. Also of helpers of
+    /// Windows that work for that app alone.
+    pub package: String,
 }
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Proc {
@@ -55,7 +58,7 @@ struct Raw {
     threads: u32,
     private: i64,
     _a: [u32; 2],
-    _cycles: u64,
+    cycles: u64,
     created: i64,
     user: i64,
     kernel: i64,
@@ -87,7 +90,7 @@ struct RawThread {
 #[cfg(target_pointer_width = "64")]
 const _: () = {
     use std::mem::offset_of;
-    assert!(size_of::<Raw>() == 256 && offset_of!(Raw, pid) == 80 && offset_of!(Raw, read) == 232 && size_of::<RawThread>() == 80 && offset_of!(RawThread, state) == 68);
+    assert!(size_of::<Raw>() == 256 && offset_of!(Raw, cycles) == 24 && offset_of!(Raw, pid) == 80 && offset_of!(Raw, read) == 232 && size_of::<RawThread>() == 80 && offset_of!(RawThread, state) == 68);
 };
 
 const WAITING: u32 = 5;
@@ -100,6 +103,8 @@ pub struct List {
     users: HashMap<Vec<u8>, String>,
     descriptions: HashMap<String, String>,
     at: Option<Instant>,
+    /// Utility: all cycles there were until then, where they can be counted.
+    cycles: Option<crate::load::Cycles>,
 }
 impl List {
     pub fn look(&mut self) -> Vec<Proc> {
@@ -109,6 +114,10 @@ impl List {
         self.at = Some(now);
         // In steps of 100 ns, of all processors together.
         let whole = secs * 1e7 * std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
+        // Or in cycles: see `load`.
+        let cycles = crate::load::Cycles::now();
+        let passed = std::mem::replace(&mut self.cycles, cycles).zip(cycles).map(|(was, now)| now.whole.saturating_sub(was.whole) as f64);
+        let whole = passed.unwrap_or(whole).max(1.0);
         let mut known = HashMap::with_capacity(self.known.len());
         let mut out = vec![];
         for r in raw {
@@ -117,7 +126,7 @@ impl List {
                 continue;
             }
             let was = self.known.remove(&(r.pid, r.created));
-            let (time, bytes) = (r.cpu as i64, r.disk as i64);
+            let (time, bytes) = (if cycles.is_some() { r.cycles } else { r.cpu } as i64, r.disk as i64);
             let (cpu, disk) = match &was {
                 Some(w) if secs > 0.0 => (((time - w.0).max(0) as f64 / whole) as f32, (bytes - w.1).max(0) as f64 / secs),
                 _ => (0.0, 0.0),
@@ -131,12 +140,15 @@ impl List {
     }
     fn details(&mut self, pid: u32, was: Option<Arc<Fixed>>) -> (Arc<Fixed>, bool) {
         unsafe {
-            let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else { return (was.unwrap_or_default(), false) };
+            let Ok(p) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
+                // A service, for example. Its file says where it is from.
+                return (was.unwrap_or_else(|| Arc::new(Fixed { package: image(pid).and_then(|p| family(&p)).unwrap_or_default(), ..Default::default() })), false);
+            };
             let efficient = is_efficient(p);
             let fixed = was.unwrap_or_else(|| {
                 let exe = crate::util::process_path(pid).unwrap_or_default();
                 let description = if exe.is_empty() { String::new() } else { self.descriptions.entry(exe.clone()).or_insert_with(|| crate::wins::describe(&exe)).clone() };
-                Arc::new(Fixed { user: self.user(p), arch: arch(p), description, exe })
+                Arc::new(Fixed { user: self.user(p), arch: arch(p), package: package(p).or_else(|| family(&exe)).unwrap_or_default(), description, exe })
             });
             let _ = CloseHandle(p);
             (fixed, efficient)
@@ -159,6 +171,31 @@ impl List {
             self.users.entry(key).or_insert_with(|| account(sid)).clone()
         }
     }
+}
+fn package(p: HANDLE) -> Option<String> {
+    let (mut b, mut n) = ([0u16; 128], 128u32);
+    let r = unsafe { windows::Win32::Storage::Packaging::Appx::GetPackageFamilyName(p, &mut n, Some(PWSTR(b.as_mut_ptr()))) };
+    (r.is_ok() && n > 1).then(|| String::from_utf16_lossy(&b[..n as usize - 1]).to_lowercase())
+}
+/// The family of the package a file is installed with: its folder is name, version, processor, resources and maker.
+fn family(path: &str) -> Option<String> {
+    let path = path.to_lowercase();
+    let folder = path.split_once(r"\windowsapps\")?.1.split('\\').next()?;
+    let parts: Vec<&str> = folder.split('_').collect();
+    (parts.len() == 5 && !parts[0].is_empty() && !parts[4].is_empty()).then(|| format!("{}_{}", parts[0], parts[4]))
+}
+/// The file of a process that may not be opened, as `\Device\HarddiskVolume3\…`.
+fn image(pid: u32) -> Option<String> {
+    #[repr(C)]
+    struct Ask {
+        pid: usize,
+        name: UNICODE_STRING,
+    }
+    const IMAGE_OF: SYSTEM_INFORMATION_CLASS = SYSTEM_INFORMATION_CLASS(88);
+    let mut b = [0u16; 1024];
+    let mut ask = Ask { pid: pid as usize, name: UNICODE_STRING { Length: 0, MaximumLength: size_of_val(&b) as u16, Buffer: PWSTR(b.as_mut_ptr()) } };
+    let r = unsafe { NtQuerySystemInformation(IMAGE_OF, &mut ask as *mut _ as _, size_of::<Ask>() as u32, std::ptr::null_mut()) };
+    (r.is_ok() && ask.name.Length > 0).then(|| String::from_utf16_lossy(&b[..(ask.name.Length as usize / 2).min(b.len())]))
 }
 fn account(sid: PSID) -> String {
     unsafe {
@@ -190,6 +227,7 @@ struct One {
     pid: u32,
     created: i64,
     cpu: u64,
+    cycles: u64,
     disk: u64,
     written: u64,
     rest: Proc,
@@ -237,7 +275,7 @@ unsafe fn read(b: &[u64], len: usize) -> Vec<One> {
             };
             // One that has ended is listed for as long as somebody holds on to it.
             if r.threads > 0 || r.name.Buffer.is_null() || rest.file.eq_ignore_ascii_case("Secure System") {
-                out.push(One { pid: r.pid as u32, created: r.created, cpu: (r.user + r.kernel).max(0) as u64, disk: (r.read + r.written).max(0) as u64, written: r.written.max(0) as u64, rest });
+                out.push(One { pid: r.pid as u32, created: r.created, cpu: (r.user + r.kernel).max(0) as u64, cycles: r.cycles, disk: (r.read + r.written).max(0) as u64, written: r.written.max(0) as u64, rest });
             }
             if r.next == 0 {
                 break;
@@ -407,6 +445,23 @@ pub fn disconnect(session: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    #[ignore = "looks at the processes of this computer"]
+    fn packages_of_this_computer() {
+        for p in List::default().look().iter().filter(|p| !p.fixed.package.is_empty()) {
+            println!("{} {} {}", p.fixed.package, p.file, p.memory >> 20);
+        }
+    }
+    #[test]
+    fn a_file_says_its_package() {
+        let of = |p: &str| family(p);
+        assert_eq!(of(r"\Device\HarddiskVolume3\Program Files\WindowsApps\Claude_20.12914.0.0_x64__pzs8sxrjxfjjc\app\resources\cowork-svc.exe").as_deref(), Some("claude_pzs8sxrjxfjjc"));
+        assert_eq!(of(r"C:\Windows\System32\svchost.exe"), None);
+        assert_eq!(of(r"C:\Program Files\WindowsApps\odd\a.exe"), None);
+        // Also of ourselves, without being opened.
+        let me = image(std::process::id()).unwrap().to_lowercase();
+        assert!(me.contains("smooth_platform") && me.ends_with(".exe"), "{me}");
+    }
     fn one(pid: u32, parent: u32, created: i64) -> Proc {
         Proc { pid, parent, created, ..Default::default() }
     }

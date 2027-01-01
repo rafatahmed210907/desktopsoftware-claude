@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use core_update::github::GithubSource;
-use core_update::{UpdateChannel, UpdateError};
+use core_update::{UpdateChannel, UpdateError, UpdateInfo};
 
 use engine::{APP_EXE, Args, InstallKind};
 use ui::Handle;
@@ -133,38 +133,20 @@ fn update(args: &Args, app_dir: &Path, handle: &Handle) -> Result<(), Stop> {
 
     // Installed copies update through the setup; portable ones from the zip.
     let kind = engine::install_kind(app_dir);
-    let (name, url) = match (&kind, &info.installer) {
-        (InstallKind::Installed, Some(setup)) => (setup.name.clone(), setup.url.clone()),
-        _ => (info.asset_name.clone(), info.asset_url.clone()),
-    };
-
     let staging = std::env::temp_dir().join("windows-all-in-one-utility-update");
-    let title = format!("Downloading version {}", info.version);
-    handle.working(&title, "Starting download…", Some(0.0));
-    let mut last = std::time::Instant::now();
-    let staged = source
-        .stage_asset_with_progress(&info, &name, &url, Some(core_update::signing_key_hex()), &staging, &mut |done, total| {
-            if last.elapsed() >= Duration::from_millis(80) || done == total {
-                last = std::time::Instant::now();
-                let fraction = if total > 0 { Some(done as f32 / total as f32) } else { None };
-                let detail = if total > 0 {
-                    format!("{} of {}", engine::megabytes(done), engine::megabytes(total))
-                } else {
-                    engine::megabytes(done)
-                };
-                handle.working(&title, detail, fraction);
-            }
-        })
-        .map_err(|error| match error {
-            UpdateError::Signature(_) | UpdateError::Checksum(_) | UpdateError::HashMismatch { .. } => Stop::new(
-                "Couldn't verify the download",
-                format!("Nothing was installed. {error}. Get the new version from the release page instead."),
-                true,
-            ),
-            other => network(other),
-        })?;
-
-    log(format!("verified {}", staged.display()));
+    // First only what has changed. Whatever is wrong with that, the whole file follows.
+    let small = match small_update(&source, &info, kind, app_dir, &staging, handle) {
+        Some(Ok(new)) => Some(new),
+        Some(Err(error)) => {
+            log(format!("small update not used: {error}"));
+            None
+        }
+        None => None,
+    };
+    let new = match small {
+        Some(new) => new,
+        None => whole_update(&source, &info, kind, &staging, handle)?,
+    };
     handle.working(
         "Download verified",
         "Signature and checksum match the release.",
@@ -172,12 +154,12 @@ fn update(args: &Args, app_dir: &Path, handle: &Handle) -> Result<(), Stop> {
     );
     wait_for_app(args, &app_exe, handle)?;
 
-    match kind {
-        InstallKind::Installed => {
+    match new {
+        New::Setup(setup) => {
             // The setup also replaces this updater's own exe, which can't be
             // overwritten while it runs. So start the setup and step aside:
             // it waits for the updater to exit, installs, and opens the app.
-            std::process::Command::new(&staged)
+            std::process::Command::new(&setup)
                 .args(["/S", "/RELAUNCH"])
                 .spawn()
                 .map_err(|error| Stop::new("Couldn't start the setup", error.to_string(), true))?;
@@ -187,22 +169,24 @@ fn update(args: &Args, app_dir: &Path, handle: &Handle) -> Result<(), Stop> {
             );
             handle.update(|view| view.auto_close_ms = Some(1_800));
         }
-        InstallKind::Portable | InstallKind::Standalone => {
+        New::Zip(_) | New::Files(..) => {
             let title = format!("Installing version {}", info.version);
-            handle.working(
-                &title,
-                "Replacing app files. Your data folder is kept.",
-                Some(0.0),
-            );
-            engine::apply_portable(&staged, app_dir, &mut |done, total| {
-                handle.working(
-                    &title,
-                    "Replacing app files. Your data folder is kept.",
-                    Some(done as f32 / total.max(1) as f32),
-                );
-            })
-            .map_err(|error| Stop::new("Couldn't replace the app files", error, true))?;
-            let _ = std::fs::remove_file(&staged);
+            let detail = "Replacing app files. Your data folder is kept.";
+            handle.working(&title, detail, Some(0.0));
+            let mut progress = |done: usize, total: usize| {
+                handle.working(&title, detail, Some(done as f32 / total.max(1) as f32));
+            };
+            let failed = |error| Stop::new("Couldn't replace the app files", error, true);
+            match &new {
+                New::Files(dir, files) => {
+                    engine::apply_files(dir, files, app_dir, &mut progress).map_err(failed)?;
+                    let _ = std::fs::remove_dir_all(dir);
+                }
+                New::Zip(zip) | New::Setup(zip) => {
+                    engine::apply_portable(zip, app_dir, &mut progress).map_err(failed)?;
+                    let _ = std::fs::remove_file(zip);
+                }
+            }
             if !args.no_relaunch {
                 let _ = std::process::Command::new(&app_exe)
                     .arg(format!("--updated-from={current}"))
@@ -216,6 +200,134 @@ fn update(args: &Args, app_dir: &Path, handle: &Handle) -> Result<(), Stop> {
     }
     log(format!("updated to {}", info.version));
     Ok(())
+}
+
+/// The new version, verified and ready to be put in place.
+enum New {
+    /// Run it: the whole setup, or a small one beside the programs it installs.
+    Setup(PathBuf),
+    /// The whole portable zip.
+    Zip(PathBuf),
+    /// Files of the portable version, by their place below this folder.
+    Files(PathBuf, Vec<PathBuf>),
+}
+
+/// Downloads what has changed since the installed version and builds the new
+/// one from it. `None` when the release has nothing like that for this copy.
+fn small_update(
+    source: &GithubSource,
+    info: &UpdateInfo,
+    kind: InstallKind,
+    app_dir: &Path,
+    staging: &Path,
+    handle: &Handle,
+) -> Option<Result<New, UpdateError>> {
+    let small = info.small.as_ref()?;
+    if kind == InstallKind::Standalone {
+        return None;
+    }
+    let installed = kind == InstallKind::Installed;
+    Some((|| {
+        let title = format!("Downloading version {}", info.version);
+        let package = source.stage_asset_with_progress(
+            info,
+            &small.name,
+            &small.url,
+            Some(core_update::signing_key_hex()),
+            staging,
+            &mut download_progress(handle, &title, "Only what has changed: "),
+        )?;
+        log(format!("verified {}", package.display()));
+        let title = format!("Building version {}", info.version);
+        let out = staging.join("new");
+        let files =
+            core_update::small::rebuild(&package, app_dir, &out, installed, &mut |done, total| {
+                handle.working(
+                    &title,
+                    "From your version and what has changed.",
+                    Some(done as f32 / total.max(1) as f32),
+                );
+            });
+        let _ = std::fs::remove_file(&package);
+        let files = files.inspect_err(|_| {
+            let _ = std::fs::remove_dir_all(&out);
+        })?;
+        log(format!("built {} files", files.len()));
+        Ok(if installed {
+            New::Setup(out.join(core_update::small::SETUP))
+        } else {
+            New::Files(out, files)
+        })
+    })())
+}
+
+/// Shows how much of a download is there, a few times a second.
+fn download_progress<'a>(
+    handle: &'a Handle,
+    title: &'a str,
+    before: &'a str,
+) -> impl FnMut(u64, u64) + 'a {
+    handle.working(title, "Starting download…", Some(0.0));
+    let mut last = std::time::Instant::now();
+    move |done, total| {
+        if last.elapsed() >= Duration::from_millis(80) || done == total {
+            last = std::time::Instant::now();
+            let fraction = (total > 0).then_some(done as f32 / total as f32);
+            let detail = if total > 0 {
+                format!(
+                    "{before}{} of {}",
+                    engine::megabytes(done),
+                    engine::megabytes(total)
+                )
+            } else {
+                format!("{before}{}", engine::megabytes(done))
+            };
+            handle.working(title, detail, fraction);
+        }
+    }
+}
+
+/// Downloads the setup for installed copies, or else the portable zip.
+fn whole_update(
+    source: &GithubSource,
+    info: &UpdateInfo,
+    kind: InstallKind,
+    staging: &Path,
+    handle: &Handle,
+) -> Result<New, Stop> {
+    let setup = info
+        .installer
+        .as_ref()
+        .filter(|_| kind == InstallKind::Installed);
+    let (name, url) = match setup {
+        Some(setup) => (&setup.name, &setup.url),
+        None => (&info.asset_name, &info.asset_url),
+    };
+    let title = format!("Downloading version {}", info.version);
+    let staged = source
+        .stage_asset_with_progress(
+            info,
+            name,
+            url,
+            Some(core_update::signing_key_hex()),
+            staging,
+            &mut download_progress(handle, &title, ""),
+        )
+        .map_err(|error| match error {
+            UpdateError::Signature(_) | UpdateError::Checksum(_) | UpdateError::HashMismatch { .. } => Stop::new(
+                "Couldn't verify the download",
+                format!("Nothing was installed. {error}. Get the new version from the release page instead."),
+                true,
+            ),
+            other => network(other),
+        })?;
+
+    log(format!("verified {}", staged.display()));
+    Ok(if setup.is_some() {
+        New::Setup(staged)
+    } else {
+        New::Zip(staged)
+    })
 }
 
 fn network(error: UpdateError) -> Stop {

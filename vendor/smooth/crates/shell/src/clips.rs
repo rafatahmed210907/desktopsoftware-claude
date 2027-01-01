@@ -416,7 +416,7 @@ impl App {
                     p.stroke(a, 12.0, 1.0, st.pal.line);
                 }
                 None => {
-                    let mut ui = Ui::new(p, st, crate::ui::Ctx { apps: 0, monitor, w, h });
+                    let mut ui = Ui::new(p, st, crate::ui::Ctx { tray_small: false, apps: 0, monitor, w, h });
                     let c = ui.c;
                     ui.p.fill(a, 13.0, if c.dark { smooth_core::color::rgb(0x26262b) } else { smooth_core::color::rgb(0xf6f6f8) });
                     let mut r = a.inset(7.0, 7.0);
@@ -452,7 +452,7 @@ impl App {
         let (st, monitor) = (&self.st, self.st.monitor);
         let drawn = self.gfx.offscreen(px, px, scale, |p| {
             let a = p.area();
-            let ui = Ui::new(p, st, crate::ui::Ctx { apps: 0, monitor, w: side, h: side });
+            let ui = Ui::new(p, st, crate::ui::Ctx { tray_small: false, apps: 0, monitor, w: side, h: side });
             ui.picture(&IconRef::App(st.cfg.bar.icons.get(&id).unwrap_or(&id).clone()), a.inset(2.0, 2.0));
         });
         let Ok(bgra) = drawn else { return };

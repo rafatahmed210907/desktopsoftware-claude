@@ -3,8 +3,8 @@ use crate::state::State;
 use crate::ui::Ctx;
 use crate::views::bar;
 use smooth_compose::painter::Shared;
-use smooth_core::config::{Edge, Island};
-use smooth_core::layout::{balanced, fit_apps, grow, grow_apart, hold_middle, row, spread, widths, Item, Placed};
+use smooth_core::config::{Edge, Flank, Island};
+use smooth_core::layout::{balanced, fit_apps, flanks, grow, grow_apart, hold_middle, row, spread, widths, Item, Placed};
 use smooth_core::notch::Activity;
 use smooth_core::{rect, Rect};
 use std::cmp::Ordering;
@@ -24,7 +24,9 @@ pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
-    let centred = st.cfg.bar.apps_in_middle;
+    // Utility: with a place chosen for some of them nothing is shared out between the sides.
+    let placed_by_hand = st.cfg.bar.at_edges && !st.cfg.bar.sides.is_empty();
+    let centred = st.cfg.bar.apps_in_middle && !placed_by_hand;
     // Utility: the islands of downloads and of a voice chat are only there while there are some, or while they are open.
     let mut wanted = st.cfg.bar.order.clone();
     let open = grown.map(|g| g.0);
@@ -40,6 +42,14 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         Island::Music => st.music_here(),
         _ => true,
     });
+    let first = |i: Island| wanted.iter().position(|o| *o == i);
+    let greets = first(Island::Pill).zip(first(Island::Apps)).is_some_and(|(p, a)| p.abs_diff(a) == 1);
+    let inner = |i: Island| i == Island::Apps || st.cfg.bar.together(i, Island::Apps) || greets && i == Island::Pill;
+    let rank: Vec<(Island, u8)> = wanted.iter().map(|i| (*i, match st.cfg.bar.flank(*i, &wanted, &inner) { Flank::Left => 0, Flank::Middle => 1, Flank::Right => 2 })).collect();
+    let rank = |i: Island| rank.iter().find(|r| r.0 == i).map_or(1, |r| r.1);
+    if placed_by_hand {
+        wanted.sort_by_key(|i| rank(*i));
+    }
     let order = &if centred { balanced(&wanted, &widths(st.cfg.bar.tray_room(), &st.cfg.bar.forms), ctx.w, &|a, b| st.cfg.bar.together(a, b)) } else { wanted };
     let mid = order.iter().position(|i| *i == Island::Pill).or_else(|| order.iter().position(|i| *i == Island::Apps)).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
@@ -60,7 +70,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     // the row hangs on one side, it is in the middle as a whole.
     let kinds: Vec<_> = items.iter().map(|i| i.kind).collect();
     let grouped = smooth_core::layout::has_groups(&kinds, &|a, b| st.cfg.bar.together(a, b));
-    ctx.apps = n;
+    (ctx.apps, ctx.tray_small) = (n, false);
     let sides = beside(&items);
     let whole = needs(sides) + bar::size(st, sh, *ctx, Island::Apps).0 > ctx.w - MARGIN * 2.0 || (sides.0 - sides.2).abs() > UNEVEN;
     let centred = centred && !(grouped && whole);
@@ -72,8 +82,15 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         if ctx.apps >= n.min(4) && room >= least {
             break;
         }
+        // Utility: first the icons of the tray fold into one pill. They are the last to go: what runs in the background is looked
+        // for beside the clock.
+        if let Some(t) = items.iter().position(|i| i.kind == Island::Tray).filter(|_| !ctx.tray_small) {
+            ctx.tray_small = true;
+            items[t].w = bar::size(st, sh, *ctx, Island::Tray).0;
+            continue;
+        }
         // Too tight: apps matter more than the widgets, and those furthest from the pill go first.
-        let far = |i: &Item<Island>| order.iter().position(|o| *o == i.kind).unwrap_or(mid).abs_diff(mid);
+        let far = |i: &Item<Island>| (i.kind != Island::Tray, order.iter().position(|o| *o == i.kind).unwrap_or(mid).abs_diff(mid));
         let Some(out) = items.iter().filter(|i| !i.kind.fixed()).max_by_key(|i| far(i)).map(|i| i.kind) else { break };
         items.retain(|i| i.kind != out);
     }
@@ -104,7 +121,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         at(Island::Pill).zip(at(Island::Apps)).is_some_and(|(p, a)| p.abs_diff(a) == 1)
     };
     let inner = |i: Island| one(i) || pill && i == Island::Pill;
-    let apart = st.cfg.bar.at_edges && spread(&mut placed, &inner, ctx.w, MARGIN, end, GAP);
+    let apart = if placed_by_hand { flanks(&mut placed, &rank, ctx.w, MARGIN, end, GAP) } else { st.cfg.bar.at_edges && spread(&mut placed, &inner, ctx.w, MARGIN, end, GAP) };
     if centred && !apart {
         hold_middle(&mut placed, &one, ctx.w, MARGIN, end);
     }
@@ -119,7 +136,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
             Ordering::Greater => 0.0,
         };
         // At the edges there is room towards the middle only.
-        placed = if apart { grow_apart(&placed, i, s.0, if inner(i) { 0.5 } else { 1.0 - hold }, ctx.w, GAP, MARGIN) } else { grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN) };
+        placed = if apart { grow_apart(&placed, i, s.0, if placed_by_hand { rank(i) as f32 / 2.0 } else if inner(i) { 0.5 } else { 1.0 - hold }, ctx.w, GAP, MARGIN) } else { grow(&placed, i, s.0, hold, ctx.w, GAP, MARGIN) };
     }
     // Like everything next to a panel, it leaves when there is no room for both.
     placed.extend(corner.filter(|c| placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x)));
@@ -236,7 +253,7 @@ mod tests {
     use smooth_compose::Gfx;
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = smooth_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None };
-        (Ctx { apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))
+        (Ctx { tray_small: false, apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
@@ -266,6 +283,80 @@ mod tests {
             assert!(far >= 10.0 - 0.01, "a panel stays clear of the largest");
             assert!((now.y - over.y).abs() < 6.0);
         }
+    }
+    /// Issue 40: each widget where its user wants it, also the apps.
+    #[test]
+    fn widgets_stand_on_the_side_they_were_given() {
+        let sh = shared();
+        for combine in [false, true] {
+            let (mut ctx, mut st) = screen(2560.0, 1440.0);
+            let b = &mut st.cfg.bar;
+            b.order = vec![Island::Disk, Island::Memory, Island::Pill, Island::Apps, Island::Cpu, Island::Status];
+            (b.combine, b.groups) = (combine, vec![vec![Island::Disk, Island::Memory]]);
+            b.at_edges = true;
+            let plain = islands(&st, &sh, &mut ctx, None);
+            b_sides(&mut st, &[(Island::Apps, Flank::Left), (Island::Disk, Flank::Right)]);
+            let all = islands(&st, &sh, &mut ctx, None);
+            assert_eq!(all.len(), plain.len());
+            let at = |i: Island| all.iter().find(|p| p.0 == i).unwrap().1;
+            let first = if combine { at(Island::Apps) } else { at(Island::Memory) };
+            assert!(first.x == MARGIN && at(Island::Apps).right() < 1100.0, "the apps are at the left edge");
+            assert!((at(Island::Pill).cx() - 1280.0).abs() < 2.0, "the greeting stays in the middle: {:?}", at(Island::Pill));
+            assert!(at(Island::Disk).x > 1280.0 && at(Island::Status).right() <= 2560.0 - MARGIN + 0.5);
+            // Memory shares the glass of the disks, so it goes with them, and without that it stays.
+            assert_eq!(at(Island::Memory).x > 1280.0, combine);
+            assert!(all.windows(2).all(|p| p[0].1.right() < p[1].1.x));
+            // A panel at the right edge opens to the left.
+            let open = islands(&st, &sh, &mut ctx, Some((Island::Status, (384.0, 500.0))));
+            assert!(open.iter().any(|(i, r)| *i == Island::Status && r.right() <= 2560.0 - MARGIN + 0.5 && r.w == 384.0));
+            // Nobody in the middle.
+            b_sides(&mut st, &[(Island::Apps, Flank::Left), (Island::Pill, Flank::Left)]);
+            let all = islands(&st, &sh, &mut ctx, None);
+            assert!(all.iter().all(|p| p.1.right() < 1280.0 || p.1.x > 1280.0));
+            // Too narrow for that: one row, as always.
+            let (mut small, _) = screen(700.0, 600.0);
+            assert!(islands(&st, &sh, &mut small, None).windows(2).all(|p| p[0].1.right() < p[1].1.x));
+        }
+    }
+    fn b_sides(st: &mut State, sides: &[(Island, Flank)]) {
+        st.cfg.bar.sides = sides.iter().copied().collect();
+    }
+    /// What runs in the background is looked for beside the clock. On a small screen it is one pill, but it is there.
+    #[test]
+    fn the_tray_folds_before_it_goes() {
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1920.0, 1080.0);
+        for i in 1..=8 {
+            let mut icon = smooth_platform::tray::Icon::default();
+            icon.pin_key = format!("app:chat:{i}");
+            icon.image = Some(smooth_platform::image::Pixels { w: 1, h: 1, bgra: vec![255; 4] }.into());
+            st.cfg.bar.toggle_tray_pin(&icon.pin_key.clone());
+            st.tray.push(icon);
+        }
+        st.cfg.bar.order.retain(|i| *i != Island::Steam);
+        let tray = |st: &State, ctx: &mut Ctx| islands(st, &sh, ctx, None).iter().find(|p| p.0 == Island::Tray).map(|p| p.1.w);
+        let wide = tray(&st, &mut screen(2560.0, 1440.0).0).unwrap();
+        let mut small = false;
+        for w in [1536.0, 1366.0, 1280.0, 1097.0] {
+            let mut ctx = screen(w, 800.0).0;
+            let now = tray(&st, &mut ctx).unwrap_or_else(|| panic!("no tray at {w}"));
+            assert!(now > 40.0 && now <= wide && (!ctx.tray_small || now < 90.0), "{w}: {now}");
+            small = ctx.tray_small;
+        }
+        assert!(small, "one pill on the smallest");
+        st.cfg.bar.tray_shows = smooth_core::config::TrayShows::Pill;
+        let one = tray(&st, &mut ctx).unwrap();
+        assert!(one < wide / 2.0 && !ctx.tray_small, "{one} {wide}");
+        // Issue 46: the pins stay, and an arrow opens the others, if there are any.
+        st.cfg.bar.tray_shows = smooth_core::config::TrayShows::Arrow;
+        assert_eq!(tray(&st, &mut ctx), Some(wide), "all of them are there already");
+        st.cfg.bar.tray_pins.truncate(3);
+        let some = tray(&st, &mut ctx).unwrap();
+        assert!(some < wide, "{some}");
+        assert_eq!(bar::tray_others(&st, ctx).len(), 5);
+        st.cfg.bar.tray_pins.clear();
+        assert!(tray(&st, &mut ctx).is_some_and(|w| w > 20.0), "only the arrow");
+        assert_eq!(bar::tray_others(&st, ctx).len(), 8);
     }
     #[test]
     fn downloads_only_take_room_while_there_are_some() {
@@ -538,11 +629,11 @@ mod tests {
             }
             // Utility: without downloads, which are only there now and then and are not made room for, and without one of those that
             // measure: all of them together need more than the smallest of these screens has.
-            st.cfg.bar.order = Island::ALL.iter().copied().filter(|i| !matches!(i, Island::Downloads | Island::Steam | Island::Gpu)).collect();
+            st.cfg.bar.order = Island::ALL.iter().copied().filter(|i| !matches!(i, Island::Downloads | Island::Steam | Island::Gpu | Island::Heat)).collect();
             // Utility: music and the voice chat take room only while there are any.
             let (at, text) = (std::time::Instant::now(), String::new);
             st.track = Some(smooth_platform::media::Track { app: text(), title: text(), artist: text(), cover: None, playing: true, position: 0.0, duration: 0.0, at, can_next: false, can_prev: false, can_seek: false, source: None, sources: 1 });
-            st.voice = Some(smooth_platform::voice::Call { name: "Discord", exe: String::new(), muted: false, talking: false, level: 0, volume: None, since: std::time::Instant::now() });
+            st.voice = Some(smooth_platform::voice::Call { name: "Discord", exe: String::new(), muted: false, deaf: false, talking: false, level: 0, volume: None, since: std::time::Instant::now() });
             let fit = smooth_core::layout::bar_fit(&st.cfg.bar.order, &widths(6, &st.cfg.bar.forms), true, w, &|_, _| false);
             assert!(fit < 1.0);
             let wide = w / fit;

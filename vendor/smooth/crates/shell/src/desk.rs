@@ -195,6 +195,11 @@ pub struct Desk {
     put_away: Option<(What, isize, Rect)>,
     /// Utility: all but them and the bar is blurred, and they lie over it.
     pub mist: bool,
+    /// Utility: nobody uses the computer, and nobody looks at a film or plays either.
+    pub calm: bool,
+    /// Utility: nobody is there since then, when the power plan was looked at last, and since when the display is on.
+    plan: Option<(Instant, Instant)>,
+    lit: Option<Instant>,
     /// Utility: where the icons of Windows are, as far as anybody has asked.
     grid: Option<deskgrid::Grid>,
     /// Utility: where the left button went down, and when the folders were painted last while something moves in them.
@@ -357,7 +362,7 @@ fn whole(r: Rect) -> Rect {
 /// Paint one card off the screen, glass included. `wall`: the small blurred wallpaper of its screen, and that screen.
 pub fn paint(gfx: &smooth_compose::Gfx, st: &State, card: &Card, r: Rect, unit: f32, wall: Option<(&Bitmap, Rect)>, arranging: bool) -> Result<(Vec<u8>, Out)> {
     let mut out = Out::default();
-    let ctx = Ctx { apps: 0, monitor: 0, w: desk::MEANT.0, h: desk::MEANT.1 };
+    let ctx = Ctx { tray_small: false, apps: 0, monitor: 0, w: desk::MEANT.0, h: desk::MEANT.1 };
     let bgra = gfx.offscreen(r.w as u32, r.h as u32, unit, |p| {
         let behind = wall.map(|(b, all)| (b, rect((all.x - r.x) / unit, (all.y - r.y) / unit, all.w / unit, all.h / unit)));
         view::ground(p, &card.palette(st), card.item.style, view::glass_of(st, card, p.area()), behind);
@@ -384,7 +389,7 @@ pub fn strip(gfx: &smooth_compose::Gfx, st: &State, r: Rect, unit: f32) -> Resul
     let bgra = gfx.offscreen(r.w as u32, r.h as u32, unit, |p| {
         p.fill(p.area(), 22.0, st.pal.solid);
         p.stroke(p.area(), 22.0, 1.0, st.pal.rim);
-        let mut ui = Ui::new(p, st, Ctx { apps: 0, monitor: 0, w: desk::MEANT.0, h: desk::MEANT.1 });
+        let mut ui = Ui::new(p, st, Ctx { tray_small: false, apps: 0, monitor: 0, w: desk::MEANT.0, h: desk::MEANT.1 });
         view::tools(&mut ui);
         out = ui.out;
     })?;
@@ -1335,6 +1340,7 @@ impl App {
     /// Utility: nobody uses the computer any more, or somebody does again.
     pub fn desk_idle(&mut self, on: bool) {
         self.desk.idle = on;
+        self.power_plan();
         self.folders_presence();
         self.mist();
         self.desk_presence();
@@ -1351,24 +1357,43 @@ impl App {
     }
     /// Utility: is a film running that somebody may be looking at?
     fn film(&self) -> bool {
-        // On a screen that stays as it is anybody can go on watching.
-        let playing = self.st.players.iter().filter(|p| p.playing && !only_on(&self.st.wins, &p.app, |m| !self.idles(m))).map(|p| p.app.as_str());
-        let open = self.st.wins.iter().filter(|w| !w.minimized && self.idles(w.monitor)).map(|w| w.exe.as_str());
-        smooth_platform::idle::film(smooth_platform::idle::watching(), playing, open)
+        if !smooth_platform::idle::watching() {
+            return false;
+        }
+        // On a screen that stays as it is anybody can go on watching. And nobody looks at what is behind other windows: music from a
+        // page in the background, with a call that keeps the display on, is no film.
+        let all = glassed::on_top();
+        let sight = |w: &wins::Win| self.idles(w.monitor) && in_sight(w.hwnd, &all);
+        // Who has the words of a song is listening to it.
+        let song = |app: &str| self.st.track.as_ref().is_some_and(|t| t.playing && t.app.eq_ignore_ascii_case(app)) && self.st.lyrics.as_ref().is_some_and(|l| !l.lines.is_empty());
+        let playing = self.st.players.iter().filter(|p| p.playing && !song(&p.app) && seen_on(&self.st.wins, &p.app, sight)).map(|p| p.app.as_str());
+        let open = self.st.wins.iter().filter(|w| !w.minimized && sight(w)).map(|w| w.exe.as_str());
+        smooth_platform::idle::film(true, playing, open)
     }
     /// Utility: blur all but the cards and the bar while nobody uses the computer, windows too. Not while a film is running, in
     /// a game, or while something fills a screen: then somebody may well be looking.
     pub fn mist(&mut self) {
         let d = &self.st.cfg.desktop;
-        let (blur, cards) = (d.blur, d.on && d.shown == desk::Shown::Idle);
-        let waits = (blur || cards) && self.desk.idle && !self.run.hands_off;
+        let (blur, rests, pointer) = (d.blur, d.rests(), d.hide_pointer);
+        let waits = rests && self.desk.idle && !self.run.hands_off;
         let calm = waits && self.desk_awake() && !self.st.desk.arranging && !self.covered.iter().any(|m| self.idles(*m)) && !self.plays() && !self.film();
         let on = calm && blur;
         if waits {
             self.later(Tick::Mist, 3000);
         }
         self.put_away(calm);
+        smooth_platform::idle::hide_pointer(calm && pointer);
+        if std::mem::replace(&mut self.desk.calm, calm) != calm && self.st.cfg.desktop.hide_bar {
+            self.revealed = None;
+            self.aside();
+        }
         self.lay_mist(on);
+        // Windows that always stay on top would stay above the blur, and some of them come back there.
+        if on && (!self.desk.mist || self.screens.iter().any(|s| self.idles(s.m.id) && !above(s.show).is_empty())) {
+            self.screens.iter().filter(|s| self.idles(s.m.id)).for_each(|s| [s.show, s.input].into_iter().for_each(win::raise));
+            self.notch.raise();
+            self.desk_lift();
+        }
         if std::mem::replace(&mut self.desk.mist, on) != on {
             // The largest pictures there are, and nothing of them is needed once they are there, or gone.
             self.later(Tick::Trim, 4000);
@@ -1394,18 +1419,50 @@ impl App {
             }
         }
     }
+    /// Utility: where only a click or a key ends this, the times of the power plan have to be kept here. See `idle::due`.
+    pub fn power_plan(&mut self) {
+        use smooth_platform::idle::{due, Due};
+        let d = &self.st.cfg.desktop;
+        // On the lock screen Windows has times of its own.
+        if !(self.desk.idle && d.wake_click) || self.run.hands_off || self.lock.locked {
+            self.desk.plan = None;
+            return self.cancel(Tick::Plan);
+        }
+        let (now, before) = (Instant::now(), Duration::from_secs(d.icons_after as u64));
+        let (since, last) = self.desk.plan.unwrap_or((now.checked_sub(before).unwrap_or(now), now));
+        // Nobody has looked for so long only if the computer slept. Then all starts anew.
+        let busy = now - last > Duration::from_secs(60) || self.plays() || self.film();
+        let since = if busy { now } else { since };
+        self.desk.plan = Some((since, now));
+        let lit = self.visible.then(|| self.desk.lit.map_or(u32::MAX, |t| t.elapsed().as_secs() as u32));
+        match due(since.elapsed().as_secs() as u32, lit) {
+            Due::Nothing => {}
+            Due::DisplayOff => util::thread("display-off", util::screens_off),
+            Due::Sleep => {
+                // If Windows does not do it, it is not asked again at once.
+                self.desk.plan = Some((now, now));
+                util::thread("sleep", || drop(smooth_platform::util::session::ask("sleep")));
+            }
+        }
+        self.later(Tick::Plan, 3000);
+    }
+    /// Utility: the display was turned on or off.
+    pub fn display_lit(&mut self, on: bool) {
+        self.desk.lit = on.then(Instant::now);
+    }
     /// Utility: whether anybody has to look for that.
     pub fn idle_wish(&mut self) {
         let d = &self.st.cfg.desktop;
-        let (after, awake) = (d.icons_after, self.desk_awake());
-        if !(d.blur || d.on && (d.shown == desk::Shown::Idle || folders_leave(d, true))) || self.run.hands_off {
+        let (after, awake, clicks) = (d.icons_after, self.desk_awake(), d.wake_click);
+        if !(d.rests() || d.on && folders_leave(d, true)) || self.run.hands_off {
             (self.desk.watch, self.desk.idle) = (None, false);
+            self.power_plan();
             self.folders_presence();
             self.mist();
         } else if let Some(w) = &self.desk.watch {
-            w.tell(after, awake);
+            w.tell(after, awake, clicks);
         } else {
-            self.desk.watch = Some(smooth_platform::idle::Watch::new(after, awake, self.link.post(crate::jobs::Msg::Idle)));
+            self.desk.watch = Some(smooth_platform::idle::Watch::new(after, awake, clicks, self.link.post(crate::jobs::Msg::Idle)));
         }
     }
     /// The shortcuts of Windows on the desktop, as the settings have it.
@@ -1420,7 +1477,7 @@ impl App {
             Icons::Idle => Mode::Show,
             Icons::Hide => Mode::Hide,
         };
-        set(Wish { mode, smooth: !self.motion.reduced, awake: self.desk_awake() });
+        set(Wish { mode, smooth: !self.motion.reduced, awake: self.desk_awake(), clicks: d.wake_click });
     }
 
     /// Utility: the entry in the menu Windows has for a shortcut.
@@ -1633,7 +1690,8 @@ impl App {
         if was.idle_off != now.idle_off {
             self.desk_sync();
         }
-        if (was.icons, was.icons_after, was.on, was.shown, was.blur, &was.idle_off) != (now.icons, now.icons_after, now.on, now.shown, now.blur, &now.idle_off) {
+        let idle = |d: &smooth_core::desk::Desktop| (d.icons, d.icons_after, d.on, d.shown, d.blur, d.hide_bar, d.hide_pointer, d.wake_click, d.idle_off.clone());
+        if idle(was) != idle(&now) {
             self.icons_wish();
         }
         if was.on != now.on || was.lock != now.lock || was.blur != now.blur {
@@ -1660,11 +1718,16 @@ impl App {
         self.after(Tick::DeskOrder, 80);
     }
 }
-/// Utility: has this player windows, and all of them on such screens? Windows calls it by the id of its app or its file.
-fn only_on(all: &[wins::Win], app: &str, those: impl Fn(isize) -> bool) -> bool {
-    let file = |p: &str| p.rsplit(['\\', '/']).next().unwrap_or(p).to_lowercase();
-    let mut its = all.iter().filter(|w| !w.minimized && (w.aumid.eq_ignore_ascii_case(app) || file(&w.exe) == file(app))).peekable();
-    its.peek().is_some() && its.all(|w| those(w.monitor))
+/// Utility: has this player a window that can be seen? Windows calls it by the id of its app or its file.
+fn seen_on(all: &[wins::Win], app: &str, sight: impl Fn(&wins::Win) -> bool) -> bool {
+    let file = |p: &str| p.rsplit(['\\', '/']).next().unwrap_or(p).to_lowercase().trim_end_matches(".exe").to_string();
+    all.iter().any(|w| !w.minimized && (w.aumid.eq_ignore_ascii_case(app) || file(&w.exe) == file(app)) && sight(w))
+}
+/// Utility: is at least a third of this window to be seen? `all`: the windows, those in front first.
+fn in_sight(h: isize, all: &[(isize, glassed::Place)]) -> bool {
+    let Some(n) = all.iter().position(|w| w.0 == h) else { return false };
+    let above: Vec<_> = all[..n].iter().map(|w| w.1).collect();
+    glassed::seen(&all[n].1, &above) > 0.33
 }
 /// Utility: are there folders, and do they leave once nobody uses the computer? As the icons do.
 fn folders_leave(d: &desk::Desktop, idle: bool) -> bool {
@@ -1713,11 +1776,20 @@ mod tests {
     fn a_film_on_another_screen_does_not_count() {
         let win = |aumid: &str, exe: &str, monitor| wins::Win { hwnd: 1, title: String::new(), aumid: aumid.into(), exe: exe.into(), pid: 1, minimized: false, monitor };
         let all = [win("MSEdge", r"C:\Edge\msedge.exe", 2), win("", r"C:\Pot\PotPlayer64.exe", 1), win("MSEdge", r"C:\Edge\msedge.exe", 2)];
-        let second = |m| m == 2;
-        assert!(only_on(&all, "MSEdge", second) && only_on(&all, "msedge.exe", second));
-        assert!(!only_on(&all, "PotPlayer64.exe", second));
-        assert!(!only_on(&all, "Spotify.exe", second), "one without a window may be anywhere");
-        assert!(!only_on(&[win("MSEdge", "", 2), win("MSEdge", "", 1)], "MSEdge", second));
+        let first = |w: &wins::Win| w.monitor == 1;
+        assert!(!seen_on(&all, "MSEdge", first) && !seen_on(&all, "msedge.exe", first));
+        assert!(seen_on(&all, "PotPlayer64.exe", first));
+        assert!(!seen_on(&all, "Spotify.exe", |_| true), "without a window nobody sees it");
+        assert!(seen_on(&[win("MSEdge", "", 2), win("MSEdge", "", 1)], "MSEdge", first));
+        let small = wins::Win { minimized: true, ..win("MSEdge", "", 1) };
+        assert!(!seen_on(&[small], "MSEdge", |_| true));
+    }
+    /// A song in a browser behind the window somebody works with kept the blur away for good.
+    #[test]
+    fn nobody_looks_at_what_is_behind_other_windows() {
+        let at = |x, y, w, h| glassed::Place { x, y, w, h, corners: glassed::Corners::Square };
+        let all = [(1, at(0, 0, 1000, 800)), (2, at(100, 100, 800, 600)), (3, at(600, 0, 1200, 800)), (4, at(0, 0, 1100, 800))];
+        assert_eq!([1, 2, 3, 4, 5].map(|h| in_sight(h, &all)), [true, false, true, false, false]);
     }
     #[test]
     fn the_settings_leave_and_come_back() {

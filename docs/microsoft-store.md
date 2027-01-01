@@ -29,6 +29,7 @@ can only be looked at.
 | Updates | Utility Updater, from GitHub | from the Store; no updater, no pages for updates and the changelog |
 | Program updates | yes | no: the Store does not want programs of others offered |
 | Start with Windows | an entry in the registry | the startup tasks in `AppxManifest.xml`, both off at first |
+| Shortcut on the desktop | the setup asks | `desktop7:Shortcut` in `AppxManifest.xml`: Windows 11 makes it with the installation and removes it with the app, Windows 10 ignores it. It starts the file and not the app, which may then have no package; `package::start_as_app` starts the app instead |
 | Widgets at the first start | are turned on and say so | ask first |
 | Opening other programs | directly | through Explorer, see below |
 

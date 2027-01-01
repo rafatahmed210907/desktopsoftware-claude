@@ -447,7 +447,7 @@ mod tests {
         (st.cfg.search.recent, st.cfg.search.recent_apps) = (false, false);
         let ids: Vec<String> = st.apps.iter().map(|a| a.id.clone()).collect();
         let paint = |st: &State| {
-            let ctx = Ctx { apps: 0, monitor: 1, w: 1920.0, h: 1080.0 };
+            let ctx = Ctx { tray_small: false, apps: 0, monitor: 1, w: 1920.0, h: 1080.0 };
             let (h, mut out) = (high(st), Out::default());
             gfx.offscreen(604, h as u32, 1.0, |p| {
                 let mut ui = Ui::new(p, st, ctx);

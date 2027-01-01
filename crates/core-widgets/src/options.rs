@@ -31,6 +31,8 @@ enum Kind {
     Groups,
     /// How an island differs from the others: its size, the room in it and its corners. None does by default.
     Forms,
+    /// Where an island stands while they are spread out: only those that were told.
+    Sides,
     GlassApps,
     /// Who is watched for downloads; all of them by default.
     DownloadSources,
@@ -183,10 +185,18 @@ const FIELDS: &[Field] = &[
     field("appsInMiddle", "bar", "apps_in_middle", Kind::Switch(true)),
     // Ours: what is beside the apps stands at the edges of the screen.
     field("atEdges", "bar", "at_edges", Kind::Switch(false)),
+    field("barSides", "bar", "sides", Kind::Sides),
     field("shrink", "bar", "shrink", Kind::Switch(false)),
     field("trayAuto", "bar", "tray_auto", Kind::Switch(true)),
     // Ours: only their number in quick settings; the bars of the task manager.
     field("trayFolded", "bar", "tray_folded", Kind::Switch(false)),
+    // Ours: the pinned icons; those and an arrow for the others; only the arrow.
+    field(
+        "trayShows",
+        "bar",
+        "tray_shows",
+        Kind::Choice(&["pins", "arrow", "pill"]),
+    ),
     field("gauges", "bar", "gauges", Kind::Gauges),
     // Ours: the tiles of quick settings, the first four of them large.
     field("wheelVolume", "bar", "wheel_volume", Kind::Switch(true)),
@@ -199,6 +209,14 @@ const FIELDS: &[Field] = &[
     ),
     field("wheelStep", "bar", "wheel_step", Kind::Whole(2, 1, 10)),
     field("wheelCtrl", "bar", "wheel_ctrl", Kind::Switch(false)),
+    // Ours: a click on one of these icons opens all of quick settings.
+    field("netOpensAll", "bar", "net_opens_all", Kind::Switch(false)),
+    field(
+        "soundOpensAll",
+        "bar",
+        "sound_opens_all",
+        Kind::Switch(false),
+    ),
     field("quickTiles", "bar", "tiles", Kind::Tiles),
     field("quickTilesOff", "bar", "tiles_off", Kind::TilesOff),
     field("allScreens", "bar", "all_screens", Kind::Switch(true)),
@@ -216,9 +234,18 @@ const FIELDS: &[Field] = &[
         Kind::Switch(false),
     ),
     field("magnify", "bar", "magnify", Kind::Switch(true)),
+    // Ours: the window itself, while pointing at its small picture.
+    field("barPeek", "bar", "peek", Kind::Switch(true)),
+    field("holdEdge", "bar", "hold_edge", Kind::Switch(false)),
     field("islands", "bar", "order", Kind::Islands),
     // Ours: what always was on the bar, each with a switch.
     field("showPill", "bar", "show_pill", Kind::Switch(true)),
+    // Ours: all behind the clock, and a greeting now and then (minutes, seconds).
+    field("onePanel", "bar", "one_panel", Kind::Switch(false)),
+    field("greetEvery", "bar", "greet_every", Kind::Whole(0, 0, 240)),
+    field("greetFor", "bar", "greet_for", Kind::Whole(6, 2, 60)),
+    field("greetHover", "bar", "greet_hover", Kind::Switch(false)),
+    field("greetBack", "bar", "greet_back", Kind::Switch(false)),
     field("showWeather", "bar", "show_weather", Kind::Switch(true)),
     field("showQuick", "bar", "show_quick", Kind::Switch(true)),
     field("showClock", "bar", "show_clock", Kind::Switch(true)),
@@ -228,7 +255,7 @@ const FIELDS: &[Field] = &[
     field("groups", "bar", "groups", Kind::Groups),
     field("forms", "bar", "forms", Kind::Forms),
     field("music", "home", "media", Kind::Switch(true)),
-    field("lyrics", "home", "lyrics", Kind::Switch(false)),
+    field("lyrics", "home", "lyrics", Kind::Switch(true)),
     field("timer", "home", "timer", Kind::Switch(true)),
     field("stash", "home", "stash", Kind::Switch(true)),
     field("todo", "home", "todo", Kind::Switch(true)),
@@ -242,6 +269,13 @@ const FIELDS: &[Field] = &[
     ),
     field("winKey", "general", "win_key", Kind::Switch(true)),
     field("altTab", "general", "alt_tab", Kind::Switch(true)),
+    // Ours: the task manager of Windows, or whoever has taken its place.
+    field(
+        "windowsTaskManager",
+        "general",
+        "their_taskman",
+        Kind::Switch(false),
+    ),
     // Ours: how Alt+Tab shows the windows.
     field(
         "switcherStyle",
@@ -366,6 +400,8 @@ const FIELDS: &[Field] = &[
     field("alertsInPill", "alerts", "in_pill", Kind::Switch(true)),
     // Ours: a long one opens, so that all of it can be read.
     field("alertsFull", "alerts", "full", Kind::Switch(true)),
+    // Ours: no banners of Windows while the widgets show notifications.
+    field("hideBanners", "alerts", "hide_banners", Kind::Switch(false)),
     field("alertSeconds", "alerts", "seconds", Kind::Whole(6, 2, 60)),
     // Ours: hours of the day in which new ones wait quietly, as minutes after midnight.
     field("quietHours", "alerts", "quiet", Kind::Switch(false)),
@@ -474,6 +510,7 @@ const FIELDS: &[Field] = &[
     field("notchSeconds", "notch", "seconds", Kind::Whole(10, 3, 60)),
     field("notchHover", "notch", "hover", Kind::Switch(true)),
     field("notchBarToo", "notch", "bar_too", Kind::Switch(false)),
+    field("notchLyrics", "notch", "lyrics", Kind::Switch(true)),
     field("notchGames", "notch", "games", Kind::Switch(false)),
     field(
         "notchSmall",
@@ -524,6 +561,26 @@ const FIELDS: &[Field] = &[
         "icons_after",
         Kind::Whole(30, 3, 3600),
     ),
+    // Ours: what else rests meanwhile, and what ends it.
+    field(
+        "idleHideWindows",
+        "desktop",
+        "hide_windows",
+        Kind::Switch(true),
+    ),
+    field("idleHideBar", "desktop", "hide_bar", Kind::Switch(false)),
+    field(
+        "idleHidePointer",
+        "desktop",
+        "hide_pointer",
+        Kind::Switch(false),
+    ),
+    field(
+        "idleWakeClick",
+        "desktop",
+        "wake_click",
+        Kind::Switch(false),
+    ),
     // Ours: of all screens, those that stay as they are while nobody is there.
     field(
         "idleScreensOff",
@@ -563,7 +620,9 @@ const ISLANDS: &[&str] = &[
     "steam",
     "music",
     "gpu",
+    "heat",
 ];
+const SIDES: &[&str] = &["left", "middle", "right"];
 const GAUGES: &[&str] = &["cpu", "memory", "disk", "gpu"];
 const TILES: &[&str] = &[
     "wifi",
@@ -693,7 +752,7 @@ impl Kind {
             Kind::IconSize => json!(DEFAULT_ICON_SIZE),
             Kind::Islands => json!(DEFAULT_ISLANDS),
             Kind::Groups => json!([DEFAULT_GROUP]),
-            Kind::Forms => json!({}),
+            Kind::Forms | Kind::Sides => json!({}),
             Kind::GlassApps => json!(DEFAULT_GLASS),
             Kind::DownloadSources => json!(DOWNLOAD_SOURCES),
             Kind::Activities => json!(ACTIVITIES),
@@ -781,6 +840,14 @@ impl Kind {
                 let all = islands
                     .filter(|(name, _)| ISLANDS.contains(name))
                     .map(|(name, item)| (name.to_owned(), Json::from(form(name, item))));
+                Some(Json::from(all.collect::<Map<_, _>>()))
+            }
+            Kind::Sides => {
+                let all = item.as_table_like()?.iter().filter_map(|(island, side)| {
+                    let side = side.as_str().filter(|side| SIDES.contains(side))?;
+                    let known = ISLANDS.contains(&island);
+                    known.then(|| (island.to_owned(), Json::from(side)))
+                });
                 Some(Json::from(all.collect::<Map<_, _>>()))
             }
             // What a newer version added is passed on as it is.
@@ -916,6 +983,17 @@ impl Kind {
                     }
                 }
                 all.set_implicit(true);
+                Item::Table(all)
+            }
+            Kind::Sides => {
+                let mut all = Table::new();
+                for (island, side) in new.as_object()? {
+                    let side = side.as_str().filter(|side| SIDES.contains(side))?;
+                    if !ISLANDS.contains(&island.as_str()) {
+                        return None;
+                    }
+                    all.insert(island, value(side));
+                }
                 Item::Table(all)
             }
             Kind::GlassApps => names(new, GLASS_APPS)?,
@@ -1066,11 +1144,18 @@ pub fn read(path: &Path) -> Result<Map<String, Json>, WidgetError> {
 /// How many tray icons are pinned to the bar, as far as there is room for them.
 /// They are chosen in the widgets.
 pub fn tray_icons(path: &Path) -> usize {
-    load(path)
-        .ok()
-        .and_then(|file| Some(file.get("bar")?.get("tray_pins")?.as_array()?.len()))
-        .unwrap_or(0)
-        .min(10)
+    let Ok(file) = load(path) else { return 0 };
+    let Some(bar) = file.get("bar") else { return 0 };
+    let pins = bar
+        .get("tray_pins")
+        .and_then(|pins| Some(pins.as_array()?.len()));
+    let pins = pins.unwrap_or(0).min(10);
+    // All of them in one pill take as much as two, and an arrow as much as one.
+    match bar.get("tray_shows").and_then(Item::as_str) {
+        Some("pill") => 2,
+        Some("arrow") => pins + 1,
+        _ => pins,
+    }
 }
 
 /// Changes the settings in `patch` and keeps the rest of the file. Nothing is
@@ -1145,6 +1230,28 @@ mod tests {
                 .unwrap()
                 .contains("forms")
         );
+    }
+
+    #[test]
+    fn a_widget_is_told_its_side() {
+        let text = "[bar]\ntray_pins = [\"a\", \"b\", \"c\"]\n\n[bar.sides]\napps = \"left\"\nmoon = \"left\"\n";
+        let scratch = Scratch::new("sides", Some(text));
+        let sides = || read(&scratch.file()).unwrap()["barSides"].clone();
+        assert_eq!(sides(), json!({ "apps": "left" }));
+        let new = json!({ "apps": "right", "heat": "middle" });
+        write(&scratch.file(), &patch(json!({ "barSides": new }))).unwrap();
+        assert_eq!(sides(), new);
+        for wrong in [json!({ "apps": "up" }), json!({ "moon": "left" }), json!(3)] {
+            assert!(write(&scratch.file(), &patch(json!({ "barSides": wrong }))).is_err());
+        }
+        write(&scratch.file(), &patch(json!({ "barSides": {} }))).unwrap();
+        assert_eq!(sides(), json!({}));
+        // All icons in one pill take less room.
+        assert_eq!(tray_icons(&scratch.file()), 3);
+        write(&scratch.file(), &patch(json!({ "trayShows": "pill" }))).unwrap();
+        assert_eq!(tray_icons(&scratch.file()), 2);
+        write(&scratch.file(), &patch(json!({ "trayShows": "arrow" }))).unwrap();
+        assert_eq!(tray_icons(&scratch.file()), 4);
     }
 
     struct Scratch(std::path::PathBuf);
