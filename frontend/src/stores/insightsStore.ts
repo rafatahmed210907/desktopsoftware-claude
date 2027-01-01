@@ -95,7 +95,8 @@ export const useInsights = create<InsightsState>((set, get) => ({
       disks: latest('disks', disks),
       startup: latest('startup', startup),
       debloatApplied: latest('debloatApplied', applied),
-      debloatTotal: latest('debloatTotal', catalog?.length ?? null),
+      // Apps are in the catalog, too, but those come back only from the Store.
+      debloatTotal: latest('debloatTotal', catalog?.filter((item) => item.kind !== 'appx').length ?? null),
       update: latest('update', update),
       powerPlans: latest('powerPlans', powerPlans),
       visualMode: latest('visualMode', effects?.mode ?? null),

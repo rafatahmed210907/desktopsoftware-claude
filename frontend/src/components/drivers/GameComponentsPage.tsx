@@ -158,12 +158,13 @@ export function GameComponentsPage() {
                     {Math.round((done / Math.max(components.length, 1)) * 100)}%
                   </span>
                 </header>
-                <ul className={cn('relative grid gap-2 px-3 pb-3', tile.wide && 'sm:grid-cols-2')}>
+                <ul className={cn('relative grid grid-cols-1 gap-2 px-3 pb-3', tile.wide && 'sm:grid-cols-2')}>
                   {components.map((component) => (
-                    <li key={component.id} className="flex items-center gap-3 rounded-[12px] px-3 py-2.5" style={{ background: 'var(--surface-sunken)' }} title={component.description}>
+                    // Where there is no room beside the name, the version or the button goes below it.
+                    <li key={component.id} className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 rounded-[12px] px-3 py-2.5" style={{ background: 'var(--surface-sunken)' }} title={component.description}>
                       {component.installed ? <CheckCircle2 size={17} className="shrink-0 text-good" aria-hidden /> : <CircleDashed size={17} className="shrink-0 text-faint" aria-hidden />}
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[12.5px] font-semibold text-text">{component.name}</p>
+                      <div className="min-w-[8.5rem] flex-1">
+                        <p className="text-[12.5px] font-semibold leading-snug text-text">{component.name}</p>
                         <p className="line-clamp-2 text-[11px] leading-snug text-muted">{component.description}</p>
                       </div>
                       {component.installed ? (

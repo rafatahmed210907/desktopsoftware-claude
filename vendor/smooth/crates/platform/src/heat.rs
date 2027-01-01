@@ -4,6 +4,7 @@
 //! A processor tells its temperature only to a driver. So there is either the one MSI Afterburner, Core Temp or HWiNFO share while they run, or what
 //! the firmware of many laptops reports for the whole computer. Where there is neither, nothing is shown.
 use crate::counters::Counters;
+use std::collections::HashMap;
 use windows::core::{w, GUID, HSTRING};
 use windows::Win32::Foundation::CloseHandle;
 use windows::Win32::Storage::FileSystem::{CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, OPEN_EXISTING};
@@ -24,6 +25,22 @@ pub enum Source {
 pub struct Heat {
     /// `Some(None)`: this computer has none.
     zones: Option<Option<Counters>>,
+    seen: Seen,
+}
+/// Tells a zone that measures something from one that always says the same, as the firmware of many desktops has one (16.9 °C, for
+/// example): what each said first, and whether that has changed.
+#[derive(Default)]
+struct Seen(HashMap<String, (f32, bool)>);
+impl Seen {
+    fn measures(&mut self, zone: &str, now: f32) -> bool {
+        if !self.0.contains_key(zone) {
+            self.0.insert(zone.into(), (now, false));
+        }
+        self.0.get_mut(zone).is_some_and(|(first, moved)| {
+            *moved |= (now - *first).abs() >= 0.5;
+            *moved
+        })
+    }
 }
 impl Heat {
     pub fn processor(&mut self) -> Option<(f32, Source)> {
@@ -33,8 +50,8 @@ impl Heat {
         const ZONES: GUID = GUID::from_u128(0x52bc5412_dac2_449c_8bc2_96443888fe6b);
         let zones = self.zones.get_or_insert_with(|| Counters::open(ZONES, "*")).as_mut()?;
         let mut most: Option<f32> = None;
-        zones.read([0, 1, 2, 3, 4, 5], |_, all| {
-            if let Some(t) = kelvin(&all) {
+        zones.read([0, 1, 2, 3, 4, 5], |zone, all| {
+            if let Some(t) = kelvin(&all).filter(|t| self.seen.measures(zone, *t)) {
                 most = Some(most.map_or(t, |m| m.max(t)));
             }
         });
@@ -230,6 +247,15 @@ mod tests {
         for n in 0..b.len() {
             let _ = afterburner(&b[..n], 1000);
         }
+    }
+    #[test]
+    fn a_zone_that_always_says_the_same_measures_nothing() {
+        let mut seen = Seen::default();
+        // TZ10 of a Gigabyte B650M K says 290 K, whatever happens.
+        assert!((0..100).all(|_| !seen.measures("TZ10", 16.85)));
+        assert!(!seen.measures("TZ00", 45.0));
+        assert!(seen.measures("TZ00", 46.0) && seen.measures("TZ00", 45.0), "once it has moved it counts, also where it began");
+        assert!(!seen.measures("TZ10", 16.85));
     }
     #[test]
     fn a_drive_says_it_in_degrees() {

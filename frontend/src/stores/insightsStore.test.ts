@@ -27,4 +27,11 @@ describe('refresh', () => {
     expect(useInsights.getState().update).toBe(found);
     expect(useInsights.getState().startup).toBe(startup);
   });
+
+  it('counts only tweaks that can be taken back, not the apps that can be removed', async () => {
+    const catalog = ['registryValue', 'scheduledTask', 'appx', 'appx', 'appx'].map((kind, index) => ({ id: `${index}`, kind }));
+    vi.mocked(invoke).mockImplementation(async (command: string) => (command === 'debloat_list' ? catalog : null));
+    await useInsights.getState().refresh();
+    expect(useInsights.getState().debloatTotal).toBe(2);
+  });
 });

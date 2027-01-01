@@ -71,6 +71,8 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
 - bar.sides: with bar.at_edges each island at the left, in the middle or at the right (core config.rs Flank, layout.rs flanks; issue 40).
 - A widget for temperatures, Island::Heat: graphics card, processor (a thermal zone of the firmware, or what MSI Afterburner shares) and
   drives (new: platform heat.rs; stats.rs, views/widgets.rs, views/bar.rs).
+- A thermal zone counts as a temperature only once it has changed: the firmware of many desktops has one that always says 16.9 °C
+  (platform heat.rs Seen).
 - The motion island keeps its row of buttons while only one thing goes on, with the song that waits (views/notch.rs; issue 36).
 - Lyrics are lit letter after letter, and the pill and the card of the song get as wide as the line (views/player.rs, views/notch.rs).
 - bar.peek: pointing at the small picture of a window shows it in its place (new: shell peek.rs).
