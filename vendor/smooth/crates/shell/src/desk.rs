@@ -1767,13 +1767,13 @@ fn in_sight(h: isize, all: &[(isize, glassed::Place)]) -> bool {
     let above: Vec<_> = all[..n].iter().map(|w| w.1).collect();
     glassed::seen(&all[n].1, &above) > 0.33
 }
-/// Utility: are there folders, and do they leave once nobody uses the computer? As the icons do.
 /// Utility: cards that come only while nobody uses the computer are never written on, and the others not as long as that lasts.
 fn only_to_look(shown: desk::Shown, idle: bool) -> bool {
     idle || shown == desk::Shown::Idle
 }
 /// Utility: how long the click that wakes the computer may take to arrive at a card.
 const WOKE: Duration = Duration::from_millis(400);
+/// Utility: are there folders, and do they leave once nobody uses the computer? As the icons do.
 fn folders_leave(d: &desk::Desktop, idle: bool) -> bool {
     idle && d.icons != desk::Icons::Show && d.on(false).any(|i| i.1.kind == Kind::Folder)
 }

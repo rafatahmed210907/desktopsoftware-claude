@@ -14,6 +14,14 @@
 
 use std::collections::HashMap;
 
+/// What a process has used since it started.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Spent {
+    /// Time at work, in steps of 100 ns.
+    pub time: u64,
+    pub cycles: u64,
+}
+
 /// What a process has used since the last look.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Used {
@@ -39,9 +47,10 @@ pub fn parts(all: &[(u32, Used)]) -> HashMap<u32, f32> {
         .collect()
 }
 
-/// The cycles each process has used so far, also of those that can't be opened.
+/// What each process has used so far, also those that can't be opened: nearly
+/// all of Windows itself, and together often more than everybody else.
 #[cfg(all(windows, target_arch = "x86_64"))]
-pub fn of_processes() -> HashMap<u32, u64> {
+pub fn of_processes() -> HashMap<u32, Spent> {
     use windows_sys::Wdk::System::SystemInformation::{
         NtQuerySystemInformation, SystemProcessInformation,
     };
@@ -74,14 +83,15 @@ pub fn of_processes() -> HashMap<u32, u64> {
     HashMap::new()
 }
 #[cfg(not(all(windows, target_arch = "x86_64")))]
-pub fn of_processes() -> HashMap<u32, u64> {
+pub fn of_processes() -> HashMap<u32, Spent> {
     HashMap::new()
 }
 
 /// `SYSTEM_PROCESS_INFORMATION` on 64 bits: the way to the next one at 0, the
-/// cycles at 24, the number at 80.
+/// cycles at 24, the times for the user and for Windows at 40 and 48, the number
+/// at 80.
 #[cfg_attr(not(all(windows, target_arch = "x86_64")), allow(dead_code))]
-fn read(answer: &[u8]) -> HashMap<u32, u64> {
+fn read(answer: &[u8]) -> HashMap<u32, Spent> {
     let number = |at: usize| {
         let raw = answer.get(at..at.checked_add(8)?)?;
         Some(u64::from_le_bytes(raw.try_into().ok()?))
@@ -91,7 +101,9 @@ fn read(answer: &[u8]) -> HashMap<u32, u64> {
     {
         // The one with the number 0 is what the processor does when it does nothing.
         if pid != 0 {
-            all.insert(pid as u32, cycles);
+            let time = |offset| number(at + offset).unwrap_or_default();
+            let time = time(40).saturating_add(time(48));
+            all.insert(pid as u32, Spent { time, cycles });
         }
         match next as u32 as usize {
             0 => break,
@@ -121,11 +133,20 @@ mod tests {
     fn the_answer_of_windows_is_read() {
         let mut answer = vec![0u8; 320];
         for (at, next, cycles, pid) in [(0usize, 160u64, 9u64, 0u64), (160, 0, 77, 4)] {
-            for (offset, value) in [(0, next), (24, cycles), (80, pid)] {
+            for (offset, value) in [(0, next), (24, cycles), (40, 3), (48, 5), (80, pid)] {
                 answer[at + offset..at + offset + 8].copy_from_slice(&value.to_le_bytes());
             }
         }
-        assert_eq!(read(&answer), HashMap::from([(4, 77)]));
+        assert_eq!(
+            read(&answer),
+            HashMap::from([(
+                4,
+                Spent {
+                    time: 8,
+                    cycles: 77
+                }
+            )])
+        );
         assert!(read(&answer[..100]).is_empty());
         assert!(read(&[]).is_empty());
     }
@@ -133,6 +154,10 @@ mod tests {
     #[cfg(all(windows, target_arch = "x86_64"))]
     #[test]
     fn this_computer_counts_them() {
-        assert!(of_processes().contains_key(&std::process::id()));
+        let all = of_processes();
+        assert!(all.contains_key(&std::process::id()));
+        // The one of Windows itself can't be opened, and has worked as well.
+        let windows = all[&4];
+        assert!(windows.time > 0 && windows.cycles > 0);
     }
 }

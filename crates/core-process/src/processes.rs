@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use crate::cycles::{Used, of_processes, parts};
+use crate::cycles::{Spent, Used, of_processes, parts};
 use serde::{Deserialize, Serialize};
 use sysinfo::{Pid, ProcessesToUpdate, System};
 
@@ -67,8 +67,8 @@ pub struct ProcessMonitor {
     system: System,
     cpus: f32,
     last: Instant,
-    /// The cycles each process had used until the last sample.
-    cycles: HashMap<u32, u64>,
+    /// What each process had used until the last sample, and when that was.
+    spent: (Instant, HashMap<u32, Spent>),
 }
 
 impl ProcessMonitor {
@@ -81,7 +81,7 @@ impl ProcessMonitor {
             system,
             cpus,
             last: Instant::now(),
-            cycles: of_processes(),
+            spent: (Instant::now(), of_processes()),
         }
     }
 
@@ -90,19 +90,29 @@ impl ProcessMonitor {
         self.system.refresh_processes(ProcessesToUpdate::All, true);
         let seconds = self.last.elapsed().as_secs_f64().max(0.001);
         self.last = Instant::now();
-        let was = std::mem::replace(&mut self.cycles, of_processes());
+        let (before, was) = std::mem::replace(&mut self.spent, (Instant::now(), of_processes()));
+        let (now, all) = &self.spent;
+        // All the time there was, of all processors together.
+        let whole = (*now - before).as_secs_f64().max(0.001) * 1e7 * f64::from(self.cpus);
         let used = self.system.processes().iter().map(|(pid, process)| {
             let pid = pid.as_u32();
-            // One that has just started has nothing to compare with.
-            let cycles = self.cycles.get(&pid).zip(was.get(&pid));
-            let cycles = cycles.map_or(0, |(now, was)| now.saturating_sub(*was));
-            (
-                pid,
+            let used = if all.is_empty() {
+                // Not known in this way: what the library says, without
+                // the processes that can't be opened.
                 Used {
                     percent: process.cpu_usage() / self.cpus,
-                    cycles,
-                },
-            )
+                    cycles: 0,
+                }
+            } else {
+                // One that has just started has nothing to compare with.
+                all.get(&pid)
+                    .zip(was.get(&pid))
+                    .map_or_else(Used::default, |(now, was)| Used {
+                        percent: (now.time.saturating_sub(was.time) as f64 / whole * 100.0) as f32,
+                        cycles: now.cycles.saturating_sub(was.cycles),
+                    })
+            };
+            (pid, used)
         });
         let share = parts(&used.collect::<Vec<_>>());
         let mut list: Vec<ProcessInfo> = self

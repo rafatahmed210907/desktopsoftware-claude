@@ -485,6 +485,21 @@ fn change_lock() -> std::sync::MutexGuard<'static, ()> {
     LOCK.lock().unwrap_or_else(|held| held.into_inner())
 }
 
+/// What tweaks changed in older versions and no longer do: tweak, key and value.
+/// Whoever applied them then can still take them back. Until 1.6.1.
+const FORMERLY: &[(&str, &str, &str)] = &[
+    (
+        "w11-disabletelemetry",
+        r"HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\WerSvc",
+        "Start",
+    ),
+    (
+        "w11-disabletelemetry",
+        r"HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows Defender\Spynet",
+        "SubmitSamplesConsent",
+    ),
+];
+
 /// Any program of the user can change the file with the backups, while this one
 /// may run as administrator. Outside of the user's own part of the registry a
 /// backup counts only if its tweak really changes that place.
@@ -497,6 +512,14 @@ fn belongs_to_its_tweak(backup: &DebloatBackup) -> bool {
     }
     let key = whole_key(&with_hive(&backup.item_id, &backup.key));
     if key.starts_with(r"HKEY_CURRENT_USER\") {
+        return true;
+    }
+    let formerly = FORMERLY.iter().any(|(item, own, name)| {
+        *item == backup.item_id
+            && key == whole_key(own)
+            && name.eq_ignore_ascii_case(&backup.value_name)
+    });
+    if formerly {
         return true;
     }
     all_features()
@@ -1306,6 +1329,13 @@ mod tests {
                     assert!(belongs_to_its_tweak(&backup(&feature.id, &below, "any")));
                 }
             }
+        }
+        // Also what it changed in an older version, but no other tweak may.
+        for (item, key, name) in FORMERLY {
+            assert!(all_features().any(|feature| feature.id == *item));
+            assert!(belongs_to_its_tweak(&backup(item, key, name)), "{key}");
+            assert!(!belongs_to_its_tweak(&backup("other", key, name)));
+            assert!(!belongs_to_its_tweak(&backup(item, key, "Another")));
         }
         for task in &extras_file().tasks {
             for path in &task.tasks {

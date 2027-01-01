@@ -36,7 +36,7 @@ A hotfix for 1.6.4: it repairs what you have found, and brings some of your wish
 
 - **The processor in the Task Manager of the widgets and on the dashboard is the same as in Windows now.** On some PCs it said 70 to 80 % with
   nothing running: it was told from the idle time in cycles, which those processors do not count while they sleep. The widgets also look at which
-  update of Windows you have, since Microsoft changed its formula in March 2025, and the list adds up to the number above it. Found by renzherebro.
+  update of Windows you have, since Microsoft changed its formula in March 2025, and the list adds up to the number above it. The Processes page of the app counts the programs of Windows itself, too. Found by renzherebro.
 - **The memory panel of the widgets said that the widgets take 3 to 6 GB.** They never did: what you started from the bar and runs without a window,
   such as Steam or a browser in the background, was counted as ours. Now each program is counted for itself. Found by divenolabs and MHammad24.
 - **Wi-Fi and Bluetooth in quick settings did nothing** where *Radio control* is off in the privacy settings of Windows. Windows says no
