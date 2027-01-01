@@ -40,6 +40,8 @@ pub enum Msg {
     Voice(Option<os::voice::Call>),
     /// Utility: whether the shortcut of a voice program was pressed, a moment after that.
     VoiceKeys(bool),
+    /// Utility: what the phone plays; `None`: none is connected.
+    Phone(Option<os::phone::Now>),
     Downloads(os::downloads::Report),
     Steam(Option<os::steam::Steam>),
     Games(Vec<os::steam::Game>),

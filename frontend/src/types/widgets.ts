@@ -230,6 +230,10 @@ export interface WidgetOptions {
   downloadsTell: boolean;
   /** A ring around the browser on the bar while it downloads. */
   downloadsRing: boolean;
+  /** The music of a phone: buttons beside the cover, the wheel for its volume, and looking among all paired devices. */
+  phoneKeys: boolean;
+  phoneWheel: boolean;
+  phoneEvery: boolean;
   /** Cards on the wallpaper, and on the picture of the lock screen. */
   desktopOn: boolean;
   lockOn: boolean;

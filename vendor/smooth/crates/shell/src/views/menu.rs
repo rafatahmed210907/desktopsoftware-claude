@@ -233,6 +233,20 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             v
         }
         // Utility
+        Menu::Phone => {
+            use smooth_platform::phone::Cmd;
+            let mut v = vec![];
+            if let Some(n) = st.phone.as_ref().filter(|n| n.all.len() > 1 || !st.cfg.phone.pinned.is_empty()) {
+                let pinned = &st.cfg.phone.pinned;
+                v.push(i(if pinned.is_empty() { g::CHECK } else { NONE }, tr("Follow whichever phone plays"), super::phone::stay("")));
+                v.extend(n.all.iter().map(|p| i(if p.0 == *pinned { g::CHECK } else { NONE }, &p.1, super::phone::stay(&p.0))));
+                v.push(None);
+            }
+            v.push(i(g::REFRESH, tr("Look for phones again"), Act::Phone(Cmd::Again)));
+            v.push(i(g::BLUETOOTH, "Bluetooth", Act::Open(What::Quick(Quick::Bluetooth))));
+            v.push(i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::Bar))));
+            v
+        }
         Menu::Card(n) => {
             use crate::desk::Do;
             use smooth_core::desk::{CardSize, CardStyle, Kind};

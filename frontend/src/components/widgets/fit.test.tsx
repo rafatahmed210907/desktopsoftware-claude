@@ -15,12 +15,12 @@ describe('room on the bar', () => {
     expect(barFit(WIDGET_DEFAULTS.islands, 0, NORMAL, 1920)).toEqual({ size: 1, full: false });
     // All of them, which nobody has, need a little more than a screen of 1920.
     expect(barFit(all, 6, NORMAL, 1920).full).toBe(true);
-    const full = barFit(all, 6, NORMAL, 2200);
+    const full = barFit(all, 6, NORMAL, 2400);
     expect(full.size).toBeGreaterThan(LEAST_FIT);
     expect(full.size).toBeLessThan(0.95);
     expect(barFit(all, 6, NORMAL, 3200).size).toBe(1);
     expect(barFit(all, 6, NORMAL, 1000)).toEqual({ size: LEAST_FIT, full: true });
-    expect(barFit(all, 6, { ...NORMAL, size: 'larger' }, 2200).size).toBeLessThan(full.size);
+    expect(barFit(all, 6, { ...NORMAL, size: 'larger' }, 2400).size).toBeLessThan(full.size);
     expect(smaller(0.89)).toBe('11%');
   });
 });

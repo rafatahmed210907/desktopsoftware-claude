@@ -222,6 +222,7 @@ pub struct Services {
     pub batteries: Sender<os::batteries::Cmd>,
     pub voice: Sender<os::voice::Cmd>,
     pub banners: Sender<os::banners::Wish>,
+    pub phone: os::phone::Line,
     pub downloads: Sender<os::downloads::Cmd>,
     /// While something needs them.
     pub notes: Option<Sender<notify::Cmd>>,
@@ -374,6 +375,8 @@ pub struct App {
     hears: bool,
     /// Utility: what the voice worker was told last, and the small browser window.
     voice_told: (Vec<String>, (bool, bool)),
+    /// Utility: whether phones are looked for, among all devices, and the one to stay with.
+    phone_told: Option<(Option<bool>, String)>,
     /// Utility: the window of the app that shows the microphone, too, and the number it was told last.
     voice_view: Option<(isize, Option<u8>)>,
     pub web_pending: Option<crate::web::Pending>,
@@ -457,6 +460,7 @@ impl App {
             batteries: os::batteries::start(link.post(Msg::Batteries)),
             voice: os::voice::start(link.post(Msg::Voice)),
             banners: os::banners::start(),
+            phone: os::phone::start(link.post(Msg::Phone)),
             downloads: os::downloads::start(link.post(Msg::Downloads)),
             notes: st.cfg.reads_notifications().then(|| notify::start(link.post(Msg::Notes))),
             badges: st.cfg.bar.badges.then(|| os::badges::start(link.post(Msg::Numbers))),
@@ -546,6 +550,7 @@ impl App {
             watched: None,
             hears: false,
             voice_told: Default::default(),
+            phone_told: None,
             voice_view: os::voiceview::viewer().filter(|_| !run.trial).map(|h| (h, None)),
             web_pending: None,
             web_window: None,
@@ -785,6 +790,13 @@ impl App {
         let batteries = self.notch_needs(Activity::Devices) || self.desk.shows(Kind::Batteries) || widget == Some(Island::Batteries) || bar && self.st.cfg.bar.order.contains(&Island::Batteries);
         let _ = self.to.batteries.send(os::batteries::Cmd::On(batteries));
         self.demand_voice(bar, widget);
+        // Utility: the connection stays while the bar cannot be seen; only without its island there is none.
+        let phone = self.st.cfg.bar.order.contains(&Island::Phone).then_some(self.st.cfg.phone.every);
+        if self.phone_told.as_ref() != Some(&(phone, self.st.cfg.phone.pinned.clone())) {
+            self.to.phone.send(os::phone::Cmd::Pin(self.st.cfg.phone.pinned.clone()));
+            self.to.phone.send(phone.map_or(os::phone::Cmd::Off, |every| os::phone::Cmd::On { every }));
+            self.phone_told = Some((phone, self.st.cfg.phone.pinned.clone()));
+        }
         self.mixer_watch();
         let downloads = self.notch_needs(Activity::Downloads) || matches!(widget, Some(Island::Downloads | Island::Steam)) || bar && self.st.cfg.bar.order.contains(&Island::Downloads);
         // Utility: whether Steam is there matters only to its island.
@@ -850,12 +862,12 @@ impl App {
         if let Some(left) = running {
             let ms = left.subsec_millis() as u64 + 2;
             self.after(Tick::Second, if ms > 990 || left.is_zero() { 1 } else { ms });
-        } else if home && playing || widget == Some(Island::Voice) || self.notch_counts() {
+        } else if home && playing || widget == Some(Island::Voice) || self.notch_counts() || widget == Some(Island::Phone) && self.st.phone.as_ref().is_some_and(|n| n.phone.playing()) {
             self.after(Tick::Second, 1000);
         }
         // When does what the pill shows run out?
         let now = Instant::now();
-        let ends = [self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
+        let ends = [self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until), self.st.phone_loud];
         if let Some(t) = ends.into_iter().flatten().filter(|t| *t > now).min() {
             self.cancel(Tick::Pill);
             self.at(Tick::Pill, t);
@@ -934,6 +946,9 @@ impl App {
                 if self.shown.panel.as_ref().is_some_and(|p| p.what == What::Widget(Island::Voice)) {
                     self.dirty |= topic::VOICE;
                 }
+                if self.panel() == Some(&What::Widget(Island::Phone)) {
+                    self.dirty |= topic::PHONE;
+                }
                 if self.notch_counts() {
                     self.dirty |= topic::MEDIA;
                 }
@@ -983,6 +998,10 @@ impl App {
                     }
                 }
                 self.shot_expires();
+                if self.st.phone_loud.is_some_and(|t| t <= now) {
+                    self.st.phone_loud = None;
+                    self.dirty |= topic::PHONE;
+                }
                 self.dirty |= topic::PILL | topic::NOTES;
             }
             Tick::Paste => self.go_on_pasting(),
@@ -1255,6 +1274,7 @@ impl App {
                     self.later(t, 8000);
                 }
                 let _ = self.to.net.send(net::Cmd::Refresh);
+                self.to.phone.send(os::phone::Cmd::Again);
                 self.power();
                 self.refresh_power();
             }
@@ -1573,6 +1593,9 @@ impl App {
             }
             Msg::Net(n) => {
                 if st.net != n {
+                    if n.bluetooth == Some(true) && st.net.bluetooth != Some(true) {
+                        self.to.phone.send(os::phone::Cmd::Again);
+                    }
                     st.net = n;
                     self.dirty |= topic::NET;
                 }
@@ -1615,6 +1638,33 @@ impl App {
                     }
                 }
                 if gone && self.panel() == Some(&What::Widget(Island::Voice)) {
+                    self.close(true);
+                }
+            }
+            Msg::Phone(mut n) => {
+                // While its position is being dragged, the finger knows better.
+                if let (crate::input::Grab::Slide(Slide::PhoneSeek, ..), Some(new), Some(old)) = (&self.grab, &mut n, &st.phone) {
+                    let now = Instant::now();
+                    new.phone.move_to(old.phone.position(now), now);
+                }
+                match n.as_ref().and_then(|n| n.cover.clone()) {
+                    Some(p) => {
+                        if !st.phone_cover.as_ref().is_some_and(|c| std::sync::Arc::ptr_eq(&c.0, &p)) {
+                            let tint = smooth_core::color::accent(&p.rgba());
+                            st.phone_cover = Some((p.clone(), Bitmap::new(p.w, p.h, p.bgra.clone()), tint));
+                        }
+                    }
+                    None => st.phone_cover = None,
+                }
+                // The bar makes room for it, and for its buttons.
+                let wide = |n: &Option<os::phone::Now>| n.as_ref().map(|n| n.phone.now().is_some_and(|s| s.ready()));
+                if wide(&st.phone) != wide(&n) {
+                    self.dirty |= topic::VIEW;
+                }
+                let gone = n.is_none();
+                st.phone = n;
+                self.dirty |= topic::PHONE;
+                if gone && self.panel() == Some(&What::Widget(Island::Phone)) {
                     self.close(true);
                 }
             }

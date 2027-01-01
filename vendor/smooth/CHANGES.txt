@@ -2,6 +2,11 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
 ======================================================
 
 2027-01-01
+- An island for the music of an Android phone with the app of Barcontrol, over Bluetooth, with a panel and a menu: [phone] in the
+  settings, off at first (new: core phone.rs, platform phone.rs, shell views/phone.rs; Cargo.toml, core config.rs, layout.rs, lang;
+  platform net.rs; shell app.rs, acts.rs, input.rs, jobs.rs, layout.rs, render.rs, state.rs, ui.rs, views/bar.rs, views/home.rs,
+  views/menu.rs, views/mod.rs, views/settings.rs, views/widgets.rs). Format and rules after Barcontrol
+  (github.com/Andre3728/Barcontrol, MIT), written anew.
 - The processor island has no graph any more, only its icon and the percentage (shell views/bar.rs, core layout.rs). The graph
   is in its panel.
 - Fixes: a widget that shares a glass opens its panel above the bar with bar.floating_panels (overlay.rs section_of; issue 38); the

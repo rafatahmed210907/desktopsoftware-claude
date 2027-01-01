@@ -510,6 +510,19 @@ pub(crate) fn paired() -> Vec<Bluetooth> {
     let sound: Vec<_> = headset::ends().iter().map(|e| (e.of, e.open)).collect();
     devices(all, &levels, &sound)
 }
+/// Utility: the paired phones, as Windows calls them and by name. `every`: whatever else is paired as well, as some tablets do
+/// not say what they are.
+pub(crate) fn phones(every: bool) -> Result<Vec<(String, String)>> {
+    const MAJOR: &HSTRING = h!("System.Devices.Aep.Bluetooth.Cod.Major");
+    const MINOR: &HSTRING = h!("System.Devices.Aep.Bluetooth.Cod.Minor");
+    let all = DeviceInformation::FindAllAsyncAqsFilterAndAdditionalProperties(&BluetoothDevice::GetDeviceSelectorFromPairingState(true)?, &names(&[MAJOR, MINOR]))?.join()?;
+    let one = |d: DeviceInformation| {
+        let p = d.Properties().ok()?;
+        let class = property(&p, MAJOR).zip(property(&p, MINOR));
+        (every || kind(class, None) == smooth_core::bluetooth::DeviceKind::Phone).then_some((d.Id().ok()?.to_string(), d.Name().ok()?.to_string()))
+    };
+    Ok(all.into_iter().filter_map(one).collect())
+}
 /// What Windows knows about batteries hangs on the devices its drivers have made: of headsets, and of what has the battery
 /// service, which it reads by itself. Nothing is asked of the device.
 fn levels() -> Result<Vec<Level>> {

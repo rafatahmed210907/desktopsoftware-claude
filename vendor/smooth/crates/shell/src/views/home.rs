@@ -284,20 +284,24 @@ pub(super) fn transport_keys(
     toggle: Option<smooth_platform::media::Cmd>,
     next: Option<smooth_platform::media::Cmd>,
 ) {
+    self::keys(ui, keys, playing, prev.map(Act::Media), toggle.map(Act::Media), next.map(Act::Media));
+}
+/// Utility: the same for anything that plays.
+pub(super) fn keys(ui: &mut Ui, keys: Rect, playing: bool, prev: Option<Act>, toggle: Option<Act>, next: Option<Act>) {
     let c = ui.c;
     let m = keys.center(128.0, 32.0);
     let [p, k, n] = [0.0, 48.0, 96.0].map(|x| rect(m.x + x, m.y, 32.0, 32.0));
-    if let Some(cmd) = prev {
-        ui.icon_button(p, g::PREV, tr("Previous"), Act::Media(cmd));
+    if let Some(act) = prev {
+        ui.icon_button(p, g::PREV, tr("Previous"), act);
     }
-    if let Some(cmd) = toggle {
+    if let Some(act) = toggle {
         ui.p.circle(k.cx(), k.cy(), 16.0, c.text);
         let ink = if c.dark { smooth_core::color::rgb(0x111114) } else { smooth_core::color::Color::WHITE };
         ui.p.icon(if playing { g::PAUSE } else { g::PLAY }, k, 14.0, ink);
-        ui.spot(k, if playing { tr("Pause") } else { tr("Play") }, 16.0, Act::Media(cmd));
+        ui.spot(k, if playing { tr("Pause") } else { tr("Play") }, 16.0, act);
     }
-    if let Some(cmd) = next {
-        ui.icon_button(n, g::NEXT, tr("Next"), Act::Media(cmd));
+    if let Some(act) = next {
+        ui.icon_button(n, g::NEXT, tr("Next"), act);
     }
 }
 

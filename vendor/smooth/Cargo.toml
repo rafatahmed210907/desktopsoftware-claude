@@ -28,10 +28,10 @@ windows-core = "=0.62.2"
 [workspace.dependencies.windows]
 version = "=0.62.2"
 features = [
-  "ApplicationModel", "ApplicationModel_Activation", "Data_Xml_Dom", "Devices_Bluetooth", "Devices_Enumeration", "Devices_Geolocation", "Devices_Radios",
+  "ApplicationModel", "ApplicationModel_Activation", "Data_Xml_Dom", "Devices_Bluetooth", "Devices_Bluetooth_Rfcomm", "Devices_Enumeration", "Devices_Geolocation", "Devices_Radios",
   "Foundation", "Foundation_Collections", "Foundation_Numerics", "Globalization",
   "Graphics", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Graphics_Effects", "Graphics_Imaging",
-  "Management_Deployment", "Media", "Media_Control", "Media_Ocr", "Networking_Connectivity", "Networking_NetworkOperators", "Networking_Vpn",
+  "Management_Deployment", "Media", "Media_Control", "Media_Ocr", "Networking_Connectivity", "Networking_NetworkOperators", "Networking_Sockets", "Networking_Vpn",
   "Storage", "Storage_FileProperties", "Storage_Search", "Storage_Streams",
   "System", "System_Power", "System_UserProfile", "UI", "UI_Composition", "UI_Composition_Desktop", "UI_Notifications", "UI_Notifications_Management", "UI_ViewManagement", "Wdk_Graphics_Direct3D", "Wdk_System_SystemInformation", "Win32_Devices_DeviceAndDriverInstallation", "Win32_Devices_Display", "Win32_Devices_HumanInterfaceDevice", "Win32_Devices_Properties", "Win32_Foundation", "Win32_Globalization",
   "Win32_Graphics_Direct2D", "Win32_Graphics_Direct2D_Common", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11",

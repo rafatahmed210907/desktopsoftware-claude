@@ -58,6 +58,7 @@ fn usual(i: Island, tray: usize) -> f32 {
         Island::Voice | Island::Find | Island::Music => 40.0,
         Island::Downloads => 230.0,
         Island::Steam => 98.0,
+        Island::Phone => 130.0,
     }
 }
 /// Utility: about how many places in it have room between two things.
@@ -69,6 +70,7 @@ fn spaces(i: Island, tray: usize) -> f32 {
         Island::Pill | Island::Gpu | Island::Heat | Island::Network | Island::Github | Island::TaskManager | Island::Batteries => 2.0,
         Island::Memory | Island::Disk => 1.7,
         Island::ScreenTime | Island::Steam | Island::Cpu => 1.0,
+        Island::Phone => 2.6,
         Island::Ai | Island::Wallpaper | Island::ShowDesktop | Island::Voice | Island::Find | Island::Music => 0.0,
     }
 }

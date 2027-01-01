@@ -85,6 +85,7 @@ export const CLOCKS: [WidgetOptions['clock'], string][] = [['auto', 'Automatic']
 
 const WHEEL: Need = { ok: ({ wheelVolume }) => wheelVolume, text: 'Scrolling for the volume is off.', fix: { label: 'Switch on', patch: { wheelVolume: true } } };
 const ALT_TAB: Need = { ok: ({ altTab }) => altTab, text: 'Windows has its own switcher now.', fix: { label: 'Use this one', patch: { altTab: true } } };
+const PHONE: Need = { ok: ({ islands }) => islands.includes('phone'), text: 'Phone music is not on the bar. You switch it on above.' };
 const AI: Need = { ok: ({ islands }) => islands.includes('ai'), text: 'AI limits are not on the bar. You switch them on under Bar.' };
 
 export const SETTING_PAGES: SettingPage[] = [
@@ -123,6 +124,14 @@ export const SETTING_PAGES: SettingPage[] = [
           toggle('downloadsRing', 'Download ring around your browser', { hint: 'Its icon on the bar gets a ring that fills with the download, then says 100%. For Edge, Chrome, Brave, Opera and Firefox, with files in your Downloads folder. The size is read from the browser’s list of running downloads, never from your history.', words: 'progress circle percent edge chrome firefox brave opera file' }),
           toggle('downloadsTell', 'Say when a download is ready', { words: 'finished done notification game steam' }),
           own('downloadSources', ['downloadSources'], 'Where to look', { wide: true, words: 'downloads steam epic ea ubisoft battle.net gog microsoft store xbox browser edge chrome firefox game' }),
+        ],
+      },
+      {
+        title: 'Phone music', hint: 'The music of your Android phone, over Bluetooth. Pair the phone with Windows and open the Barcontrol app on it. The sound stays on the phone. Close Barcontrol on this PC, as the phone takes one connection at a time.',
+        settings: [
+          toggle('phoneKeys', 'Buttons beside the cover', { hint: 'Previous, play and next. Without them there is only the cover, and a click on it opens the rest.', words: 'phone music android play pause skip bar barcontrol', needs: PHONE }),
+          toggle('phoneWheel', 'Scroll to change the volume of the phone', { words: 'phone music android wheel louder quieter barcontrol', needs: PHONE }),
+          toggle('phoneEvery', 'Look among all paired devices', { hint: 'For a tablet that is not found. Otherwise only phones are asked, so headphones and mice are left alone.', words: 'phone tablet android bluetooth find connect barcontrol', needs: PHONE }),
         ],
       },
       {

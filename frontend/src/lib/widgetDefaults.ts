@@ -22,6 +22,7 @@ export const WIDGET_DEFAULTS: WidgetOptions = {
   loginCodes: true, screenshots: true, agents: 'off', muted: [], aiClaude: true, aiCodex: true, aiT3: true, aiSources: [], aiDetail: 'rings', aiCount: 'left',
   aiLimit: 'fullest', aiWarn: true, town: null, units: 'celsius', calendars: [], github: '',
   downloadSources: ['steam', 'epic', 'ea', 'ubisoft', 'battle-net', 'gog', 'store', 'browsers'], downloadsTell: true, downloadsRing: false,
+  phoneKeys: true, phoneWheel: true, phoneEvery: false,
   notchOn: false, notchLyrics: true, notchShow: ['calls', 'voice', 'timer', 'agents', 'camera', 'downloads', 'music', 'events', 'messages', 'devices', 'charging', 'volume'],
   notchScreens: 'main', notchWhen: 'running', notchSeconds: 10, notchHover: true, notchBarToo: false, notchGames: false, notchSmall: 'icons', notchLook: 'black', notchSize: 1, notchSide: 'top', notchForm: 'auto', notchAlong: 0.5,
   desktopOn: false, lockOn: false, desktopIcons: 'show', desktopShown: 'always', desktopBlur: false, desktopIconsAfter: 30, idleHideWindows: true, idleHideBar: false, idleHidePointer: false, idleWakeClick: false, idleScreensOff: [],

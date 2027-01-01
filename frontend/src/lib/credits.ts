@@ -22,6 +22,13 @@ export const CREDITS: Credit[] = [
     license: 'GPL-3.0',
   },
   {
+    project: 'Barcontrol',
+    by: 'Andre3728',
+    url: 'https://github.com/Andre3728/Barcontrol',
+    note: 'Phone music in the widgets talks to its Android app, and its format and rules are followed here. Thank you, Andre3728.',
+    license: 'MIT',
+  },
+  {
     project: 'RustyFiles',
     by: 'gelenmedya',
     url: 'https://github.com/gelenmedya/rustyfiles',

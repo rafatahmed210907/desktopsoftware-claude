@@ -17,9 +17,10 @@ Windows repair, no program updates and no update check of its own, so the first 
 | Calendars, once you have added an address | The address you entered | A request for that calendar |
 | GitHub activity, once you have entered a name | GitHub | That name |
 | Something plays and its lyrics can be seen: in the large player, in the motion island or as a card on your desktop (on by default since version 1.6.4; switch it off under Widgets > Panels & search > Lyrics of the song) | LRCLIB (`lrclib.net`) | Title and artist. For a browser that is the name of the video and of its channel, because it does not say whether it is music |
+| Phone music, once it is on the bar | The Barcontrol app on your paired phone, over Bluetooth | The name of this PC, and what you click. What plays comes back and is not kept |
 | A browser on the bar, or a web search | Your own browser and search engine | What you type, as in the browser |
 
-As with any request on the internet, the other side sees your IP address.
+As with any request on the internet, the other side sees your IP address. Phone music does not use the internet.
 
 **On the PC.** Settings, the audit log, the history of measurements, what you copied (can be
 switched off), your notes and the list of apps you used last are files in

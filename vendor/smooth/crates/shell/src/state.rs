@@ -115,8 +115,9 @@ pub enum Menu {
     Tray(Option<u32>, String),
     /// Utility: an icon of ours for a maker of graphics cards.
     Maker(smooth_platform::makers::Maker, String),
-    /// Utility: of the search button.
+    /// Utility: of the search button, and of the phone.
     Search,
+    Phone,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,6 +197,9 @@ pub enum Slide {
     IconSize,
     /// Utility: how loud the program of the call is.
     Voice,
+    /// Utility: where the song on the phone is, and how loud that is.
+    PhoneSeek,
+    PhoneVolume,
     /// Utility: how large the island at the top is.
     Notch,
 }
@@ -241,6 +245,8 @@ pub enum Act {
     WebClose,
     WebAsk,
     Browser(&'static str),
+    /// Utility: something for the phone.
+    Phone(os::phone::Cmd),
     /// Utility: the two buttons of a voice chat.
     VoiceMute(bool),
     /// Utility: hear nothing of the call, and say nothing.
@@ -534,6 +540,10 @@ pub struct State {
     pub naming: Option<String>,
     /// Utility: the voice chat that runs, and the browsers, known once somebody has asked.
     pub voice: Option<os::voice::Call>,
+    /// Utility: the phone that is connected, its cover, and until when its volume is shown on the bar.
+    pub phone: Option<os::phone::Now>,
+    pub phone_cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
+    pub phone_loud: Option<Instant>,
     /// Utility: what the icon of that program says, once it has said anything in this call.
     pub voice_mark: Option<os::voice::Mark>,
     /// Utility: what was asked of a program by its shortcut, and when: until its icon says so itself.
@@ -769,6 +779,9 @@ impl State {
             web_full: vec![],
             naming: None,
             voice: None,
+            phone: None,
+            phone_cover: None,
+            phone_loud: None,
             voice_mark: None,
             voice_asked: None,
             shapes: HashMap::new(),

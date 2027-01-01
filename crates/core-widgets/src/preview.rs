@@ -39,6 +39,7 @@ const VIEWS: &[&str] = &[
     "widget-downloads",
     "widget-downloads-many",
     "widget-steam",
+    "widget-phone",
     "note",
     // The motion island, each as one picture, in black and as glass.
     "notch-small-two",

@@ -9,12 +9,12 @@ export const SIZE = { small: 0.88, normal: 1, large: 1.14, larger: 1.3 } as cons
 
 /** Usual widths of the islands; the same as in the widgets (smooth_core::layout). */
 const WIDTHS: Record<string, number> = {
-  status: 230, pill: 190, apps: 388, memory: 134, cpu: 75, gpu: 126, heat: 124, disk: 134, network: 168, github: 192, 'screen-time': 144, ai: 40, wallpaper: 40, 'show-desktop': 40, 'task-manager': 72, batteries: 150, voice: 40, music: 40, search: 40, downloads: 230, steam: 98,
+  status: 230, pill: 190, apps: 388, memory: 134, cpu: 75, gpu: 126, heat: 124, disk: 134, network: 168, github: 192, 'screen-time': 144, ai: 40, wallpaper: 40, 'show-desktop': 40, 'task-manager': 72, batteries: 150, voice: 40, music: 40, search: 40, downloads: 230, steam: 98, phone: 130,
 };
 
 /** About how many places in each have room between two things. */
 const SPACES: Record<string, number> = {
-  apps: 8, status: 3, downloads: 3, pill: 2, cpu: 1, gpu: 2, heat: 2, network: 2, github: 2, 'task-manager': 2, batteries: 2, memory: 1.7, disk: 1.7, 'screen-time': 1, steam: 1,
+  apps: 8, status: 3, downloads: 3, pill: 2, cpu: 1, gpu: 2, heat: 2, network: 2, github: 2, 'task-manager': 2, batteries: 2, memory: 1.7, disk: 1.7, 'screen-time': 1, steam: 1, phone: 2.6,
 };
 
 /** The number of pinned tray icons, and the forms of the widgets if they have any. */

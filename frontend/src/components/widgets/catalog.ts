@@ -31,6 +31,7 @@ import {
   RectangleEllipsis,
   Settings,
   Smartphone,
+  TabletSmartphone,
   SquareActivity,
   SquareMenu,
   SquareTerminal,
@@ -88,6 +89,7 @@ export const ISLANDS: IslandInfo[] = [
   { id: 'batteries', label: 'Device batteries', hint: 'Wireless mice, headsets, keyboards and controllers', icon: BatteryMedium },
   { id: 'voice', label: 'Voice chat', hint: 'Only there while you are in a call, such as on Discord', icon: Headphones },
   { id: 'music', label: 'Music', hint: 'The cover as a round button that opens the player. Only there while something plays', icon: Music },
+  { id: 'phone', label: 'Phone music', hint: 'Play, skip and volume for the music on your Android phone. Needs the Barcontrol app on it. Only there while the phone is connected', icon: TabletSmartphone },
   { id: 'search', label: 'Search button', hint: 'Finds apps, settings and files, and opens a small browser window', icon: Search },
   { id: 'downloads', label: 'Downloads', hint: 'Games and files on their way. Only there while something downloads', icon: Download },
   { id: 'steam', label: 'Steam', hint: 'Your games with their covers, downloads and Big Picture. Only there where Steam is', icon: Gamepad2 },
@@ -185,6 +187,7 @@ export function partsFor(battery: boolean): { view: string; name: string; what: 
     { view: 'widget-downloads', name: 'Downloads', what: 'A game on its way, with its cover, speed and time left.' },
     { view: 'widget-downloads-many', name: 'Several downloads', what: 'All of them added up, each with its own line.' },
     { view: 'widget-steam', name: 'Steam', what: 'Your games with their covers, a click starts one. Downloads, Big Picture and Steam itself at the top.' },
+    { view: 'widget-phone', name: 'Phone music', what: 'What your Android phone plays: its cover, position and volume, and which app or phone it is.' },
     { view: 'note', name: 'Notification island', what: 'Notifications at the top of the screen, if you like.' },
   ];
 }
