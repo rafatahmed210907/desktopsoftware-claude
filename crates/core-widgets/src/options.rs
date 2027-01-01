@@ -74,6 +74,15 @@ pub(crate) fn is_program(text: &str) -> bool {
         && text == text.to_lowercase()
         && !text.contains(['\\', '/', ':', '"'])
 }
+/// The whole path of a program.
+fn is_program_path(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() > 7
+        && bytes[0].is_ascii_alphabetic()
+        && text[1..].starts_with(":\\")
+        && text.to_ascii_lowercase().ends_with(".exe")
+        && is_plain(text)
+}
 fn is_plain(text: &str) -> bool {
     text.chars().count() <= 2000 && !text.trim().is_empty() && !text.chars().any(char::is_control)
 }
@@ -318,6 +327,13 @@ const FIELDS: &[Field] = &[
         Kind::Choice(&["normal", "relaxed", "snappy"]),
     ),
     field("scrollTitles", "look", "marquee", Kind::Switch(true)),
+    // Ours: whether the bars of the music follow what is heard.
+    field(
+        "musicBars",
+        "look",
+        "bars",
+        Kind::Choice(&["sound", "animated"]),
+    ),
     field("albumColour", "look", "album_colour", Kind::Switch(true)),
     field(
         "appsOn",
@@ -492,6 +508,12 @@ const FIELDS: &[Field] = &[
     ),
     field("downloadsTell", "downloads", "tell", Kind::Switch(true)),
     field("downloadsRing", "downloads", "ring", Kind::Switch(false)),
+    field(
+        "downloadsOwn",
+        "downloads",
+        "own",
+        Kind::List(is_program_path),
+    ),
     // Ours: the motion island at the top of the screen.
     field("notchOn", "notch", "on", Kind::Switch(false)),
     field("notchShow", "notch", "show", Kind::Activities),
@@ -509,6 +531,7 @@ const FIELDS: &[Field] = &[
     ),
     field("notchSeconds", "notch", "seconds", Kind::Whole(10, 3, 60)),
     field("notchHover", "notch", "hover", Kind::Switch(true)),
+    field("notchAvoid", "notch", "avoid", Kind::Switch(false)),
     field("notchBarToo", "notch", "bar_too", Kind::Switch(false)),
     field("notchLyrics", "notch", "lyrics", Kind::Switch(true)),
     field("notchGames", "notch", "games", Kind::Switch(false)),
@@ -525,6 +548,12 @@ const FIELDS: &[Field] = &[
         Kind::Choice(&["black", "glass"]),
     ),
     field("notchSize", "notch", "size", Kind::Share(1.0, 0.8, 1.4)),
+    field(
+        "notchSmallSize",
+        "notch",
+        "small_size",
+        Kind::Share(1.0, 0.8, 1.4),
+    ),
     field(
         "notchSide",
         "notch",
@@ -1130,7 +1159,7 @@ fn load(path: &Path) -> Result<DocumentMut, WidgetError> {
 /// The current settings; what is missing or invalid has Smooth's default.
 pub fn read(path: &Path) -> Result<Map<String, Json>, WidgetError> {
     let file = load(path)?;
-    Ok(FIELDS
+    let mut all: Map<String, Json> = FIELDS
         .iter()
         .map(|field| {
             let item = file.get(field.section).and_then(|it| it.get(field.key));
@@ -1138,7 +1167,20 @@ pub fn read(path: &Path) -> Result<Map<String, Json>, WidgetError> {
             let current = current.unwrap_or_else(|| field.kind.default());
             (field.name.to_owned(), current)
         })
-        .collect())
+        .collect();
+    // The small pill is as large as the rest until somebody chooses.
+    if !has_small_size(&file)
+        && let Some(size) = all.get("notchSize").cloned()
+    {
+        all.insert("notchSmallSize".to_owned(), size);
+    }
+    Ok(all)
+}
+
+fn has_small_size(file: &DocumentMut) -> bool {
+    file.get("notch")
+        .and_then(|notch| notch.get("small_size"))
+        .is_some()
 }
 
 /// How many tray icons are pinned to the bar, as far as there is room for them.
@@ -1166,6 +1208,14 @@ pub fn write(path: &Path, patch: &Map<String, Json>) -> Result<(), WidgetError> 
         return Ok(());
     }
     let mut file = load(path)?;
+    // Whoever makes the card of the motion island larger has not asked for a
+    // larger pill.
+    let resized = patch.contains_key("notchSize") && !patch.contains_key("notchSmallSize");
+    let pill = (resized && !has_small_size(&file)).then(|| {
+        file.get("notch")
+            .and_then(|notch| number(notch.get("size")?))
+            .unwrap_or(1.0)
+    });
     for (name, new) in patch {
         let invalid = || WidgetError::Settings(format!("invalid value for \"{name}\""));
         let field = FIELDS
@@ -1181,6 +1231,9 @@ pub fn write(path: &Path, patch: &Map<String, Json>) -> Result<(), WidgetError> 
         match item.ok_or_else(invalid)? {
             Item::None => drop(section.remove(field.key)),
             item => drop(section.insert(field.key, item)),
+        }
+        if let (Some(pill), "notchSize") = (pill, name.as_str()) {
+            section.insert("small_size", value(pill));
         }
         // The widgets put new islands on an older bar once. Whoever chooses them
         // here has seen the new ones.
@@ -1230,6 +1283,22 @@ mod tests {
                 .unwrap()
                 .contains("forms")
         );
+    }
+
+    #[test]
+    fn the_small_pill_has_a_size_of_its_own() {
+        let scratch = Scratch::new("pill", Some("[notch]\nsize = 1.2\n"));
+        let sizes = || {
+            let all = read(&scratch.file()).unwrap();
+            [&all["notchSmallSize"], &all["notchSize"]].map(|size| size.as_f64().unwrap())
+        };
+        assert_eq!(sizes(), [1.2, 1.2]);
+        write(&scratch.file(), &patch(json!({ "notchSize": 1.4 }))).unwrap();
+        assert_eq!(sizes(), [1.2, 1.4], "the pill stays as it is");
+        write(&scratch.file(), &patch(json!({ "notchSmallSize": 1.0 }))).unwrap();
+        assert_eq!(sizes(), [1.0, 1.4], "also at the usual size");
+        write(&scratch.file(), &patch(json!({ "notchSize": 0.8 }))).unwrap();
+        assert_eq!(sizes(), [1.0, 0.8]);
     }
 
     #[test]

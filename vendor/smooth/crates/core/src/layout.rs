@@ -73,10 +73,13 @@ fn spaces(i: Island, tray: usize) -> f32 {
     }
 }
 /// Utility: the usual width of each island, the way the user has formed it.
-pub fn widths(tray: usize, forms: &BTreeMap<Island, Form>) -> impl Fn(Island) -> f32 + '_ {
+/// `fit`: how much smaller all of them are, so that they have room.
+pub fn widths(tray: usize, forms: &BTreeMap<Island, Form>, fit: f32) -> impl Fn(Island) -> f32 + '_ {
     move |i| match forms.get(&i) {
-        Some(f) if i != Island::Tray || tray > 0 => (usual(i, tray) + 2.0 * f.padding + spaces(i, tray) * f.spacing) * f.scale,
-        _ => usual(i, tray),
+        // Without icons it takes no room, not even that of a gap.
+        _ if i == Island::Tray && tray == 0 => usual(i, tray),
+        Some(f) => (usual(i, tray) + 2.0 * f.padding + spaces(i, tray) * f.spacing) * f.scale * fit,
+        None => usual(i, tray) * fit,
     }
 }
 /// How wide an island is.
@@ -128,21 +131,23 @@ pub fn balanced(order: &[Island], wide: Wide, w: f32, together: &dyn Fn(Island, 
     }
     order
 }
-/// Utility: the size at which all of a bar fits on a screen `w` units wide; 1 if it does anyway.
+/// Utility: the size of the islands at which all of a bar fits on a screen `w` units wide; 1 if it does anyway. The gaps between
+/// them stay as they are.
 pub fn bar_fit(order: &[Island], wide: Wide, centred: bool, w: f32, together: &dyn Fn(Island, Island) -> bool) -> f32 {
     // Downloads are only there now and then, and the bar does not change its size for them.
     let order = &order.iter().copied().filter(|i| *i != Island::Downloads).collect::<Vec<_>>();
-    let row = side(order, wide) + 8.0;
-    let needs = match centred {
-        // Then the row is in the middle as a whole, rather than small.
-        true if has_groups(order, together) => row.min(centred_needs(&balanced(order, wide, w, together), wide, together)),
-        true => centred_needs(&balanced(order, wide, w, together), wide, together),
-        false => row,
+    let needs = |fit: f32| {
+        let wide = &|i| if wide(i) > 0.0 { wide(i) * fit } else { wide(i) };
+        let row = side(order, wide) + 8.0;
+        match centred {
+            // Then the row is in the middle as a whole, rather than small.
+            true if has_groups(order, together) => row.min(centred_needs(&balanced(order, wide, w, together), wide, together)),
+            true => centred_needs(&balanced(order, wide, w, together), wide, together),
+            false => row,
+        }
     };
-    if needs <= w {
-        return 1.0;
-    }
-    ((w / needs * 100.0).floor() / 100.0).clamp(LEAST_FIT, 1.0)
+    let least = (LEAST_FIT * 100.0).round() as u32;
+    (least..=100).rev().map(|n| n as f32 / 100.0).find(|fit| needs(*fit) <= w).unwrap_or(LEAST_FIT)
 }
 
 /// Utility: move a whole row so that `who` is in the middle of the screen, as far as the others stay between `from` and
@@ -323,19 +328,24 @@ mod tests {
             assert_eq!(bar_fit(&all, &pinned(6), centred, 1000.0, &ALONE), LEAST_FIT);
         }
         assert_eq!(side(&[Island::Tray], &pinned(0)), 0.0, "nothing pinned, nothing there");
+        // At that size it does fit, with gaps as wide as ever, and one hundredth more would be too much.
+        let forms = BTreeMap::new();
+        let fit = bar_fit(&all, &pinned(6), false, 2400.0, &ALONE);
+        let needs = |fit| side(&all.iter().copied().filter(|i| *i != Island::Downloads).collect::<Vec<_>>(), &widths(6, &forms, fit)) + 8.0;
+        assert!(fit < 1.0 && fit > LEAST_FIT && needs(fit) <= 2400.0 && needs(fit + 0.01) > 2400.0, "{fit}");
     }
     #[test]
     fn a_bar_with_larger_islands_needs_more_room() {
         let order = crate::config::Bar::default().order;
         let one = |f: Form| BTreeMap::from([(Island::Apps, f)]);
-        let needs = |forms: &BTreeMap<Island, Form>| side(&order, &widths(0, forms));
+        let needs = |forms: &BTreeMap<Island, Form>| side(&order, &widths(0, forms, 1.0));
         let plain = needs(&BTreeMap::new());
         assert_eq!(plain, side(&order, &pinned(0)));
         assert_eq!(needs(&one(Form { padding: 10.0, ..Default::default() })), plain + 20.0);
         assert_eq!(needs(&one(Form { spacing: 5.0, ..Default::default() })), plain + 40.0);
         assert!((needs(&one(Form { scale: 1.25, ..Default::default() })) - plain - 388.0 * 0.25).abs() < 0.01);
         let nothing = BTreeMap::from([(Island::Tray, Form { padding: 20.0, scale: 1.2, ..Default::default() })]);
-        assert_eq!(side(&[Island::Tray], &widths(0, &nothing)), 0.0, "without icons it still takes no room");
+        assert_eq!(side(&[Island::Tray], &widths(0, &nothing, 0.8)), 0.0, "without icons it still takes no room");
     }
     #[test]
     fn what_has_no_room_on_its_side_goes_to_the_other() {

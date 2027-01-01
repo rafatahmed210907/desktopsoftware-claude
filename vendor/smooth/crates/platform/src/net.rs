@@ -72,6 +72,8 @@ pub struct Net {
     pub asked: Vec<Asked>,
     /// How many times something was switched on or off here. What was read before the last of them is out of date.
     pub switched: u32,
+    /// Utility: how many times Windows has refused that: issue 65.
+    pub refused: u32,
 }
 impl Net {
     /// Leave the switches as they are shown, because this was read before one of them was used.
@@ -181,11 +183,33 @@ fn radios() -> Vec<Radio> {
 fn sends(r: &Radio) -> bool {
     r.State().is_ok_and(|s| s == RadioState::On)
 }
-fn power(on: bool, which: impl Fn(&Radio) -> bool) {
-    let _ = Radio::RequestAccessAsync().and_then(|a| a.join());
-    for r in radios().iter().filter(|r| which(r)) {
-        let _ = r.SetStateAsync(if on { RadioState::On } else { RadioState::Off }).and_then(|a| a.join());
+/// Utility: whether Windows let it happen. With "Radio control" off in its privacy settings it says no, and that is no error.
+fn power(on: bool, which: impl Fn(&Radio) -> bool) -> bool {
+    let asked = Radio::RequestAccessAsync().and_then(|a| a.join());
+    let to = if on { RadioState::On } else { RadioState::Off };
+    let all = radios();
+    let answers: Vec<_> = all.iter().filter(|r| which(r)).map(|r| r.SetStateAsync(to).and_then(|a| a.join())).collect();
+    allowed(asked.ok(), &answers.into_iter().map(|a| a.ok()).collect::<Vec<_>>())
+}
+/// What counts is what became of each radio. The first answer matters only where there was none to switch.
+fn allowed(asked: Option<RadioAccessStatus>, each: &[Option<RadioAccessStatus>]) -> bool {
+    let no = |s: &Option<RadioAccessStatus>| matches!(*s, Some(RadioAccessStatus::DeniedByUser | RadioAccessStatus::DeniedBySystem));
+    if each.is_empty() { !no(&asked) } else { !each.iter().any(no) }
+}
+/// Where the user can allow it.
+pub const PRIVACY: &str = "ms-settings:privacy-radios";
+/// Utility: switch a radio. Windows may want to ask the user first, and can do that only if the thread of the interface has
+/// asked for it; so that comes before the first time.
+pub fn switch(to: &Sender<Cmd>, what: Cmd) {
+    static ASKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if !ASKED.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        let (tx, later) = (to.clone(), what.clone());
+        let send = move |_| drop(tx.send(later));
+        if Radio::RequestAccessAsync().and_then(|a| a.when(send)).is_ok() {
+            return;
+        }
     }
+    let _ = to.send(what);
 }
 fn is(r: &Radio, kind: RadioKind) -> bool {
     r.Kind().is_ok_and(|k| k == kind)
@@ -615,9 +639,9 @@ pub fn start(post: Post<Net>, changed: Post<()>) -> Sender<Cmd> {
                         done.wlan.read(&mut net, &mut seen);
                     }
                 }
-                Cmd::WifiPower(on) => power(on, |r| is(r, RadioKind::WiFi)),
+                Cmd::WifiPower(on) => net.refused += !power(on, |r| is(r, RadioKind::WiFi)) as u32,
                 Cmd::BluetoothPower(on) => {
-                    power(on, |r| is(r, RadioKind::Bluetooth));
+                    net.refused += !power(on, |r| is(r, RadioKind::Bluetooth)) as u32;
                     net.asked.clear();
                     devices = true;
                 }
@@ -646,7 +670,7 @@ pub fn start(post: Post<Net>, changed: Post<()>) -> Sender<Cmd> {
                 Cmd::Airplane(on) => {
                     flight = on;
                     let list = hush.set(&resting(&radios()), on);
-                    power(!on, |r| r.Name().is_ok_and(|n| list.contains(&n.to_string())));
+                    net.refused += !power(!on, |r| r.Name().is_ok_and(|n| list.contains(&n.to_string()))) as u32;
                     net.asked.clear();
                     devices = true;
                 }
@@ -778,6 +802,16 @@ fn later(tx: &Sender<Cmd>, ms: u64, c: Cmd) {
 mod tests {
     use super::*;
 
+    /// Utility: Windows says no without an error, and then somebody has to be told.
+    #[test]
+    fn a_refusal_of_windows_is_noticed() {
+        use RadioAccessStatus as S;
+        assert!(allowed(Some(S::Allowed), &[Some(S::Allowed)]) && allowed(None, &[]));
+        assert!(!allowed(Some(S::DeniedByUser), &[Some(S::DeniedByUser)]));
+        assert!(!allowed(Some(S::Allowed), &[Some(S::Allowed), Some(S::DeniedBySystem)]));
+        assert!(allowed(Some(S::DeniedByUser), &[Some(S::Allowed)]), "it was done after all");
+        assert!(!allowed(Some(S::DeniedByUser), &[]));
+    }
     #[test]
     fn an_older_attempt_leaves_a_newer_one_alone() {
         let mut a = Attempts::default();

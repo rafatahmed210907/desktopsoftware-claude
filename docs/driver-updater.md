@@ -122,7 +122,9 @@ Per driver or "Update all", always as a background job:
 1. Optional System Restore point (on by default, setting).
 2. **Backup**: the device's current driver package (`oemNN.inf`) is
    exported with `pnputil /export-driver` into
-   `data/driver-backups/<backup-id>/`, with a `manifest.json`.
+   `C:\ProgramData\Windows All-in-One Utility\driver-backups\<backup-id>\`, with a
+   `manifest.json`. Only administrators can change that folder; backups of versions before
+   1.6.5 are brought over the first time. It stays when the app is removed.
 3. WUA download, then install. Requires elevation; without it the job
    fails before step 2 with a readable message.
 4. A history entry records device, old and new version, backup id and
@@ -172,7 +174,9 @@ Every tool previews what it will do and asks for confirmation.
 <data>/drivers/last-scan.json       last ScanReport (instant reopen)
 <data>/drivers/programs.db          winget's index
 <data>/drivers/last-programs.json   last check of the programs
-<data>/driver-backups/<id>/         exported packages + manifest.json
+C:\ProgramData\Windows All-in-One Utility\
+  driver-backups\<id>\              exported packages + manifest.json
+  firewall-backups\                 rules from before a reset
 ```
 
 ## UI

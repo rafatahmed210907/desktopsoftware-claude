@@ -205,20 +205,22 @@ pub fn memory_integrity() -> Option<bool> {
 
 // -- The firewall ------------------------------------------------------------
 
+const FIREWALL: &str = "firewall-backups";
+
+/// Where versions before 1.6.5 kept them.
 fn firewall_folder(app: &AppHandle) -> PathBuf {
     crate::data_dir(app).join("firewall-backups")
 }
 
 /// Where the rules are saved before they are reset.
 pub fn new_firewall_backup(app: &AppHandle) -> Result<PathBuf, String> {
-    let folder = firewall_folder(app);
-    std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    let folder = crate::safe::folder(FIREWALL, &firewall_folder(app))?;
     Ok(folder.join(format!("{}.wfw", core_cleaner::now_ms())))
 }
 
-/// The newest backup and when it was made.
-fn last_firewall_backup(app: &AppHandle) -> Option<(i64, PathBuf)> {
-    std::fs::read_dir(firewall_folder(app))
+/// The newest backup in there and when it was made.
+fn last_firewall_backup(folder: &std::path::Path) -> Option<(i64, PathBuf)> {
+    std::fs::read_dir(folder)
         .ok()?
         .flatten()
         .filter_map(|entry| {
@@ -231,14 +233,16 @@ fn last_firewall_backup(app: &AppHandle) -> Option<(i64, PathBuf)> {
 
 #[tauri::command]
 pub fn firewall_backup(app: AppHandle) -> Option<i64> {
-    last_firewall_backup(&app).map(|(made, _)| made)
+    let folder = crate::safe::to_read(FIREWALL, &firewall_folder(&app));
+    last_firewall_backup(&folder).map(|(made, _)| made)
 }
 
 #[tauri::command]
 pub async fn firewall_restore(app: AppHandle) -> Result<(), String> {
     require_admin("Restoring the firewall rules")?;
     jobs::blocking(move || {
-        let (_, path) = last_firewall_backup(&app).ok_or("There is no backup.")?;
+        let folder = crate::safe::folder(FIREWALL, &firewall_folder(&app))?;
+        let (_, path) = last_firewall_backup(&folder).ok_or("There is no backup.")?;
         let done = core_drivers::fixes::restore_firewall(&path);
         recorded(
             &app,

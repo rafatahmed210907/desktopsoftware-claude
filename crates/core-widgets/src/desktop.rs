@@ -506,6 +506,11 @@ impl Desktop {
         }
     }
 
+    /// Whether the widgets can tell how far the downloads of this browser are.
+    pub fn follows(&self, program: &str) -> Result<bool, WidgetError> {
+        Ok(self.run(&["--reads", program])?.wait(millis(START_TIME)) == Some(0))
+    }
+
     /// Shows a sample in the motion island for a few seconds, also while that is off.
     pub fn try_island(&self, what: &str) -> Result<(), WidgetError> {
         if !matches!(what, "call" | "music" | "download" | "message") {

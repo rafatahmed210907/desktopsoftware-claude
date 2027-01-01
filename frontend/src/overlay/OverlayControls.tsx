@@ -7,7 +7,6 @@ import { MasonryCell } from '../components/ui/MasonryCell';
 import { cn } from '../lib/cn';
 import type { SystemSnapshot } from '../types/metrics';
 import { SegmentedControl } from '../components/ui/SegmentedControl';
-import { IdleSwitch } from './IdleSwitch';
 import { ScreensPicker } from '../keyboard/ScreensPicker';
 import type { KeyboardMonitor } from '../keyboard/types';
 import { useScreenAnswer } from '../keyboard/useScreens';
@@ -239,7 +238,6 @@ export function OverlayControls({
         <Cell span="">
         <Block title="Style">
           <Slider label="Background" value={settings.opacity} onChange={(opacity) => update({ opacity })} />
-          <IdleSwitch what="statistics" checked={settings.hideIdle} onChange={(hideIdle) => void update({ hideIdle })} />
           <div className="flex items-center justify-between gap-3">
             <span className="text-[12.5px] text-muted">Font size</span>
             <SegmentedControl

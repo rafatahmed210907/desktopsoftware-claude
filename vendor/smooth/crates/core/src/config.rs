@@ -107,6 +107,10 @@ choice!(
 // Utility: a part of the bar that is spread out.
 choice!(Flank { Middle, Left, Right });
 choice!(Size { Normal, Small, Large, Larger });
+choice!(
+    /// Utility: how the bars of the music move: by what is heard, or by themselves without anybody listening.
+    Bars { Sound, Animated }
+);
 choice!(Engine { Google, DuckDuckGo, Bing, Brave });
 
 impl Size {
@@ -257,10 +261,12 @@ pub struct Downloads {
     pub tell: bool,
     /// Utility: a ring around the browser on the bar that fills while it gets a file.
     pub ring: bool,
+    /// Utility: more browsers with such a ring, by their whole path: issue 56.
+    pub own: Vec<String>,
 }
 impl Default for Downloads {
     fn default() -> Self {
-        Self { sources: DownloadSource::ALL.to_vec(), tell: true, ring: false }
+        Self { sources: DownloadSource::ALL.to_vec(), tell: true, ring: false, own: vec![] }
     }
 }
 
@@ -299,6 +305,8 @@ pub struct Look {
     pub style: MotionStyle,
     pub speed: MotionSpeed,
     pub marquee: bool,
+    /// Utility
+    pub bars: Bars,
     pub album_colour: bool,
     /// Utility: the shadow of the bar and the panels, and how dark it is: 1 is as Smooth has it, up to 1.5.
     pub shadow: bool,
@@ -400,6 +408,9 @@ pub struct Bar {
     pub at_edges: bool,
     /// Utility: everything gets a little smaller when the islands do not fit, instead of leaving some of them out.
     pub shrink: bool,
+    /// Utility: how much smaller that makes them on these screens. Only the islands: what opens from them keeps its size.
+    #[serde(skip)]
+    pub fit: f32,
     pub shelf: Shelf,
     /// Utility: how much of that glass can be seen, 0.15 – 1.
     pub shelf_strength: f32,
@@ -659,7 +670,8 @@ impl Bar {
         }
     }
     pub fn form(&self, i: Island) -> Form {
-        self.forms.get(&i).copied().unwrap_or_default()
+        let own = self.forms.get(&i).copied().unwrap_or_default();
+        Form { scale: own.scale * self.fit, ..own }
     }
     /// Utility: the corners of a glass of this height that a group shares: as its least round section.
     pub fn group_radius(&self, group: usize, h: f32) -> f32 {
@@ -874,6 +886,7 @@ impl Default for Look {
             style: MotionStyle::Springy,
             speed: MotionSpeed::Normal,
             marquee: true,
+            bars: Bars::Sound,
             album_colour: true,
             // Utility: programs with a look of their own only when asked for: next to nothing shows through them, and Windows
             // has to draw every one of them as something see-through.
@@ -916,6 +929,7 @@ impl Default for Bar {
             apps_in_middle: true,
             at_edges: false,
             shrink: false,
+            fit: 1.0,
             shelf: Shelf::Maximised,
             shelf_strength: 1.0,
             shelf_colour: "app".into(),

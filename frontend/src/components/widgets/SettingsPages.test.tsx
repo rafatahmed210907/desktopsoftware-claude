@@ -99,6 +99,21 @@ describe('the pages of Advanced control', () => {
     expect(call).toHaveBeenCalledWith('widgets_try_island', { what: 'call' });
   });
 
+  it('add a browser to the download ring only if its progress can be read', async () => {
+    const view = SETTING_PAGES.find(({ groups }) => groups.some((group) => group.settings.some(({ control }) => control.kind === 'own' && control.id === 'downloadsOwn')))?.view as keyof typeof PAGES;
+    open(view);
+    call.mockResolvedValueOnce({ path: 'C:\\Tools\\notes.exe', follows: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a browser' }));
+    expect(await screen.findByText(/notes\.exe doesn’t tell other programs/)).toBeInTheDocument();
+    expect(pending()).toEqual({});
+    const path = 'C:\\Vivaldi\\Application\\vivaldi.exe';
+    call.mockResolvedValueOnce({ path, follows: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Add a browser' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove vivaldi.exe' }));
+    expect(pending().downloadsOwn).toEqual([]);
+    expect(pending().downloadsRing).toBe(true);
+  });
+
   it('take one option or the page back to default', async () => {
     open('widgetLook', { size: 'large', motion: 'calm' });
     fireEvent.click(screen.getByRole('button', { name: 'Back to default: Size of everything' }));

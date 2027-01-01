@@ -162,8 +162,23 @@ pub fn load(root: &Path, id: &str) -> Result<BackupManifest, String> {
     serde_json::from_slice(&bytes).map_err(|error| error.to_string())
 }
 
-fn package_dir(root: &Path, backup: &BackupManifest, driver: &BackupDriver) -> PathBuf {
-    root.join(&backup.id).join(&driver.folder)
+/// Where a saved package lies. The name comes from a file, so only a plain one
+/// counts.
+fn package_dir(root: &Path, id: &str, driver: &BackupDriver) -> Result<PathBuf, String> {
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
+    if driver.folder.is_empty() || !driver.folder.chars().all(plain) {
+        return Err("This backup is damaged.".into());
+    }
+    Ok(root.join(id).join(&driver.folder))
+}
+
+/// `oem42.inf`, the name Windows gives to every driver that didn't come with it.
+fn is_added_driver(inf: &str) -> bool {
+    let lower = inf.to_ascii_lowercase();
+    lower
+        .strip_prefix("oem")
+        .and_then(|rest| rest.strip_suffix(".inf"))
+        .is_some_and(|number| !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit()))
 }
 
 /// Codes of pnputil besides 0 that mean the package is in the driver store:
@@ -192,7 +207,7 @@ pub fn restore(
     let mut results = Vec::new();
     for (index, driver) in drivers.iter().enumerate() {
         progress(index, drivers.len(), &driver.device_name);
-        let pattern = package_dir(root, &backup, driver).join("*.inf");
+        let pattern = package_dir(root, id, driver)?.join("*.inf");
         let pattern = pattern.to_string_lossy().into_owned();
         let (ok, message) = match run_hidden("pnputil.exe", &["/add-driver", &pattern, "/install"])
         {
@@ -246,7 +261,9 @@ pub fn rollback(
             restored.message
         ));
     }
-    if let Some(new_inf) = new_inf.filter(|inf| !inf.eq_ignore_ascii_case(old_inf)) {
+    if let Some(new_inf) =
+        new_inf.filter(|inf| is_added_driver(inf) && !inf.eq_ignore_ascii_case(old_inf))
+    {
         // Until then the device keeps the newer one.
         let removed = run_hidden("pnputil.exe", &["/delete-driver", new_inf, "/uninstall"])
             .map_err(|error| error.to_string())?;
@@ -275,6 +292,34 @@ mod tests {
     fn rejects_path_like_ids() {
         assert!(load(Path::new("."), "..\\x").is_err());
         assert!(load(Path::new("."), "a/b").is_err());
+    }
+
+    #[test]
+    fn a_changed_note_names_no_other_folder_or_driver() {
+        let driver = |folder: &str| BackupDriver {
+            device_name: String::new(),
+            device_id: String::new(),
+            inf: "oem1.inf".into(),
+            version: String::new(),
+            date: None,
+            provider: String::new(),
+            folder: folder.into(),
+        };
+        let root = Path::new(r"C:\b");
+        assert_eq!(
+            package_dir(root, "backup-1", &driver("oem42")).unwrap(),
+            root.join("backup-1").join("oem42")
+        );
+        for folder in ["", "..", r"..\x", "a/b", r"C:\x", "C:x"] {
+            assert!(
+                package_dir(root, "backup-1", &driver(folder)).is_err(),
+                "{folder}"
+            );
+        }
+        assert!(is_added_driver("oem42.inf") && is_added_driver("OEM7.INF"));
+        for other in ["display.inf", "oem.inf", "/all", "oem1.inf /force", ""] {
+            assert!(!is_added_driver(other), "{other}");
+        }
     }
 
     #[test]

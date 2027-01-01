@@ -39,29 +39,53 @@ pub enum Backdrop {
 
 pub struct GlassStyle {
     pub backdrop: Backdrop,
-    pub shadow: CompositionNineGridBrush,
+    shadow: Rc<Shadow>,
     pub shadow_reach: f32,
+}
+/// Utility: a picture of the shadow for each roundness. One for all of them was squeezed wherever the glass was lower than two of
+/// its corners, which is every island and every label: then it did not begin where the glass ends. Issue 54.
+struct Shadow {
+    gfx: Rc<Gfx>,
+    reach: f32,
+    /// The largest corner.
+    most: f32,
+    strength: f32,
+    made: RefCell<Vec<(u32, CompositionNineGridBrush)>>,
+}
+impl Shadow {
+    fn brush(&self, corner: u32) -> Result<CompositionNineGridBrush> {
+        if let Some(b) = self.made.borrow().iter().find(|b| b.0 == corner) {
+            return Ok(b.1.clone());
+        }
+        let inset = self.reach + corner as f32;
+        let n = (inset * 2.0) as u32 + 2;
+        let px = shadow_pixels(n, self.reach, corner as f32, self.strength);
+        let layer = self.gfx.layer()?;
+        layer.paint(n as f32, n as f32, 1.0, |p| p.raw(n, n, &px))?;
+        layer.stretch()?;
+        let nine = self.gfx.compositor.CreateNineGridBrush()?;
+        nine.SetInsets(inset)?;
+        nine.SetSource(layer.brush())?;
+        self.made.borrow_mut().push((corner, nine.clone()));
+        Ok(nine)
+    }
+    /// The corner for glass that is `h` high at least and as round as `r`.
+    fn corner(&self, h: f32, r: f32) -> u32 {
+        r.min(h / 2.0).min(self.most).max(1.0) as u32
+    }
 }
 
 impl GlassStyle {
     pub fn new(gfx: &Rc<Gfx>, backdrop: Backdrop, scale: f32, strength: f32) -> Result<GlassStyle> {
-        let (reach, corner) = ((34.0 * scale).round(), (22.0 * scale).round());
-        let inset = reach + corner;
-        let n = (inset * 2.0) as u32 + 2;
-        let px = shadow_pixels(n, reach, corner, strength);
-        let layer = gfx.layer()?;
-        layer.paint(n as f32, n as f32, 1.0, |p| p.raw(n, n, &px))?;
-        layer.stretch()?;
-        let nine = gfx.compositor.CreateNineGridBrush()?;
-        nine.SetInsets(inset)?;
-        nine.SetSource(layer.brush())?;
-        Ok(GlassStyle { backdrop, shadow: nine, shadow_reach: reach })
+        let (reach, most) = ((34.0 * scale).round(), (22.0 * scale).round());
+        let shadow = Shadow { gfx: gfx.clone(), reach, most, strength, made: Default::default() };
+        Ok(GlassStyle { backdrop, shadow: Rc::new(shadow), shadow_reach: reach })
     }
 }
 
 /// How much lower than the glass its shadow lies.
 fn drop_of(reach: f32) -> f32 {
-    (reach * 0.18).round()
+    (reach * 0.1).round()
 }
 fn shadow_pixels(n: u32, reach: f32, corner: f32, strength: f32) -> Vec<u8> {
     let half = n as f32 / 2.0;
@@ -105,6 +129,9 @@ pub struct Glass {
     backdrop: SpriteVisual,
     tint: SpriteVisual,
     shadow: SpriteVisual,
+    /// Utility: where its pictures come from, and the corner of the one it has.
+    cast: RefCell<Option<Rc<Shadow>>>,
+    cornered: Cell<u32>,
     rim: ShapeVisual,
     /// Clipped to the shape; its origin is the overlay's origin.
     pub content: ContainerVisual,
@@ -207,6 +234,8 @@ impl Glass {
             backdrop,
             tint,
             shadow,
+            cast: RefCell::new(None),
+            cornered: Cell::new(0),
             rim,
             content,
             above,
@@ -347,7 +376,10 @@ impl Glass {
         rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.rim.alpha(p.rim.a * 0.3)))?)?;
         self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?.SetStrokeBrush(&rim)?;
 
-        self.shadow.SetBrush(&s.shadow)?;
+        *self.cast.borrow_mut() = Some(s.shadow.clone());
+        self.cornered.set(0);
+        let now = self.target();
+        self.cast_from(now.rect.h, now.radius)?;
         let r = s.shadow_reach;
         self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {r}, g.py - g.h * g.ay - g.lift - {r} + {}, 0)", drop_of(r))))?)?;
         self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + g.lift + {})", r * 2.0, r * 2.0)))?)
@@ -435,6 +467,9 @@ impl Glass {
     /// Head for a shape. `None` jumps there.
     pub fn move_to(&self, s: Shape, spring: Option<Spring>) -> Result<()> {
         let now = Instant::now();
+        // On its way it is as low as the lower of the two.
+        let low = Some(self.shape(now).rect.h).filter(|h| spring.is_some() && *h > 1.0).map_or(s.rect.h, |h| h.min(s.rect.h));
+        self.cast_from(low, s.radius)?;
         let target = self.numbers(s);
         let mut vals = self.values.borrow_mut();
         for (i, a) in vals.iter_mut().enumerate() {
@@ -445,6 +480,15 @@ impl Glass {
         }
         let last = vals.iter().filter_map(|a| a.rests_at()).max().filter(|t| *t > now);
         self.rests_at.set(last.map(|t| t + Duration::from_millis(80)));
+        Ok(())
+    }
+    /// Utility: give the shadow the picture that fits glass of this height and roundness.
+    fn cast_from(&self, h: f32, r: f32) -> Result<()> {
+        let Some(s) = &*self.cast.borrow() else { return Ok(()) };
+        let corner = s.corner(h, r);
+        if self.cornered.replace(corner) != corner {
+            self.shadow.SetBrush(&s.brush(corner)?)?;
+        }
         Ok(())
     }
     /// Where it is on screen right now.

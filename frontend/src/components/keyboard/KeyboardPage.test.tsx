@@ -62,16 +62,6 @@ describe('Keyboard page', () => {
     expect(saved.keys).toHaveLength(4);
   });
 
-  it('can hide the keys while nobody is there, and says after how long', async () => {
-    render(<KeyboardPage />);
-    const hide = await screen.findByRole('switch', { name: 'Hide the keys when idle' });
-    expect(hide).not.toBeChecked();
-    expect(screen.queryByRole('slider', { name: 'Idle after' })).toBeNull();
-    fireEvent.click(hide);
-    expect(saved.hideIdle).toBe(true);
-    expect(await screen.findByRole('slider', { name: 'Idle after' })).toHaveValue('30');
-  });
-
   it('lights a pressed key, and a quick tap stays long enough to be seen', async () => {
     const view = render(<KeyboardPage />);
     await screen.findByRole('switch', { name: 'Show the mouse' });

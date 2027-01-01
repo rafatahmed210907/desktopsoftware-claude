@@ -196,8 +196,9 @@ pub enum Slide {
     IconSize,
     /// Utility: how loud the program of the call is.
     Voice,
-    /// Utility: how large the island at the top is.
+    /// Utility: how large the island at the top is, and its small pill.
     Notch,
+    NotchSmall,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -327,6 +328,8 @@ pub enum Act {
     Device(u128, bool),
     /// Utility: what the connected screens show.
     Display(os::displays::Show),
+    /// Utility
+    NightLight(bool),
     /// Utility: type with this keyboard of the list.
     Keyboard(usize),
     /// Utility: mute every microphone, or let them hear again.
@@ -518,6 +521,8 @@ pub struct State {
     pub net: os::net::Net,
     /// Utility: what the screens show, and how many are connected.
     pub displays: (Option<os::displays::Show>, usize),
+    /// Utility: is the night light on? `None`: it can only be switched in the settings of Windows.
+    pub night: Option<bool>,
     /// Utility: the tile of quick settings that hangs on the pointer, and the order it would leave.
     pub tile_drag: Option<(smooth_core::config::Tile, Vec<smooth_core::config::Tile>)>,
     /// Utility: the keyboards set up in Windows, and the one in use.
@@ -538,6 +543,8 @@ pub struct State {
     pub voice_mark: Option<os::voice::Mark>,
     /// Utility: what was asked of a program by its shortcut, and when: until its icon says so itself.
     pub voice_asked: Option<(Mic, Instant)>,
+    /// Utility: the user has chosen to hear nothing, and the icon has not said since that the microphone is open: issue 67.
+    pub voice_deaf: bool,
     /// Utility: how large the windows are whose pictures are on show, in units of the interface.
     pub shapes: HashMap<isize, (f32, f32)>,
     /// Utility: whose windows are on show in "More apps".
@@ -695,12 +702,14 @@ impl State {
         let Some(c) = &self.voice else { return Mic::Open };
         // An icon that says anything is right, after a moment.
         let tells = self.voice_mark.is_some_and(|m| m != Mark::Plain);
-        if let Some((m, _)) = self.voice_asked.filter(|a| !tells || a.1.elapsed() < std::time::Duration::from_millis(1500)) {
+        if let Some((m, _)) = self.voice_asked.filter(|a| !tells || a.1.elapsed() < std::time::Duration::from_millis(2500)) {
             return m;
         }
         match self.voice_mark {
             Some(Mark::Deaf) => Mic::Deaf,
             _ if c.deaf => Mic::Deaf,
+            // The icon may still be the one from before, or show the same red line for both.
+            Some(Mark::Muted) if self.voice_deaf => Mic::Deaf,
             _ if c.muted => Mic::Muted,
             Some(Mark::Muted) => Mic::Muted,
             // The program knows better than the meter whether it sends anything: it leaves out the noise of a room.
@@ -760,6 +769,7 @@ impl State {
             mixer: false,
             net: Default::default(),
             displays: (None, 1),
+            night: None,
             tile_drag: None,
             keyboards: (vec![], None),
             said_more: 0.0,
@@ -771,6 +781,7 @@ impl State {
             voice: None,
             voice_mark: None,
             voice_asked: None,
+            voice_deaf: false,
             shapes: HashMap::new(),
             more: None,
             browsers: vec![],
@@ -975,7 +986,9 @@ impl State {
         if !self.cfg.downloads.ring {
             return None;
         }
-        let browser = t.windows.iter().find_map(|h| os::downloads::browser(&self.wins.iter().find(|w| w.hwnd == *h)?.exe))?;
+        let own = &self.cfg.downloads.own;
+        let name = |exe: &str| if own.iter().any(|o| o.eq_ignore_ascii_case(exe)) { Some(os::downloads::own_name(exe)) } else { os::downloads::browser(exe) };
+        let browser = t.windows.iter().find_map(|h| name(&self.wins.iter().find(|w| w.hwnd == *h)?.exe))?;
         web_load(&self.downloads, &self.web_full, browser)
     }
     /// The app buttons of one screen.
@@ -1130,14 +1143,20 @@ mod tests {
         use os::voice::{Call, Mark};
         let mut st = State::new(Config::default(), os::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, language: "en", accent: None });
         let now = Instant::now();
-        let call = Call { name: "Discord", exe: String::new(), muted: false, deaf: false, talking: false, level: 0, volume: None, since: now };
+        let call = Call { name: "Discord", exe: String::new(), muted: false, by_microphone: false, deaf: false, talking: false, level: 0, volume: None, since: now };
         (st.voice, st.voice_mark) = (Some(call), Some(Mark::Open));
         st.voice_asked = Some((Mic::Muted, now));
         assert_eq!(st.voice_state(), Mic::Muted, "at once");
-        st.voice_asked = now.checked_sub(std::time::Duration::from_secs(2)).map(|t| (Mic::Muted, t));
+        st.voice_asked = now.checked_sub(std::time::Duration::from_secs(3)).map(|t| (Mic::Muted, t));
         assert_eq!(st.voice_state(), Mic::Open, "its icon says otherwise");
         st.voice_mark = Some(Mark::Muted);
         assert_eq!(st.voice_state(), Mic::Muted);
+        // Issue 67: whoever has chosen to hear nothing goes on seeing that, and not "muted" some seconds later.
+        st.voice_deaf = true;
+        assert_eq!(st.voice_state(), Mic::Deaf);
+        st.voice_mark = Some(Mark::Open);
+        assert_eq!(st.voice_state(), Mic::Open, "nobody may believe to be muted who is not");
+        st.voice_deaf = false;
         // Without an icon to read, what was asked is all there is.
         st.voice_mark = None;
         assert_eq!(st.voice_state(), Mic::Muted);

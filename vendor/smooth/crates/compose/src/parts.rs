@@ -202,6 +202,8 @@ pub struct Wave {
     pub visual: ShapeVisual,
     props: CompositionPropertySet,
     shapes: Vec<CompositionSpriteShape>,
+    /// Utility: they move by themselves.
+    dances: std::cell::Cell<bool>,
 }
 const BAR: [&HSTRING; 5] = [h!("a"), h!("b"), h!("c"), h!("d"), h!("e")];
 
@@ -230,7 +232,7 @@ impl Wave {
             visual.Shapes()?.Append(&s)?;
             shapes.push(s);
         }
-        let w = Wave { visual, props, shapes };
+        let w = Wave { visual, props, shapes, dances: Default::default() };
         w.color(gfx, col)?;
         Ok(w)
     }
@@ -238,8 +240,14 @@ impl Wave {
         let b = gfx.compositor.CreateColorBrushWithColor(ui_color(col))?;
         self.shapes.iter().try_for_each(|s| s.SetFillBrush(&b))
     }
-    /// Loudness of each bar, 0–1; it is reached in `time`.
+    pub fn dances(&self) -> bool {
+        self.dances.get()
+    }
+    /// Loudness of each bar, 0–1; it is reached in `time`. Not for those that move by themselves.
     pub fn set(&self, levels: &[f32; 5], time: Duration) -> Result<()> {
+        if self.dances() {
+            return Ok(());
+        }
         let c = self.props.Compositor()?;
         // Utility: many times a second they are only put there. Something that moves all the time makes Windows draw the glass
         // around it with every picture the screen shows.
@@ -277,6 +285,7 @@ pub const DANCE: [(f32, [f32; 4]); 5] = [(1.13, [0.35, 0.9, 0.5, 0.75]), (0.89, 
 impl Wave {
     /// Utility: go up and down by itself, in the compositor, until it is taken away.
     pub fn dance(&self) -> Result<()> {
+        self.dances.set(true);
         let c = self.props.Compositor()?;
         // In steps that all of them take at the same moments, 20 a second: smooth enough for something this small, and on a
         // screen with 144 Hz a seventh of the work.

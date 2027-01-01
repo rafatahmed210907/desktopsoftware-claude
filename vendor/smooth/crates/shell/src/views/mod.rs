@@ -269,7 +269,7 @@ pub fn radius(w: &What, h: f32) -> f32 {
         What::Note => (h / 2.0).min(33.0),
         What::Tip(_) => 11.0,
         What::Card(c) => c.radius(),
-        What::Notch(f) => notch::radius(f),
+        What::Notch(f) => notch::round(f),
         What::Widget(_) | What::Weather | What::Windows(_) => 24.0,
         What::Folder(_) => 50.0,
         _ => 28.0,
@@ -280,6 +280,7 @@ pub fn radius(w: &What, h: f32) -> f32 {
 pub fn rounding(st: &State, w: &What, h: f32) -> f32 {
     match w {
         What::Island(i) => (h / 2.0).min(24.0 * st.cfg.bar.form(*i).scale.max(1.0)) * st.cfg.bar.form(*i).corners,
+        What::Notch(f) => notch::radius(st, f),
         w => radius(w, h),
     }
 }

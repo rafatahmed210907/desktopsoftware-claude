@@ -51,6 +51,7 @@ const HELP: &str = "smooth [option]
   --folder      make a folder on the desktop with this shortcut in it
   --notch       open or close the motion island, with the keyboard
   --notch-test  show a sample in it: call, music, download or message
+  --reads       whether the downloads of this browser can be followed: 0, else 1
   --forget      no longer start with Windows, and disconnect from Claude Code
   --version";
 
@@ -125,6 +126,7 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        "--reads" => std::process::exit(i32::from(smooth_platform::webload::Home::of(arg(1)).is_none())),
         "--notch" | "--notch-test" => {
             let call = if first == "--notch" { Some(win::Call::Notch) } else { notch::Try::named(arg(1)).map(win::Call::Try) };
             if call.and_then(win::call).is_none() {

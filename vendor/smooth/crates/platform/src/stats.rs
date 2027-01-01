@@ -75,15 +75,12 @@ pub struct Ask {
 #[derive(Default)]
 pub struct Sampler {
     cpu: (u64, u64),
-    /// Utility: the same in cycles, where they can be counted; and for `top()`.
-    cycles: Option<crate::load::Cycles>,
-    process_cycles: Option<crate::load::Cycles>,
     net: Flow,
     net_at: Option<Instant>,
     /// Idle time and clock of each drive, by its number.
     drives: HashMap<u32, (i64, i64)>,
     /// How long each process worked, and its path, for `top()`.
-    per_process: HashMap<Instance, (u64, String)>,
+    per_process: HashMap<Instance, (crate::load::Used, String)>,
     answer: Vec<u64>,
     process_total: u64,
     top_at: Option<Instant>,
@@ -95,7 +92,8 @@ pub struct Sampler {
 fn ft(t: FILETIME) -> u64 {
     (t.dwHighDateTime as u64) << 32 | t.dwLowDateTime as u64
 }
-fn cpu_times() -> (u64, u64) {
+/// The time the processors had nothing to do, and all there was, of all of them together.
+pub(crate) fn cpu_times() -> (u64, u64) {
     let (mut i, mut k, mut u) = Default::default();
     unsafe {
         let _ = GetSystemTimes(Some(&mut i), Some(&mut k), Some(&mut u));
@@ -139,9 +137,7 @@ impl Sampler {
         if *BY_UTILITY && self.utility.is_none() {
             self.utility = Utility::new();
         }
-        let time = if first || dt == 0 { 0.0 } else { 1.0 - di as f32 / dt as f32 };
-        let now = crate::load::Cycles::now();
-        let time = std::mem::replace(&mut self.cycles, now).zip(now).and_then(|(was, now)| now.since(was)).unwrap_or(time);
+        let time = if first || dt == 0 { 0.0 } else { (1.0 - di as f32 / dt as f32).clamp(0.0, 1.0) };
         let cpu = self.utility.as_mut().and_then(Utility::load).unwrap_or(time);
         let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
         unsafe {
@@ -209,26 +205,22 @@ impl Sampler {
             self.clear_top();
         }
         let (_, total) = cpu_times();
-        let cycles = crate::load::Cycles::now();
-        let by_cycles = cycles.is_some();
-        let all = self.process_cycles.zip(cycles).map_or(0, |(was, now)| now.whole.saturating_sub(was.whole));
-        let dt = if by_cycles { all } else { total.saturating_sub(self.process_total) }.max(1);
-        let first = by_cycles && all == 0;
+        let whole = if self.process_total == 0 { 0 } else { total.saturating_sub(self.process_total) };
         let mut seen = HashMap::with_capacity(self.per_process.len());
-        let mut samples = vec![];
+        let (mut samples, mut worked) = (vec![], vec![]);
         // The first one is nobody: what the processor does while it does nothing.
         for e in self.processes().into_iter().filter(|e| e.id.pid != 0) {
             let old = self.per_process.remove(&e.id);
-            let used = if by_cycles { e.cycles } else { e.used };
-            let cpu = old.as_ref().filter(|_| !first).map_or(0.0, |o| used.saturating_sub(o.0) as f32 / dt as f32);
+            let used = crate::load::Used { time: e.used, cycles: e.cycles };
+            worked.push(old.as_ref().map(|o| used.since(o.0)).unwrap_or_default());
             // The path stays the same. Those of Windows itself keep it to themselves.
             let exe = old.map(|o| o.1).or_else(|| process_path(e.id.pid)).filter(|p| !p.is_empty()).unwrap_or(e.name);
             seen.insert(e.id, (used, exe.clone()));
-            samples.push(Sample { id: e.id, parent: e.parent, exe, cpu, memory: e.memory });
+            samples.push(Sample { id: e.id, parent: e.parent, exe, cpu: 0.0, memory: e.memory });
         }
+        samples.iter_mut().zip(crate::load::parts(&worked, whole)).for_each(|(s, cpu)| s.cpu = cpu);
         self.per_process = seen;
         self.process_total = total;
-        self.process_cycles = cycles;
         self.top_at = Some(now);
         let gpu = |all: &[Instance]| self.cards.program(&all.iter().map(|i| i.pid).collect::<Vec<_>>());
         smooth_core::stats::top(&samples, windows, n, by, gpu)

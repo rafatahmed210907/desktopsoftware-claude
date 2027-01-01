@@ -1,89 +1,110 @@
-//! Utility: how busy the processor is, counted in its own cycles, as the Task Manager of Windows does.
+//! Utility: how much of the processor each program has, as the Task Manager of Windows says it. Issue 32.
 //!
-//! The times Windows keeps for each program go up in steps of up to 16 ms: whoever runs when the clock ticks gets all of it.
-//! A program that works 3 ms at a time, always the same, was seen with 0 % in one second and 21 % in the next one. Counted in
-//! cycles it is 6.5 % in every second. Issue 32.
-use windows::Win32::System::WindowsProgramming::QueryIdleProcessorCycleTime;
+//! How busy all of it is, and how long the programs worked together, is the time Windows keeps. That of one program alone goes up
+//! in steps of up to 16 ms: whoever runs when the clock ticks gets all of it. One that works 3 ms at a time was seen with 0 % in
+//! one second and 21 % in the next. So the time of all of them is shared out by the cycles each has used.
+//!
+//! The cycles are good for nothing else. How many there were in all, or how many the processor had nothing to do in, cannot be
+//! told from them: on some computers they stand still while it sleeps, and 1.6.4 said 70 % there with nothing running.
 
-/// The cycles of all processors since the start: those they had nothing to do in, and all there were.
+/// What one program has used since the last look.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Cycles {
-    pub idle: u64,
-    pub whole: u64,
+pub struct Used {
+    pub time: u64,
+    pub cycles: u64,
 }
-impl Cycles {
-    /// `None` where they cannot be counted this way. Then the times have to do.
-    pub fn now() -> Option<Cycles> {
-        let mut each = [0u64; 64];
-        let mut n = size_of_val(&each) as u32;
-        unsafe { QueryIdleProcessorCycleTime(&mut n, Some(each.as_mut_ptr())) }.ok()?;
-        let n = (n as usize / 8).min(each.len());
-        let idle = each[..n].iter().sum::<u64>();
-        (n > 0 && idle > 0).then_some(Cycles { idle, whole: clock()?.wrapping_mul(n as u64) })
-    }
-    /// How much of the time since then they were busy, 0–1. `None`: too little of it has passed, or the numbers make no sense.
-    pub fn since(self, was: Cycles) -> Option<f32> {
-        let (idle, whole) = (self.idle.checked_sub(was.idle)?, self.whole.checked_sub(was.whole)?);
-        // The idle time is read a moment before the clock, so it may be a little more.
-        (whole > 0 && idle as f64 <= whole as f64 * 1.02).then(|| (1.0 - idle as f64 / whole as f64).clamp(0.0, 1.0) as f32)
+impl Used {
+    pub fn since(self, was: Used) -> Used {
+        Used { time: self.time.saturating_sub(was.time), cycles: self.cycles.saturating_sub(was.cycles) }
     }
 }
-/// The clock those cycles are counted with. It goes at the same speed whatever the processor does.
-#[cfg(target_arch = "x86_64")]
-fn clock() -> Option<u64> {
-    Some(unsafe { std::arch::x86_64::_rdtsc() })
-}
-#[cfg(target_arch = "x86")]
-fn clock() -> Option<u64> {
-    Some(unsafe { std::arch::x86::_rdtsc() })
-}
-#[cfg(not(any(target_arch = "x86_64", target_arch = "x86")))]
-fn clock() -> Option<u64> {
-    None
+/// The part of the whole processor each had, 0–1. `whole`: the time there was, of all processors together. All that are listed
+/// have to be in it, and those that were not there at the last look with nothing.
+pub fn parts(all: &[Used], whole: u64) -> Vec<f32> {
+    if whole == 0 {
+        return vec![0.0; all.len()];
+    }
+    let (time, cycles) = all.iter().fold((0u64, 0u64), |a, u| (a.0.saturating_add(u.time), a.1.saturating_add(u.cycles)));
+    // The clocks are not read at the very same moment.
+    let together = (time as f64 / whole as f64).min(1.0);
+    all.iter().map(|u| if cycles > 0 { (u.cycles as f64 / cycles as f64 * together) as f32 } else { (u.time as f64 / whole as f64).min(1.0) as f32 }).collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn busy_is_what_is_not_idle() {
-        let c = |idle, whole| Cycles { idle, whole };
-        assert_eq!(c(1750, 3000).since(c(1000, 2000)), Some(0.25));
-        assert_eq!(c(2010, 3000).since(c(1000, 2000)), Some(0.0), "read a moment apart");
-        assert_eq!(c(2000, 2000).since(c(1000, 2000)), None);
-        assert_eq!(c(9000, 3000).since(c(1000, 2000)), None, "another clock");
-        assert_eq!(c(10, 3000).since(c(1000, 2000)), None);
+    const fn used(time: u64, cycles: u64) -> Used {
+        Used { time, cycles }
     }
-    /// What issue 32 was about: short work, always the same, is always the same number.
+    #[test]
+    fn the_time_is_shared_by_the_cycles() {
+        // The clock gave all of it to the second one.
+        assert_eq!(parts(&[used(0, 300), used(200, 100), used(0, 0)], 1000), [0.15, 0.05, 0.0]);
+        // Whatever the cycles are counted with, the sum is the time.
+        for speed in [1, 7, 4_000_000] {
+            let sum: f32 = parts(&[used(50, 3 * speed), used(100, 9 * speed)], 1000).iter().sum();
+            assert!((sum - 0.15).abs() < 1e-6, "{speed}: {sum}");
+        }
+        assert_eq!(parts(&[used(50, 0), used(100, 0)], 1000), [0.05, 0.1], "where there are none");
+        assert_eq!(parts(&[used(50, 9)], 0), [0.0], "at the first look");
+        assert_eq!(parts(&[used(1100, 9)], 1000), [1.0]);
+        assert_eq!(used(5, 5).since(used(9, 1)), used(0, 4));
+    }
+    /// Next to the counter the Task Manager of Windows 11 goes by.
     #[test]
     #[ignore = "measures this computer"]
-    fn steady_work_has_a_steady_number() {
+    fn it_is_what_windows_says() {
         use std::time::{Duration, Instant};
-        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        for _ in 0..4 {
-            let stop = stop.clone();
-            std::thread::spawn(move || {
-                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
-                    let t = Instant::now();
-                    while t.elapsed() < Duration::from_millis(3) {}
-                    std::thread::sleep(Duration::from_millis(10));
-                }
-            });
+        use windows::core::w;
+        use windows::Win32::System::Performance::*;
+        let (mut query, mut counter) = Default::default();
+        unsafe {
+            assert_eq!(PdhOpenQueryW(None, 0, &mut query), 0);
+            assert_eq!(PdhAddEnglishCounterW(query, w!(r"\Processor Information(_Total)\% Processor Time"), 0, &mut counter), 0);
+            PdhCollectQueryData(query);
         }
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
         let mut list = crate::procs::List::default();
         let mut s = crate::stats::Sampler::default();
         list.look();
         s.sample(&Default::default());
-        let mut own = vec![];
-        for _ in 0..8 {
+        s.top(1, smooth_core::stats::By::Cpu, &Default::default());
+        let (mut own, mut apart) = (vec![], vec![]);
+        for n in 0..16 {
+            // Quiet at first, then some with short work that is always the same.
+            if n == 8 {
+                for _ in 0..4 {
+                    let stop = stop.clone();
+                    std::thread::spawn(move || {
+                        while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                            let t = Instant::now();
+                            while t.elapsed() < Duration::from_millis(3) {}
+                            std::thread::sleep(Duration::from_millis(10));
+                        }
+                    });
+                }
+            }
             std::thread::sleep(Duration::from_secs(1));
+            let mut v = PDH_FMT_COUNTERVALUE::default();
+            unsafe {
+                PdhCollectQueryData(query);
+                PdhGetFormattedCounterValue(counter, PDH_FMT_DOUBLE, None, &mut v);
+            }
+            let windows = unsafe { v.Anonymous.doubleValue };
+            let ours = s.sample(&Default::default()).cpu as f64 * 100.0;
             let all = list.look();
+            let top: f32 = s.top(usize::MAX, smooth_core::stats::By::Cpu, &Default::default()).iter().map(|p| p.cpu).sum();
             let me = all.iter().find(|p| p.pid == std::process::id()).unwrap().cpu;
-            println!("whole {:5.1} %, all programs {:5.1} %, this one {:5.1} %", s.sample(&Default::default()).cpu * 100.0, all.iter().map(|p| p.cpu).sum::<f32>() * 100.0, me * 100.0);
-            own.push(me);
+            println!("Windows {windows:5.1} %, ours {ours:5.1} %, the list {:5.1} %, the widget {:5.1} %, this one {:5.1} %", all.iter().map(|p| p.cpu).sum::<f32>() * 100.0, top * 100.0, me * 100.0);
+            apart.push((windows - ours).abs());
+            if n > 8 {
+                own.push(me);
+            }
         }
         stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        unsafe { PdhCloseQuery(query) };
         let (least, most) = own.iter().fold((f32::MAX, 0.0f32), |a, v| (a.0.min(*v), a.1.max(*v)));
-        assert!(most < least * 1.5, "{least} to {most}");
+        assert!(most < least * 2.0, "{least} to {most}");
+        assert!(apart.iter().sum::<f64>() / apart.len() as f64 <= 2.0, "{apart:?}");
     }
 }

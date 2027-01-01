@@ -708,9 +708,17 @@ impl App {
                 let _ = self.to.voice.send(smooth_platform::voice::Cmd::Volume(v));
                 self.dirty |= topic::VOICE;
             }
+            Slide::NotchSmall => {
+                let (least, most) = smooth_core::notch::Notch::SIZE;
+                self.set(|c| c.notch.small_size = Some(((least + (most - least) * v) * 20.0).round() / 20.0))
+            }
             Slide::Notch => {
                 let (least, most) = smooth_core::notch::Notch::SIZE;
-                self.set(|c| c.notch.size = ((least + (most - least) * v) * 20.0).round() / 20.0)
+                self.set(|c| {
+                    // Utility: the pill stays as large as it is.
+                    c.notch.small_size.get_or_insert(c.notch.size);
+                    c.notch.size = ((least + (most - least) * v) * 20.0).round() / 20.0
+                })
             }
             Slide::IconSize => self.set(|c| c.bar.icon_size = (Bar::ICON_SIZE_MIN + (Bar::ICON_SIZE_MAX - Bar::ICON_SIZE_MIN) * v).round()),
         }

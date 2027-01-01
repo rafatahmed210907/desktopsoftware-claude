@@ -16,6 +16,7 @@ pub mod keyboard;
 mod lang;
 pub mod logging;
 pub mod overlay;
+mod safe;
 pub mod settings;
 pub mod signin;
 mod store;
@@ -436,6 +437,7 @@ pub fn run() {
             ipc::widgets::widgets_cards,
             ipc::widgets::widgets_arrange,
             ipc::widgets::widgets_try_island,
+            ipc::widgets::widgets_choose_loader,
             ipc::widgets::widgets_choose_picture,
             ipc::widgets::widgets_start,
             ipc::widgets::widgets_stop,

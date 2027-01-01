@@ -144,7 +144,11 @@ pub struct Notch {
     pub games: bool,
     pub small: Small,
     pub look: Look,
+    /// Of what opens, and of the small pill; that is as large as the rest until somebody chooses.
     pub size: f32,
+    pub small_size: Option<f32>,
+    /// Utility: the pill goes away while the pointer is where it is, so that what is under it can be used: issue 55.
+    pub avoid: bool,
     pub side: Side,
     pub form: Form,
     /// Where along that edge, from the left or from above: 0 to 1.
@@ -165,6 +169,8 @@ impl Default for Notch {
             small: Small::Icons,
             look: Look::Black,
             size: 1.0,
+            small_size: None,
+            avoid: false,
             side: Side::Top,
             form: Form::Auto,
             along: 0.5,
@@ -195,13 +201,19 @@ impl Notch {
         }
     }
     pub const SIZE: (f32, f32) = (0.8, 1.4);
+    /// Utility: how large the pill is beside what opens from it.
+    pub fn small_scale(&self) -> f32 {
+        self.small_size.map_or(1.0, |s| s / self.size)
+    }
     pub const SECONDS: (u32, u32) = (3, 60);
     pub fn repair(&mut self) {
         self.seconds = self.seconds.clamp(Self::SECONDS.0, Self::SECONDS.1);
         let mut seen = std::collections::HashSet::new();
         self.show.retain(|a| seen.insert(*a));
         self.show.sort();
-        self.size = if self.size.is_finite() { self.size.clamp(Self::SIZE.0, Self::SIZE.1) } else { 1.0 };
+        let within = |v: &mut f32| *v = if v.is_finite() { v.clamp(Self::SIZE.0, Self::SIZE.1) } else { 1.0 };
+        within(&mut self.size);
+        self.small_size.iter_mut().for_each(within);
         self.along = if self.along.is_finite() { self.along.clamp(0.0, 1.0) } else { 0.5 };
     }
     /// Is this to be seen in it?
@@ -308,6 +320,8 @@ pub struct Scene {
     pub game: bool,
     /// Something of ours is open in the same place.
     pub taken: bool,
+    /// Utility: the pointer is where it would be, and the user wants to use what is there.
+    pub avoids: bool,
 }
 impl View {
     pub fn of(s: Scene) -> View {
@@ -324,6 +338,7 @@ impl View {
             _ if s.taken => View::Away,
             _ if s.open => View::Open,
             _ if s.moment.is_some() => View::Moment,
+            _ if s.avoids => View::Away,
             _ if s.running && (s.when != When::News || s.news) => View::Pill,
             _ if s.when == When::Always => View::Rest,
             _ => View::Away,
@@ -637,6 +652,11 @@ mod tests {
         assert_eq!(View::of(Scene { running: true, open: true, ringing: true, ..quiet }), View::Ringing);
         assert_eq!(View::of(Scene { running: true, taken: true, ..quiet }), View::Away);
         assert_eq!(View::of(Scene { ringing: true, taken: true, ..quiet }), View::Ringing);
+        // Out of the way of the pointer: the pill is, and what is opened or said is not.
+        let avoids = Scene { avoids: true, running: true, ..quiet };
+        assert_eq!((View::of(avoids), View::of(Scene { when: When::Always, running: false, ..avoids })), (View::Away, View::Away));
+        assert_eq!((View::of(Scene { open: true, ..avoids }), View::of(Scene { ringing: true, ..avoids })), (View::Open, View::Ringing));
+        assert_eq!(View::of(Scene { moment: Some(Messages), ..avoids }), View::Moment);
     }
     #[test]
     fn nothing_lies_over_a_game() {

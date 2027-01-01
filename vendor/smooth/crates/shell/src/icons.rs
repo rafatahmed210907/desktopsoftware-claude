@@ -41,7 +41,8 @@ pub fn load(key: &str, window: Option<isize>) -> Option<Pixels> {
     if key.contains(":\\") && ["png", "jpg", "jpeg", "ico", "webp", "bmp"].contains(&ext.as_str()) {
         return image::load(key, 96).ok();
     }
-    // Without an icon in the program Windows would only give a blank one.
-    let own = window.filter(|_| ext == "exe" && !apps::has_icon(key)).and_then(wins::icon);
+    // Without an icon in the program Windows would only give a blank one. Nor is there one behind a shortcut that leads nowhere
+    // at the moment, as while a browser replaces itself by a newer version: issue 63.
+    let own = window.filter(|_| (ext == "exe" || ext == "lnk") && !apps::has_icon(key)).and_then(wins::icon);
     own.or_else(|| apps::icon(key, SIZE.load(Relaxed), false)).or_else(|| apps::sender_icon(key))
 }

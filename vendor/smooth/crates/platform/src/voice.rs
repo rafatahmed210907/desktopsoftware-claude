@@ -137,6 +137,8 @@ pub struct Call {
     pub exe: String,
     /// What it records is muted in Windows, or the microphone is. What is muted inside the program cannot be seen.
     pub muted: bool,
+    /// Utility: that is the microphone, muted for everybody.
+    pub by_microphone: bool,
     /// Nothing of it is to be heard, because of `Cmd::Deafen`.
     pub deaf: bool,
     /// Sound is coming in from the microphone.
@@ -292,7 +294,7 @@ fn find(e: &IMMDeviceEnumerator, since: Option<(&str, Instant)>) -> Option<(Call
                 let meter = c.cast::<IAudioMeterInformation>().ok().or_else(|| d.Activate(CLSCTX_ALL, None).ok());
                 let mic: Option<IAudioEndpointVolume> = d.Activate(CLSCTX_ALL, None).ok();
                 let since = since.filter(|s| s.0 == name).map_or_else(Instant::now, |s| s.1);
-                let call = Call { name, exe, muted: false, deaf: false, talking: false, level: 0, volume: None, since };
+                let call = Call { name, exe, muted: false, by_microphone: false, deaf: false, talking: false, level: 0, volume: None, since };
                 return Some((call, Live { control: c, meter, mic, own }));
             }
         }
@@ -307,7 +309,7 @@ fn level(peak: f32) -> u8 {
 
 /// Whether it is muted, and for the panel how loud it plays, which takes more looking for.
 fn read(e: &IMMDeviceEnumerator, call: &mut Call, live: &Live, panel: bool) {
-    call.muted = live.silent();
+    (call.muted, call.by_microphone) = (live.silent(), live.all());
     if panel {
         let all = plays(e, call.name);
         call.volume = all.first().and_then(|v| unsafe { v.GetMasterVolume().ok() });
@@ -406,7 +408,9 @@ pub fn start(post: Post<Option<Call>>) -> Sender<Cmd> {
                     // The same call on another microphone.
                     if let Some((w, _)) = was.as_ref().filter(|(w, _)| w.name == c.name) {
                         c.deaf = w.deaf;
-                        if w.muted && !l.silent() {
+                        // Only what was muted from here: the microphone itself may have been switched on again meanwhile. And
+                        // never Discord, which says itself whether it is: it was muted by itself after a while, issue 67.
+                        if w.muted && !w.by_microphone && !by_shortcut(c.name) && !l.silent() {
                             l.mute(true);
                         }
                     }

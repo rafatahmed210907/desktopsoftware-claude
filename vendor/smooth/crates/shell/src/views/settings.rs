@@ -397,6 +397,7 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("Character"), "", picks!(cfg.look.style, look.style; tr("Springy") => MotionStyle::Springy, tr("Calm") => MotionStyle::Calm));
             l.pick(tr("Speed"), "", picks!(cfg.look.speed, look.speed; tr("Relaxed") => MotionSpeed::Relaxed, tr("Normal") => MotionSpeed::Normal, tr("Snappy") => MotionSpeed::Snappy));
             l.toggle(tr("Scroll long titles"), "", cfg.look.marquee, |c| c.look.marquee ^= true);
+            l.pick(tr("Music bars"), "", picks!(cfg.look.bars, look.bars; tr("By the sound") => smooth_core::config::Bars::Sound, tr("By themselves") => smooth_core::config::Bars::Animated));
             l.toggle(tr("Colour from the album cover"), "", cfg.look.album_colour, |c| c.look.album_colour ^= true);
             if !st.look.animations {
                 l.note(tr("Animation effects are switched off in Windows, so everything appears at once here too."));
@@ -570,6 +571,7 @@ fn rows(l: &mut List, p: Page) {
                 l.section(tr("Where and when"));
                 l.pick(tr("Show it on"), "", picks!(cfg.notch.screens, notch.screens; tr("Main screen") => Screens::Main, tr("Screen in use") => Screens::Active, tr("Every screen") => Screens::Every));
                 l.toggle(tr("Come down for the pointer"), tr("Rest it at the middle of the upper edge"), cfg.notch.hover, |c| c.notch.hover ^= true);
+                l.toggle(tr("Out of the way of the pointer"), tr("The pill goes while the pointer is on it, so you can click what is under it"), cfg.notch.avoid, |c| c.notch.avoid ^= true);
                 let hint = match cfg.notch.when {
                     When::Running => tr("While something runs, else nothing"),
                     When::Always => tr("With nothing running it shows the time"),
@@ -587,6 +589,12 @@ fn rows(l: &mut List, p: Page) {
                     l.ui.right(&super::bar::percent_over(cfg.notch.size), q.cut_right(48.0), 12.5, 600, l.ui.c.text);
                     let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
                     l.ui.slider(r, (cfg.notch.size - least) / (most - least), None, tr("Size"), Slide::Notch);
+                }
+                if let Some(mut q) = l.row(tr("Size of the small pill"), "", 280.0) {
+                    let ((least, most), own) = (Notch::SIZE, cfg.notch.small_size.unwrap_or(cfg.notch.size));
+                    l.ui.right(&super::bar::percent_over(own), q.cut_right(48.0), 12.5, 600, l.ui.c.text);
+                    let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
+                    l.ui.slider(r, (own - least) / (most - least), None, tr("Size of the small pill"), Slide::NotchSmall);
                 }
             }
         }

@@ -99,12 +99,12 @@ const SUSPENDED: u32 = 5;
 #[derive(Default)]
 pub struct List {
     /// Processor time, bytes on disks and what stays the same, by number and start.
-    known: HashMap<(u32, i64), (i64, i64, Arc<Fixed>)>,
+    known: HashMap<(u32, i64), (crate::load::Used, i64, Arc<Fixed>)>,
     users: HashMap<Vec<u8>, String>,
     descriptions: HashMap<String, String>,
     at: Option<Instant>,
-    /// Utility: all cycles there were until then, where they can be counted.
-    cycles: Option<crate::load::Cycles>,
+    /// Utility: all the time of all processors until then.
+    whole: u64,
 }
 impl List {
     pub fn look(&mut self) -> Vec<Proc> {
@@ -112,30 +112,26 @@ impl List {
         let now = Instant::now();
         let secs = self.at.map_or(0.0, |t| (now - t).as_secs_f64());
         self.at = Some(now);
-        // In steps of 100 ns, of all processors together.
-        let whole = secs * 1e7 * std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
-        // Or in cycles: see `load`.
-        let cycles = crate::load::Cycles::now();
-        let passed = std::mem::replace(&mut self.cycles, cycles).zip(cycles).map(|(was, now)| now.whole.saturating_sub(was.whole) as f64);
-        let whole = passed.unwrap_or(whole).max(1.0);
+        let total = crate::stats::cpu_times().1;
+        let was = std::mem::replace(&mut self.whole, total);
+        let whole = if was == 0 { 0 } else { total.saturating_sub(was) };
         let mut known = HashMap::with_capacity(self.known.len());
-        let mut out = vec![];
+        let (mut out, mut worked) = (vec![], vec![]);
         for r in raw {
             // The idle process is what is left over.
             if r.pid == 0 {
                 continue;
             }
             let was = self.known.remove(&(r.pid, r.created));
-            let (time, bytes) = (if cycles.is_some() { r.cycles } else { r.cpu } as i64, r.disk as i64);
-            let (cpu, disk) = match &was {
-                Some(w) if secs > 0.0 => (((time - w.0).max(0) as f64 / whole) as f32, (bytes - w.1).max(0) as f64 / secs),
-                _ => (0.0, 0.0),
-            };
+            let (used, bytes) = (crate::load::Used { time: r.cpu, cycles: r.cycles }, r.disk as i64);
+            worked.push(was.as_ref().map(|w| used.since(w.0)).unwrap_or_default());
+            let disk = was.as_ref().filter(|_| secs > 0.0).map_or(0.0, |w| (bytes - w.1).max(0) as f64 / secs);
             let (fixed, efficient) = self.details(r.pid, was.map(|w| w.2));
-            known.insert((r.pid, r.created), (time, bytes, fixed.clone()));
-            out.push(Proc { cpu, disk, efficient, fixed, ..r.rest });
+            known.insert((r.pid, r.created), (used, bytes, fixed.clone()));
+            out.push(Proc { disk, efficient, fixed, ..r.rest });
         }
         self.known = known;
+        out.iter_mut().zip(crate::load::parts(&worked, whole)).for_each(|(p, cpu)| p.cpu = cpu);
         out
     }
     fn details(&mut self, pid: u32, was: Option<Arc<Fixed>>) -> (Arc<Fixed>, bool) {

@@ -285,7 +285,10 @@ pub async fn quarantine_delete(app: AppHandle, id: String) -> Result<(), String>
 #[tauri::command]
 pub async fn quarantine_restore(app: AppHandle, id: String) -> Result<QuarantineEntry, String> {
     in_quarantine(app, "quarantine.restore", id.clone(), move |quarantine| {
-        let entry = quarantine.restore(&id).map_err(|e| e.to_string())?;
+        let folders = core_cleaner::restorable(&ProcessEnv);
+        let entry = quarantine
+            .restore(&id, &folders)
+            .map_err(|e| e.to_string())?;
         let id = entry.id.clone();
         Ok((entry, id))
     })
@@ -313,8 +316,9 @@ pub async fn quarantine_restore_many(app: AppHandle, ids: Vec<String>) -> Result
     let subject = "quarantine".to_owned();
     in_quarantine(app, "quarantine.restore", subject, move |quarantine| {
         let (mut restored, mut failed) = (Vec::new(), Vec::new());
+        let folders = core_cleaner::restorable(&ProcessEnv);
         for id in ids {
-            match quarantine.restore(&id) {
+            match quarantine.restore(&id, &folders) {
                 Ok(_) => restored.push(id),
                 Err(error) => failed.push(NotRestored {
                     id,

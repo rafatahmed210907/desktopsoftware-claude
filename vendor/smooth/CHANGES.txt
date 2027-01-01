@@ -1,6 +1,25 @@
 Changes to Smooth 0.6.0 for Windows All-in-One Utility
 ======================================================
 
+2027-01-01, for 1.6.5
+- How busy the processor is comes from GetSystemTimes again, as in Windows. That of all programs together is shared out by their
+  cycles; the idle cycles are not used any more, which stand still on some processors while they sleep (platform load.rs, stats.rs,
+  procs.rs; issue 32).
+- utility-widgets.exe is a launcher, too, so what it starts counts for itself (core stats.rs; issues 22 and 59).
+- Radio::SetStateAsync can be refused without an error. Then the page for it is opened (platform net.rs, app.rs, acts.rs; issue 65).
+- Night light is switched and watched (new: platform nightlight.rs; state.rs, views/quick.rs; issue 61).
+- The cards of an idle computer are only to be looked at, so they cannot stay for a note any more (desk.rs only_to_look; issue 64).
+- The shadow is one picture for each form of the corners (compose glass.rs; overlay.rs room; issue 54).
+- The button for the desktop is in the corner only where the apps or the islands have places of their own (layout.rs; issue 53).
+- A full bar makes its islands smaller and not the panels: Bar::fit (core config.rs, layout.rs; overlay.rs fit_of, app.rs).
+- Discord: its state is not read while it changes, and a call is muted once (state.rs, app.rs, voice.rs, acts.rs; issue 67).
+- A shortcut without an icon gets that of its window (icons.rs; issue 63).
+- notch.avoid, notch.small_size, and in the island long titles that pass by and a button for the next player; also in the pill
+  (core notch.rs; notch.rs, views/notch.rs, views/bar.rs; issue 55).
+- look.bars: the bars of the music by the sound, now in the island as well, or by themselves (compose parts.rs, surface.rs, app.rs; issue 57).
+- downloads.own and --reads: a ring around other browsers, and no line below a ring (platform webload.rs, downloads.rs; state.rs,
+  views/bar.rs, main.rs; issue 56).
+
 2027-01-01
 - Fixes: a widget that shares a glass opens its panel above the bar with bar.floating_panels (overlay.rs section_of; issue 38); the
   colour of a maximised window is hidden with the rest of a glass that joins another (compose glass.rs `bare`; issue 42); no input is

@@ -1016,6 +1016,7 @@ fn music_dot(ui: &mut Ui, r: Rect) {
     }
     if st.track.as_ref().is_some_and(|t| t.playing) {
         ui.out.wave = Some((q.center(17.0, 13.0), Color::WHITE));
+        ui.out.dance = super::notch::dances(ui.st);
     } else {
         ui.p.icon(g::PLAY, q, 12.0, Color::WHITE);
     }
@@ -1124,7 +1125,8 @@ fn apps(f: &mut Flow, st: &State, ctx: Ctx) {
                 let mut line = |key: String, w, col| ui.out.sprites.push(Sprite { key, r: rect(icon.x, r.bottom() - 6.0, w, 3.4), draw: Drawn::Dot(col), badge: None, magnify: false });
                 line(format!("dot:{}", t.id), (icon.w * p.percent as f32 / 100.0).max(4.0), col);
                 line(format!("line:{}", t.id), icon.w, c.faint.alpha(c.faint.a * 0.6));
-            } else if !t.windows.is_empty() {
+            } else if !t.windows.is_empty() && load.is_none() {
+                // Nor is there a line under a ring.
                 let w = if on {
                     16.0
                 } else if t.windows.len() > 1 {
@@ -1259,8 +1261,20 @@ fn pill(f: &mut Flow, st: &State) {
                 }
             });
             f.gap(14.0);
-            f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 20.0), music_color(st))));
-            f.gap(16.0);
+            f.add(26.0, |ui, r| {
+                ui.out.wave = Some((r.center(26.0, 20.0), music_color(st)));
+                ui.out.dance = super::notch::dances(st);
+            });
+            // Utility: with several players, a button for the next one.
+            if let Some(act) = super::notch::next_player(st) {
+                f.gap(6.0);
+                f.add(26.0, |ui, r| {
+                    ui.icon_button(r.center(26.0, 26.0), g::CAST, tr("Another player"), act).tip = Some(tr("Another player").into());
+                });
+                f.gap(8.0);
+            } else {
+                f.gap(16.0);
+            }
         }
         Pill::Timer => {
             let Some(t) = &st.timer else { return };

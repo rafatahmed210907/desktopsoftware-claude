@@ -10,7 +10,6 @@ description = "System telemetry sampling and hardware providers."
 
 [dependencies]
 core-model = { path = "../core-model" }
-core-process = { path = "../core-process" }
 sysinfo = "0.40"
 serde = { version = "1", features = ["derive"] }
 

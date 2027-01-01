@@ -54,4 +54,8 @@ export const HIGHLIGHTS: Highlight[] = [
   { id: 'idleHidePointer', version: '1.6.4', view: 'widgetDesktop', title: 'Hide the mouse pointer' },
   { id: 'idleWakeClick', version: '1.6.4', view: 'widgetDesktop', title: 'Wake only by a click or a key' },
   { id: 'windowsTaskManager', version: '1.6.4', view: 'widgetKeys', title: 'Use the task manager of Windows' },
+  { id: 'musicBars', version: '1.6.5', view: 'widgetLook', title: 'Music bars' },
+  { id: 'downloadsOwn', version: '1.6.5', view: 'widgetBar', title: 'Ring around other browsers' },
+  { id: 'notchAvoid', version: '1.6.5', view: 'widgetNotch', title: 'Out of the way of the pointer' },
+  { id: 'notchSmallSize', version: '1.6.5', view: 'widgetNotch', title: 'Size of the small pill' },
 ];

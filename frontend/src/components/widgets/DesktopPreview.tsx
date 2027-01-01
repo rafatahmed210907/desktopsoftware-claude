@@ -91,8 +91,8 @@ function Island(props: { ids: string[]; options: WidgetOptions; rendering: Rende
 /** The islands in a row, or with the apps in the middle and the others growing away from them. */
 function Islands({ options, order, rendering, ...choosing }: { options: WidgetOptions; order: string[]; rendering: Rendering } & Choosing) {
   const tray = useWidgetsStore((s) => s.status?.trayIcons ?? 0);
-  // The last place of the button for the desktop is the corner of the screen.
-  const corner = order.at(-1) === 'show-desktop';
+  // The last place of the button for the desktop is the corner of the screen, but not where all of it is one row.
+  const corner = order.at(-1) === 'show-desktop' && (options.appsInMiddle || options.atEdges);
   const islands = corner ? order.slice(0, -1) : order;
   // The pill with the apps in it stands in the middle as a whole.
   const one = together(options);

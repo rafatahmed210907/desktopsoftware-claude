@@ -451,6 +451,12 @@ impl DebloatBackups {
     pub fn revert(&self, item_id: &str) -> Result<bool, DebloatError> {
         let _guard = change_lock();
         let mut backups = self.load_for_change()?;
+        let mut mine = backups.iter().filter(|backup| backup.item_id == item_id);
+        if !mine.all(belongs_to_its_tweak) {
+            return Err(DebloatError::Registry(
+                "the saved values don't belong to this tweak, so nothing was changed".to_owned(),
+            ));
+        }
         let mut restored = 0;
         while let Some(index) = backups.iter().rposition(|backup| backup.item_id == item_id) {
             let backup = backups.remove(index);
@@ -476,6 +482,48 @@ impl DebloatBackups {
 fn change_lock() -> std::sync::MutexGuard<'static, ()> {
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     LOCK.lock().unwrap_or_else(|held| held.into_inner())
+}
+
+/// Any program of the user can change the file with the backups, while this one
+/// may run as administrator. Outside of the user's own part of the registry a
+/// backup counts only if its tweak really changes that place.
+fn belongs_to_its_tweak(backup: &DebloatBackup) -> bool {
+    if let Some(path) = backup.key.strip_prefix(TASK_PREFIX) {
+        let task = extras_file().tasks.iter();
+        return task
+            .filter(|task| task.id == backup.item_id)
+            .any(|task| task.tasks.iter().any(|own| own.eq_ignore_ascii_case(path)));
+    }
+    let key = whole_key(&with_hive(&backup.item_id, &backup.key));
+    if key.starts_with(r"HKEY_CURRENT_USER\") {
+        return true;
+    }
+    all_features()
+        .filter(|feature| feature.id == backup.item_id)
+        .flat_map(|feature| &feature.apply)
+        .any(|change| {
+            let own = whole_key(&change.key);
+            if change.value == "deleteKey" {
+                // All that was below it was saved as well.
+                key == own || key.starts_with(&format!(r"{own}\"))
+            } else {
+                key == own && change.name.eq_ignore_ascii_case(&backup.value_name)
+            }
+        })
+}
+
+/// A key as it can be compared: in capitals, and its hive by its whole name.
+fn whole_key(key: &str) -> String {
+    let upper = key.to_uppercase();
+    let (hive, rest) = upper.split_once('\\').unwrap_or((&upper, ""));
+    let hive = match hive {
+        "HKLM" => "HKEY_LOCAL_MACHINE",
+        "HKCU" => "HKEY_CURRENT_USER",
+        "HKCR" => "HKEY_CLASSES_ROOT",
+        "HKU" => "HKEY_USERS",
+        other => other,
+    };
+    format!(r"{hive}\{rest}")
 }
 
 /// Backups of whole keys made before 1.5.3 lack the hive. It is the one of the
@@ -1215,6 +1263,67 @@ mod registry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_changed_backup_cannot_reach_what_its_tweak_does_not() {
+        let backup = |item: &str, key: &str, name: &str| DebloatBackup {
+            id: "1".into(),
+            item_id: item.into(),
+            applied_at_ms: 1,
+            key: key.into(),
+            value_name: name.into(),
+            original: Some("string:test".into()),
+        };
+        // Whatever a tweak changes can be taken back.
+        for feature in all_features() {
+            for change in &feature.apply {
+                let own = backup(&feature.id, &change.key, &change.name);
+                assert!(belongs_to_its_tweak(&own), "{}", change.key);
+                if change.value == "deleteKey" {
+                    let below = format!(r"{}\below", change.key);
+                    assert!(belongs_to_its_tweak(&backup(&feature.id, &below, "any")));
+                }
+            }
+        }
+        for task in &extras_file().tasks {
+            for path in &task.tasks {
+                let key = format!("{TASK_PREFIX}{path}");
+                assert!(belongs_to_its_tweak(&backup(&task.id, &key, "")));
+                assert!(!belongs_to_its_tweak(&backup("other", &key, "")));
+            }
+            let other = format!(r"{TASK_PREFIX}\Other");
+            assert!(!belongs_to_its_tweak(&backup(&task.id, &other, "")));
+        }
+        let admin = all_features()
+            .find(|feature| {
+                let change = &feature.apply[0];
+                whole_key(&change.key).starts_with("HKEY_LOCAL_MACHINE")
+                    && change.value != "deleteKey"
+            })
+            .unwrap();
+        let key = &admin.apply[0].key;
+        for (key, name) in [
+            (r"HKEY_LOCAL_MACHINE\SOFTWARE\UtilityTest", "Any"),
+            (r"HKLM\SOFTWARE\UtilityTest", "Any"),
+            (key.as_str(), "AnotherName"),
+            (r"HKEY_USERS\.DEFAULT\Software", "Any"),
+            (r"SOFTWARE\UtilityTest", "Any"),
+        ] {
+            assert!(
+                !belongs_to_its_tweak(&backup(&admin.id, key, name)),
+                "{key}"
+            );
+        }
+        // And nothing at all is changed then.
+        let dir = std::env::temp_dir().join(format!("debloat-foreign-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let store = DebloatBackups::open(&dir);
+        let foreign = backup(&admin.id, r"HKEY_LOCAL_MACHINE\SOFTWARE\UtilityTest", "Any");
+        store.save(std::slice::from_ref(&foreign)).unwrap();
+        assert!(store.revert(&admin.id).is_err());
+        assert_eq!(store.load().len(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn catalog_has_unique_ids_and_is_well_formed() {

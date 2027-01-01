@@ -131,6 +131,8 @@ pub enum Tick {
     DeskAsk,
     /// Utility: keep what was typed into a note.
     DeskKeep,
+    /// Utility: does the note still have the keyboard?
+    DeskHolds,
     /// Utility: a new picture for the lock screen.
     Lock,
     /// Utility: something in the island at the top of the screen opens, closes or runs out.
@@ -578,6 +580,10 @@ impl App {
         wins::watch(a.link.post(Msg::Windows));
         os::privacy::watch(a.link.post(Msg::InUse));
         os::apps::watch(a.link.post(|()| Msg::AppsChanged));
+        // From a package nothing could be switched, so the tile leads to the settings of Windows there.
+        if !os::package::STORE {
+            os::nightlight::watch(a.link.post(Msg::Night));
+        }
         // Utility: Windows does not say when a slideshow goes on, nor when a wallpaper that moves comes, changes or goes.
         os::wallpaper::watch(a.link.post(|()| Msg::WallpaperChanged));
         a.refresh_apps();
@@ -803,6 +809,7 @@ impl App {
             sources.push(smooth_core::config::DownloadSource::Browsers);
         }
         let _ = self.to.downloads.send(os::downloads::Cmd::Sources(sources));
+        let _ = self.to.downloads.send(os::downloads::Cmd::Own(self.st.cfg.downloads.own.clone()));
         let _ = self.to.downloads.send(os::downloads::Cmd::On(downloads || ring));
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Gpu | Island::Heat | Island::Disk | Island::Network | Island::TaskManager);
         let stats = self.desk.shows(Kind::System) || widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
@@ -860,7 +867,7 @@ impl App {
             self.cancel(Tick::Pill);
             self.at(Tick::Pill, t);
         }
-        let dance = self.visible && !self.game && !self.light() && playing && !self.motion.reduced && self.screens.iter().any(|s| s.has_wave());
+        let dance = self.visible && !self.game && !self.light() && playing && !self.motion.reduced && self.st.cfg.look.bars == smooth_core::config::Bars::Sound && (self.screens.iter().any(|s| s.has_wave()) || self.notch.has_wave());
         let player = self.st.track.as_ref().filter(|_| dance).map(|t| t.app.clone());
         if player != self.listening {
             self.listening = player.clone();
@@ -873,6 +880,7 @@ impl App {
                 for s in &self.screens {
                     s.levels(&[0.0; 5], time);
                 }
+                self.notch.levels(&[0.0; 5], time);
             }
         }
     }
@@ -888,6 +896,9 @@ impl App {
         if self.st.voice_mark != now {
             self.st.voice_mark = now;
             self.st.voice_asked = None;
+            if matches!(now, Some(os::voice::Mark::Open | os::voice::Mark::Talking)) {
+                self.st.voice_deaf = false;
+            }
             self.dirty |= topic::VOICE;
         }
     }
@@ -1174,6 +1185,7 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Tick::DeskKeep => self.keep_note(false),
+            Tick::DeskHolds => self.note_holds(),
             Tick::Lock => self.lock_renew(),
         }
     }
@@ -1558,6 +1570,7 @@ impl App {
                 for s in self.screens.iter().filter(|s| flat || s.has_wave()) {
                     s.levels(&v, Duration::ZERO);
                 }
+                self.notch.levels(&v, Duration::ZERO);
             }
             Msg::Sound(s) => {
                 // While a slider is being dragged it knows better.
@@ -1572,9 +1585,21 @@ impl App {
                 }
             }
             Msg::Net(n) => {
+                let refused = n.refused > st.net.refused;
                 if st.net != n {
                     st.net = n;
                     self.dirty |= topic::NET;
+                }
+                // Utility: a switch that does nothing and says nothing helps nobody.
+                if refused {
+                    self.say(tr("Windows has not allowed that"), tr("Turn on “Radio control” in the settings that open now. Then the switches for Wi-Fi and Bluetooth work."));
+                    util::open(net::PRIVACY);
+                }
+            }
+            Msg::Night(on) => {
+                if st.night != on {
+                    st.night = on;
+                    self.dirty |= topic::VIEW;
                 }
             }
             Msg::Screens(v) => {
@@ -1592,8 +1617,12 @@ impl App {
             Msg::VoiceKeys(pressed) => {
                 // By now its icon tells how it is. Nobody may believe to be muted who is not.
                 self.dirty |= topic::VOICE;
+                // It takes a moment until its icon is another one.
+                if let Some(a) = &mut st.voice_asked {
+                    a.1 = Instant::now();
+                }
                 if !pressed {
-                    st.voice_asked = None;
+                    (st.voice_asked, st.voice_deaf) = (None, false);
                     let name = st.voice.as_ref().map(|c| c.name).unwrap_or("Discord");
                     self.say(name, tr("That did not work. Nothing has changed in the call."));
                 }
@@ -1610,7 +1639,7 @@ impl App {
                     self.dirty |= topic::VOICE;
                     if new {
                         self.st.voice_mark = None;
-                        self.st.voice_asked = None;
+                        (self.st.voice_asked, self.st.voice_deaf) = (None, false);
                         self.voice_look();
                     }
                 }
@@ -1690,7 +1719,10 @@ impl App {
             Msg::Taken(yes) => self.taken(yes),
             Msg::Icon(k, p) => {
                 // Whatever is still in use will be asked for again.
-                if st.icons.borrow().len() > 500 {
+                // Utility: a photo weighs as much as a thousand icons.
+                const MOST: usize = 48 << 20;
+                let heavy = st.icons.borrow().values().flatten().map(|b| b.bgra.len()).sum::<usize>() > MOST;
+                if heavy || st.icons.borrow().len() > 500 {
                     st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
                 }
                 st.icons.borrow_mut().insert(k, p.map(|p| Bitmap::new(p.w, p.h, p.bgra)));
@@ -2006,7 +2038,9 @@ impl App {
     fn build(&mut self) -> Result<()> {
         self.screens.clear();
         self.share_taskbar();
-        for m in self.monitors() {
+        let all = self.monitors();
+        self.st.cfg.bar.fit = crate::overlay::fit_of(&self.st, &all);
+        for m in all {
             self.screens.push(Overlay::new(&self.gfx, &self.st, &m)?);
         }
         for s in &self.screens {
@@ -3338,6 +3372,11 @@ impl App {
         let was = self.st.cfg.clone();
         f(&mut self.st.cfg);
         self.st.cfg.repair();
+        // Utility: with one widget more there may be less room for each.
+        let all: Vec<util::Monitor> = self.screens.iter().map(|s| s.m.clone()).collect();
+        if !all.is_empty() {
+            self.st.cfg.bar.fit = crate::overlay::fit_of(&self.st, &all);
+        }
         let now = self.st.cfg.clone();
         if was == now {
             return;
@@ -3429,7 +3468,7 @@ impl App {
         if (was.bar.order != now.bar.order || was.bar.disk != now.bar.disk) && now.bar.order.contains(&Island::Disk) {
             self.later(Tick::Stats, 0);
         }
-        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.icon_size != now.bar.icon_size || was.bar.forms != now.bar.forms {
+        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.icon_size != now.bar.icon_size || was.bar.forms != now.bar.forms || was.bar.fit != now.bar.fit {
             self.after(Tick::Restyle, 0);
         }
         if was.bar.start_icon != now.bar.start_icon {

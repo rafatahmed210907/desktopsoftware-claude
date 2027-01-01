@@ -1,13 +1,16 @@
 // Copyright 2026 Tahsan Ahmed Rafat and contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! The dialog of Windows for choosing a picture for a card on the desktop.
+//! The dialog of Windows for choosing a picture for a card on the desktop, or a
+//! program.
 
 use crate::WidgetError;
 
 /// Name and pattern of the files that are offered, each ended by a zero.
 #[cfg_attr(not(windows), allow(dead_code))]
 const PICTURES: &str = "Pictures\0*.jpg;*.jpeg;*.png;*.bmp;*.webp;*.gif\0\0";
+#[cfg_attr(not(windows), allow(dead_code))]
+const PROGRAMS: &str = "Programs\0*.exe\0\0";
 const TOO_LONG: &str = "The path of this photo is too long. Copy it to a folder nearer to the drive and choose that one.";
 const ELSEWHERE: &str =
     "This photo is not on a drive of this PC. Copy it to this PC and choose the copy.";
@@ -27,15 +30,24 @@ fn accepted(path: String) -> Result<String, WidgetError> {
 }
 
 /// Waits until the user has chosen. `None` if they changed their mind.
-#[cfg(windows)]
 pub fn choose() -> Result<Option<String>, WidgetError> {
+    ask(PICTURES)?.map(accepted).transpose()
+}
+
+/// The same for a program.
+pub fn choose_program() -> Result<Option<String>, WidgetError> {
+    ask(PROGRAMS)
+}
+
+#[cfg(windows)]
+fn ask(files: &str) -> Result<Option<String>, WidgetError> {
     use windows_sys::Win32::UI::Controls::Dialogs::{
         CommDlgExtendedError, FNERR_BUFFERTOOSMALL, GetOpenFileNameW, OFN_EXPLORER,
         OFN_FILEMUSTEXIST, OFN_HIDEREADONLY, OFN_NOCHANGEDIR, OPENFILENAMEW,
     };
     use windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
 
-    let filter: Vec<u16> = PICTURES.encode_utf16().collect();
+    let filter: Vec<u16> = files.encode_utf16().collect();
     let mut file = [0u16; 1024];
     // SAFETY: plain data for which zeroes are valid; both buffers live until
     // the dialog is closed, and the size of the one that is written is given.
@@ -59,11 +71,11 @@ pub fn choose() -> Result<Option<String>, WidgetError> {
         };
     }
     let end = file.iter().position(|unit| *unit == 0).unwrap_or(0);
-    accepted(String::from_utf16_lossy(&file[..end])).map(Some)
+    Ok(Some(String::from_utf16_lossy(&file[..end])))
 }
 
 #[cfg(not(windows))]
-pub fn choose() -> Result<Option<String>, WidgetError> {
+fn ask(_files: &str) -> Result<Option<String>, WidgetError> {
     Ok(None)
 }
 

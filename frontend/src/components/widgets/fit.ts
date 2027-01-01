@@ -21,16 +21,18 @@ const SPACES: Record<string, number> = {
 export interface Inside {
   tray: number;
   forms: WidgetOptions['forms'];
+  /** How much smaller all of them are; 1 if they are not. */
+  fit?: number;
 }
 const insideOf = (inside: number | Inside): Inside => (typeof inside === 'number' ? { tray: inside, forms: {} } : inside);
 
 /** What islands take next to each other, with the gap after each. */
 function side(islands: string[], inside: Inside): number {
-  const { tray, forms } = inside;
+  const { tray, forms, fit = 1 } = inside;
   const widths = islands.filter((id) => id !== 'tray' || tray > 0).map((id) => {
     const { scale, padding, spacing } = formOf(forms, id);
     const usual = id === 'tray' ? 12 + 32 * tray : (WIDTHS[id] ?? 140);
-    return (usual + 2 * padding + (id === 'tray' ? tray - 1 : (SPACES[id] ?? 0)) * spacing) * scale;
+    return (usual + 2 * padding + (id === 'tray' ? tray - 1 : (SPACES[id] ?? 0)) * spacing) * scale * fit;
   });
   return widths.reduce((sum, width) => sum + width + 8, 0);
 }
@@ -101,7 +103,7 @@ export function balanced(islands: string[], inside: number | Inside, width: numb
 }
 
 export interface Fit {
-  /** The size at which everything fits, 1 if it does as it is. */
+  /** The size of the widgets at which everything fits, 1 if it does as it is. What opens from them keeps its size. */
   size: number;
   /** Not even the smallest size is enough. */
   full: boolean;
@@ -109,17 +111,20 @@ export interface Fit {
 
 /** `width`: of the screen, in the pixels a page has. */
 export function barFit(islands: string[], icons: number, options: Pick<WidgetOptions, 'size' | 'appsInMiddle' | 'combine' | 'groups' | 'forms'>, width: number): Fit {
-  const inside = { tray: icons, forms: options.forms };
   const room = width / SIZE[options.size];
   // Downloads are only there now and then, and the bar does not change its size for them.
   islands = islands.filter((id) => id !== 'downloads');
   const one = together(options);
-  const row = side(islands, inside) + 8;
-  const centred = options.appsInMiddle && islands.includes('apps') ? centredNeeds(balanced(islands, inside, room, one), inside, one) : row;
-  // Then the whole row is in the middle, rather than small.
-  const needs = hasGroups(islands, one) ? Math.min(row, centred) : centred;
-  const wanted = needs <= room ? 1 : Math.floor((room / needs) * 100) / 100;
-  return { size: Math.max(LEAST_FIT, wanted), full: wanted < LEAST_FIT };
+  /** The gaps between them stay as they are. */
+  const fits = (fit: number) => {
+    const inside = { tray: icons, forms: options.forms, fit };
+    const row = side(islands, inside) + 8;
+    const centred = options.appsInMiddle && islands.includes('apps') ? centredNeeds(balanced(islands, inside, room, one), inside, one) : row;
+    // Then the whole row is in the middle, rather than small.
+    return (hasGroups(islands, one) ? Math.min(row, centred) : centred) <= room;
+  };
+  for (let size = 100; size >= LEAST_FIT * 100; size -= 1) if (fits(size / 100)) return { size: size / 100, full: false };
+  return { size: LEAST_FIT, full: true };
 }
 
 /** "11%" for a size of 0.89. */

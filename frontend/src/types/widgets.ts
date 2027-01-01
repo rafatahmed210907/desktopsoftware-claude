@@ -50,6 +50,8 @@ export interface WidgetOptions {
   notchSeconds: number;
   /** It comes when the pointer rests at the middle of the upper edge. */
   notchHover: boolean;
+  /** The small pill goes while the pointer is on it. */
+  notchAvoid: boolean;
   /** What it shows stays on the bar and in the pill as well. */
   notchBarToo: boolean;
   /** Calls also show over a game or video in full screen. */
@@ -59,6 +61,10 @@ export interface WidgetOptions {
   notchLook: 'black' | 'glass';
   /** 0.8 to 1.4. */
   notchSize: number;
+  /** Of the small pill, before anything opens. */
+  notchSmallSize: number;
+  /** The bars of the music: by what is heard, or by themselves. */
+  musicBars: 'sound' | 'animated';
   /** The edge of the screen it is at, and where along that: 0 to 1, from the left or from above. */
   notchSide: 'top' | 'bottom' | 'left' | 'right';
   /** Tall stands upright, with everything one below the other; auto does so at the left and the right. */
@@ -230,6 +236,8 @@ export interface WidgetOptions {
   downloadsTell: boolean;
   /** A ring around the browser on the bar while it downloads. */
   downloadsRing: boolean;
+  /** More browsers with such a ring, by their whole path. */
+  downloadsOwn: string[];
   /** Cards on the wallpaper, and on the picture of the lock screen. */
   desktopOn: boolean;
   lockOn: boolean;

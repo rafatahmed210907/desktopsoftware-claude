@@ -15,6 +15,7 @@ pub mod frame_rights;
 pub mod os;
 pub mod package;
 pub mod power_plans;
+pub mod protected;
 pub mod repair;
 pub mod restore_point;
 pub mod sleep;

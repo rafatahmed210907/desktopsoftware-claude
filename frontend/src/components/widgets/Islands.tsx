@@ -60,7 +60,7 @@ export function Islands({ options }: { options: WidgetOptions }) {
       )}
       {now.size < 1 && options.shrink && (
         <p className="mb-2 text-[12px] text-muted">
-          {now.full ? 'Even at the smallest size not everything fits. Switch something off to see all of it.' : `Everything is ${smaller(now.size)} smaller, so that all of it fits.`}
+          {now.full ? 'Even at the smallest size not everything fits. Switch something off to see all of it.' : `The widgets on the bar are ${smaller(now.size)} smaller, so that all of them fit.`}
         </p>
       )}
       <ol className={LIST} aria-label="Widgets on the bar">
@@ -105,7 +105,7 @@ export function Islands({ options }: { options: WidgetOptions }) {
       <div className="mt-4 flex items-center gap-4">
         <div className="min-w-0">
           <p className="text-[13px] font-medium text-text">Make room for all widgets</p>
-          <p className="text-[11.5px] leading-snug text-muted">Everything gets a little smaller when the bar is full. Otherwise some of it is left out.</p>
+          <p className="text-[11.5px] leading-snug text-muted">The widgets on the bar get a little smaller when it is full. What opens from them keeps its size. Otherwise some of them are left out.</p>
         </div>
         <Switch label="Make room for all widgets" checked={options.shrink} onChange={() => set('shrink', !options.shrink)} />
       </div>

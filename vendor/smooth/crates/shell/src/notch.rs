@@ -328,6 +328,16 @@ impl Pane {
     fn point(&self, x: i32, y: i32) -> (f32, f32) {
         ((x - self.at.0) as f32 / self.k, (y - self.at.1) as f32 / self.k)
     }
+    /// Utility: all of it on the desktop, with some room around: left, top, right, bottom.
+    fn around(&self) -> [i32; 4] {
+        let all = self.parts().map(|(_, s)| s.rect.inset(-AROUND, -AROUND));
+        let (mut l, mut t, mut r, mut b) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        for q in all {
+            (l, t, r, b) = (l.min(q.x), t.min(q.y), r.max(q.right()), b.max(q.bottom()));
+        }
+        let at = |v: f32, from: i32| from + (v * self.k) as i32;
+        [at(l, self.at.0), at(t, self.at.1), at(r, self.at.0), at(b, self.at.1)]
+    }
     fn hit(&self, x: i32, y: i32) -> Option<(Part, Option<Place>)> {
         let (x, y) = self.point(x, y);
         self.parts().find_map(|(p, s)| s.local(x, y).map(|(lx, ly)| (p, s.page.hit(lx, ly))))
@@ -606,6 +616,8 @@ pub struct Notch {
     peeks: Option<(Instant, isize)>,
     /// But means something else there, or has just closed it: nothing opens until the pointer has left the edge.
     shy: bool,
+    /// Utility: it is out of the way of the pointer on this screen, which was in this part of the desktop: left, top, right, bottom.
+    avoids: Option<(Instant, isize, [i32; 4])>,
     /// It has the keyboard: whose that was before, and what is chosen.
     keyed: Option<isize>,
     focus: Option<(Part, Place)>,
@@ -641,6 +653,9 @@ enum Wish {
     Grow,
 }
 
+/// Utility: how soon to look whether the pointer has left the place of the pill, and how far around it that reaches, in units.
+const AWAY: Duration = Duration::from_millis(150);
+const AROUND: f32 = 14.0;
 /// How long the pointer rests on it, on a message, and at the edge, until something happens; how long it may be away; and
 /// how soon to look again whether it has left the edge.
 const REST: Duration = Duration::from_millis(450);
@@ -659,6 +674,13 @@ impl Notch {
     }
     pub fn raise(&self) {
         self.panes.iter().for_each(Pane::raise);
+    }
+    /// Utility: bars that show what is heard.
+    pub fn has_wave(&self) -> bool {
+        self.panes.iter().filter(|p| p.gone.is_none()).any(|p| p.parts().any(|(_, s)| s.page.has_wave()))
+    }
+    pub fn levels(&self, v: &[f32; 5], time: Duration) {
+        self.panes.iter().flat_map(Pane::parts).for_each(|(_, s)| s.page.levels(v, time));
     }
     fn index(&self, win: isize) -> Option<usize> {
         self.panes.iter().position(|p| p.input == win)
@@ -923,6 +945,7 @@ impl App {
                     game: game && full,
                     // The panels of a bar at the same edge grow from there.
                     taken: panel.is_some_and(|p| bar || p.what == What::Switcher) || a.screen(id).is_some_and(|s| s.staged()),
+                    avoids: a.notch.avoids.is_some_and(|v| v.1 == id),
                 };
                 if waits || off || !awake {
                     scene = Scene { full: true, game: true, ..Default::default() };
@@ -1181,7 +1204,7 @@ impl App {
             self.notch.from,
         ];
         let soon = all.into_iter().flatten().filter(|t| *t > now);
-        let mine = [self.notch.opens.map(|o| o.0), self.notch.closes, self.notch.peeks.map(|p| p.0)].into_iter().flatten();
+        let mine = [self.notch.opens.map(|o| o.0), self.notch.closes, self.notch.peeks.map(|p| p.0), self.notch.avoids.map(|a| a.0)].into_iter().flatten();
         self.cancel(Tick::Notch);
         if let Some(t) = soon.chain(mine).min() {
             self.at(Tick::Notch, t + Duration::from_millis(2));
@@ -1190,6 +1213,15 @@ impl App {
     pub fn notch_tick(&mut self) {
         let now = Instant::now();
         self.dirty |= topic::VIEW;
+        if let Some((at, _, [l, t, r, b])) = &mut self.notch.avoids {
+            // Somebody has to look: what is not there hears nothing of the pointer.
+            let (x, y) = util::cursor();
+            if (*l..*r).contains(&x) && (*t..*b).contains(&y) && self.st.cfg.notch.avoid {
+                *at = now + AWAY;
+            } else {
+                self.notch.avoids = None;
+            }
+        }
         if let Some((_, id)) = self.notch.peeks.filter(|p| p.0 <= now) {
             let (x, y) = self.pointer();
             let p = self.notch.panes.iter().find(|p| p.m.id == id);
@@ -1309,6 +1341,13 @@ impl App {
         }
         self.notch.closes = None;
         let hit = self.notch.panes[n].hit(x, y);
+        // Utility: not while it is open, rings or says something, nor while it is held.
+        if self.st.cfg.notch.avoid && hit.is_some() && matches!(self.notch.panes[n].view, View::Pill | View::Rest) && self.notch.held.is_none() {
+            self.notch.avoids = Some((Instant::now() + AWAY, id, self.notch.panes[n].around()));
+            (self.notch.opens, self.notch.closes) = (None, None);
+            self.dirty |= topic::VIEW;
+            return;
+        }
         self.notch_hover(hit.map(|(p, at)| (h, p, at)));
     }
     /// It goes along with whoever holds it. `false`: nobody does, or it is only a press so far.

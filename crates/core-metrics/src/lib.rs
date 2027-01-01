@@ -15,7 +15,6 @@ use std::time::Instant;
 use core_model::{
     CpuSnapshot, DiskIoSnapshot, MemorySnapshot, Metric, NetworkSnapshot, SystemSnapshot,
 };
-use core_process::cycles::Cycles;
 pub use providers::GpuParts;
 use providers::{GpuProvider, NoGpuProvider, default_gpu_provider, thermal};
 use sysinfo::{Disks, MINIMUM_CPU_UPDATE_INTERVAL, Networks, System};
@@ -62,8 +61,6 @@ pub struct Sampler {
     asked: Graphics,
     /// There is a library of the maker of the card.
     known: bool,
-    /// How much the processor had done until the last sample.
-    cycles: Option<Cycles>,
     cpu_clock: Option<providers::cpu_clock::CpuClock>,
     frames: providers::frames::FrameCounter,
     temperature: thermal::CpuTemperature,
@@ -103,7 +100,6 @@ impl Sampler {
             gpu: None,
             asked: Graphics::Nothing,
             known: providers::has_vendor_library(),
-            cycles: Cycles::now(),
             cpu_clock: providers::cpu_clock::CpuClock::open(),
             frames: providers::frames::FrameCounter::default(),
             temperature: thermal::CpuTemperature::default(),
@@ -200,20 +196,11 @@ impl Sampler {
             }
         };
 
-        // Counted in cycles, as the Task Manager of Windows does. The times
-        // sysinfo reads jump about when programs work for a moment only.
-        let cycles = Cycles::now();
-        let exact = std::mem::replace(&mut self.cycles, cycles.clone())
-            .zip(cycles)
-            .and_then(|(was, now)| now.busy(&was))
-            .filter(|cores| cores.len() == self.system.cpus().len());
-        let (cpu, per_core) = match exact {
-            Some(cores) => (cores.iter().sum::<f32>() / cores.len() as f32, cores),
-            None => (
-                self.system.global_cpu_usage(),
-                self.system.cpus().iter().map(|core| core.usage()).collect(),
-            ),
-        };
+        // The time the processor was not idle, as the Task Manager of Windows
+        // 11 says it. Not the cycles of the idle processor: on some computers
+        // they stand still while it sleeps, and then it looked busy.
+        let cpu = self.system.global_cpu_usage();
+        let per_core = self.system.cpus().iter().map(|core| core.usage()).collect();
         let cpu_name = self
             .system
             .cpus()

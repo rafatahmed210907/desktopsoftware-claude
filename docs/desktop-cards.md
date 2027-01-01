@@ -71,7 +71,12 @@ wallpaper the program keeps anyway. Painting takes 1 to 3 ms for a card at 1080p
 Whether a card would look different is told by a sum over everything it shows (`world` and `stamp` in `desk.rs`), so a
 slider in the settings that has nothing to do with the cards paints none of them. A new thing on a card has to go into
 that sum. Windows sends its broadcasts to every window; the cards leave them to the one window that listens for all
-(`for_all` in `cards.rs`). A note is written to the disk once typing pauses, after ten seconds at the latest.
+(`for_all` in `cards.rs`).
+
+While nobody uses the computer the cards are only to be looked at (`only_to_look` in `desk.rs`): a click wakes it and changes
+nothing, no note, no to-do. Cards that come only when idle are never written on; the text of such a note is set in the app.
+
+A note is written to the disk once typing pauses, after ten seconds at the latest.
 
 ## Arranging
 

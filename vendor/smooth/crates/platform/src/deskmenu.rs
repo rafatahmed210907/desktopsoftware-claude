@@ -51,6 +51,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("utility menu {}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (link, web, said) = (dir.join("A program.lnk"), dir.join("A page.url"), dir.join("said.txt"));
+        let (lost, gone) = (dir.join("A lost one.lnk"), dir.join("gone.exe"));
+        std::fs::write(&gone, "MZ").unwrap();
+
         std::fs::write(&web, "[InternetShortcut]\r\nURL=steam://rungameid/1\r\n").unwrap();
         unsafe {
             let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
@@ -58,7 +61,14 @@ mod tests {
             l.SetPath(w!(r"C:\Windows\System32\notepad.exe")).unwrap();
             l.cast::<windows::Win32::System::Com::IPersistFile>().unwrap().Save(&HSTRING::from(link.as_os_str()), true).unwrap();
         }
+        crate::apps::write_link(&lost, &gone.to_string_lossy(), "", "").unwrap();
+        std::fs::remove_file(&gone).unwrap();
         write("Ours", "", &format!("cmd.exe /c echo %1> \"{}\"", said.display()));
+        let broken = look(&lost, false);
+        eprintln!("broken: {broken:?}");
+        for (name, p) in [("whole", &link), ("page", &web), ("broken", &lost)] {
+            eprintln!("double click, {name}: {:?} {:?}", ask(p, false, CMF_DEFAULTONLY), ask(p, false, CMF_DEFAULTONLY | CMF_EXPLORE));
+        }
         let found: Vec<_> = [&link, &web].into_iter().map(|p| look(p, p == &link)).collect();
         for _ in 0..60 {
             if said.exists() && std::fs::metadata(&said).is_ok_and(|m| m.len() > 0) {
@@ -80,6 +90,9 @@ mod tests {
     }
     /// Is ours in the menu of this file, and what does a double click do? `run`: ours as well.
     fn look(file: &std::path::Path, run: bool) -> (bool, String) {
+        ask(file, run, CMF_NORMAL)
+    }
+    fn ask(file: &std::path::Path, run: bool, how: u32) -> (bool, String) {
         unsafe {
             let mut id: *mut ITEMIDLIST = std::ptr::null_mut();
             SHParseDisplayName(&HSTRING::from(file.as_os_str()), None, &mut id, 0, None).unwrap();
@@ -87,7 +100,7 @@ mod tests {
             let parent: IShellFolder = SHBindToParent(id, Some(&mut last)).unwrap();
             let menu: IContextMenu = parent.GetUIObjectOf(HWND::default(), &[last as *const _], None).unwrap();
             let m = CreatePopupMenu().unwrap();
-            menu.QueryContextMenu(m, 0, 1, 0x7fff, CMF_NORMAL).ok().unwrap();
+            menu.QueryContextMenu(m, 0, 1, 0x7fff, how).ok().unwrap();
             let verb = |n: u32| {
                 let mut b = [0u8; 256];
                 let _ = menu.GetCommandString(n as usize - 1, GCS_VERBA, None, PSTR(b.as_mut_ptr()), 256);

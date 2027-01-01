@@ -23,6 +23,7 @@ import { GlassNamed, GlassOfWindowsApps, GlassPrograms } from './GlassWindows';
 import { Combined } from './Combined';
 import { IdleLyrics } from './IdleLyrics';
 import { IdleOverlays } from './IdleOverlays';
+import { OwnLoaders } from './OwnLoaders';
 import { StartIconPicker } from './StartIconPicker';
 import { Islands } from './Islands';
 import { IdleScreenPicker, LockScreenPlace, ScreenPicker } from './ScreenPicker';
@@ -78,6 +79,7 @@ function Own({ id, options, disabled }: { id: OwnControl; options: WidgetOptions
     case 'desk': return <DeskEditor options={options} />;
     case 'glassNamed': return <GlassNamed options={options} disabled={disabled} />;
     case 'glassWindows': return <GlassOfWindowsApps options={options} disabled={disabled} />;
+    case 'downloadsOwn': return <OwnLoaders options={options} disabled={disabled} />;
     case 'glassPrograms': return <GlassPrograms options={options} disabled={disabled} />;
     case 'autostart': return <AutostartSwitch />;
     case 'idleOverlays': return <IdleOverlays />;

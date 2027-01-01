@@ -266,6 +266,28 @@ pub async fn widgets_choose_picture() -> Result<Option<String>, String> {
     jobs::blocking(|| core_widgets::picture::choose().map_err(|error| error.to_string())).await
 }
 
+/// A browser for the download ring.
+#[derive(serde::Serialize)]
+pub struct Loader {
+    path: String,
+    /// Whether it tells how far its downloads are.
+    follows: bool,
+}
+
+/// Asks for one. None: the user changed their mind.
+#[tauri::command]
+pub async fn widgets_choose_loader() -> Result<Option<Loader>, String> {
+    jobs::blocking(|| {
+        let text = |error: core_widgets::WidgetError| error.to_string();
+        let Some(path) = core_widgets::picture::choose_program().map_err(text)? else {
+            return Ok(None);
+        };
+        let follows = desktop()?.follows(&path).map_err(text)?;
+        Ok(Some(Loader { path, follows }))
+    })
+    .await
+}
+
 /// Lets the user arrange the cards on the desktop itself.
 #[tauri::command]
 pub async fn widgets_arrange() -> Result<(), String> {

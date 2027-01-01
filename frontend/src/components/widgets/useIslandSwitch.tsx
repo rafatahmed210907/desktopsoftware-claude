@@ -43,7 +43,7 @@ export function useIslandSwitch(options: WidgetOptions, switchOn: (id: string) =
       body={
         next.full
           ? `The bar is full. Even at the smallest size there isn’t room for ${name} on this screen, so something at the end of the bar would be left out.`
-          : `With ${name} the bar is wider than this screen. To fit it, everything on the bar and the panels that open from it get ${smaller(next.size)} smaller than normal. They grow back when you switch something off.`
+          : `With ${name} the bar is wider than this screen. To fit it, the widgets on the bar get ${smaller(next.size)} smaller than normal. What opens from them keeps its size. They grow back when you switch something off.`
       }
     />
   );

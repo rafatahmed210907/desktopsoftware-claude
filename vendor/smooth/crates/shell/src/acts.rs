@@ -447,7 +447,7 @@ impl App {
 
             Act::Wifi(on) => {
                 self.st.net.wifi = Some(on);
-                let _ = self.to.net.send(net::Cmd::WifiPower(on));
+                net::switch(&self.to.net, net::Cmd::WifiPower(on));
                 if on {
                     self.after(Tick::Rescan, 0);
                 }
@@ -456,11 +456,20 @@ impl App {
             Act::RefreshWifi => self.after(Tick::Rescan, 0),
             Act::Bluetooth(on) => {
                 self.st.net.bluetooth = Some(on);
-                let _ = self.to.net.send(net::Cmd::BluetoothPower(on));
+                net::switch(&self.to.net, net::Cmd::BluetoothPower(on));
                 self.dirty |= topic::NET;
             }
             Act::Device(id, connect) => {
                 let _ = self.to.net.send(net::Cmd::Ask(id, connect));
+            }
+            // Utility: where it cannot be switched from here, in the settings of Windows.
+            Act::NightLight(on) => {
+                self.st.night = Some(on);
+                self.dirty |= topic::VIEW;
+                if !self.run.hands_off && !smooth_platform::nightlight::switch(on) {
+                    self.st.night = None;
+                    util::open(smooth_platform::nightlight::PAGE);
+                }
             }
             Act::MuteMicrophones(on) => {
                 self.st.sound.quiet = Some(on);
@@ -774,13 +783,11 @@ impl App {
             _ => Mic::Open,
         };
         self.st.voice_asked = Some((now, Instant::now()));
+        self.st.voice_deaf = now == Mic::Deaf;
         self.dirty |= topic::VOICE;
         let link = self.link.clone();
         util::thread("voice-keys", move || {
             let pressed = smooth_platform::voice::shortcut(h, deafen);
-            if pressed {
-                std::thread::sleep(Duration::from_millis(1600));
-            }
             link.send(jobs::Msg::VoiceKeys(pressed));
         });
     }

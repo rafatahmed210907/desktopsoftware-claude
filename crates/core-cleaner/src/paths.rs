@@ -177,8 +177,76 @@ pub struct ProcessEnv;
 
 impl Env for ProcessEnv {
     fn var(&self, name: &str) -> Option<String> {
+        // The user can give these variables any value, also for a program that
+        // runs as administrator.
+        #[cfg(windows)]
+        if let Some(folder) = system_folder(name) {
+            return Some(folder);
+        }
         std::env::var(name).ok().filter(|value| !value.is_empty())
     }
+}
+
+/// Folders of Windows and of programs, as Windows itself knows them.
+#[cfg(windows)]
+fn system_folder(name: &str) -> Option<String> {
+    use windows_sys::Win32::System::Com::CoTaskMemFree;
+    use windows_sys::Win32::UI::Shell::{
+        FOLDERID_ProgramData, FOLDERID_ProgramFiles, FOLDERID_ProgramFilesX86, FOLDERID_Windows,
+        SHGetKnownFolderPath,
+    };
+    let id = match name.to_ascii_lowercase().as_str() {
+        "systemroot" | "windir" => &FOLDERID_Windows,
+        "programdata" => &FOLDERID_ProgramData,
+        "programfiles" | "programw6432" => &FOLDERID_ProgramFiles,
+        "programfiles(x86)" => &FOLDERID_ProgramFilesX86,
+        _ => return None,
+    };
+    let mut text = std::ptr::null_mut();
+    // SAFETY: on success `text` is a text with a zero at its end. It is given
+    // back in either case, as it has to be.
+    unsafe {
+        let known = SHGetKnownFolderPath(id, 0, std::ptr::null_mut(), &mut text) >= 0;
+        let path = (known && !text.is_null()).then(|| {
+            let length = (0..).take_while(|index| *text.add(*index) != 0).count();
+            String::from_utf16_lossy(std::slice::from_raw_parts(text, length))
+        });
+        CoTaskMemFree(text.cast());
+        path
+    }
+}
+
+/// Whether a root leads into the folders of Windows or of programs, or has them
+/// in it. Only the places there that are to be cleaned are fine.
+pub fn is_protected(env: &dyn Env, target: super::CleanTarget, root: &Path) -> bool {
+    use super::CleanTarget as T;
+    // `root` is in the long form, so these have to be, too.
+    let long = |path: PathBuf| std::fs::canonicalize(&path).unwrap_or(path);
+    let windows = env.var("SystemRoot").or_else(|| env.var("windir"));
+    let windows = PathBuf::from(windows.unwrap_or_else(|| r"C:\Windows".to_owned()));
+    let data = env.var("ProgramData");
+    let data = PathBuf::from(data.unwrap_or_else(|| r"C:\ProgramData".to_owned()));
+    let fine: Vec<PathBuf> = match target {
+        T::UserTemp | T::WindowsTemp => vec![windows.join("Temp")],
+        T::Prefetch => vec![windows.join("Prefetch")],
+        T::WindowsUpdateCache => vec![windows.join(r"SoftwareDistribution\Download")],
+        T::DeliveryOptimization => vec![windows.join("ServiceProfiles")],
+        T::WindowsLogs => vec![windows.join("Logs")],
+        T::CrashDumps => vec![data.join(r"Microsoft\Windows\WER")],
+        _ => Vec::new(),
+    };
+    if fine
+        .into_iter()
+        .any(|folder| is_within(root, &long(folder)))
+    {
+        return false;
+    }
+    ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"]
+        .iter()
+        .filter_map(|name| env.var(name).map(PathBuf::from))
+        .chain([windows, data])
+        .map(long)
+        .any(|folder| is_within(root, &folder) || is_within(&folder, root))
 }
 
 /// Why a path is not cleanable.
@@ -285,6 +353,36 @@ pub fn validate(root: &Path, path: &Path) -> Result<PathBuf, Reject> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_is_cleaned_never_leads_into_windows_or_programs() {
+        use super::super::CleanTarget as T;
+        let env = ProcessEnv;
+        let windows = PathBuf::from(env.var("SystemRoot").unwrap());
+        let long = |path: &Path| std::fs::canonicalize(path).unwrap();
+        for wrong in [
+            long(&windows),
+            long(&windows.join("System32")),
+            long(Path::new(r"C:\")),
+            long(Path::new(&env.var("ProgramFiles").unwrap())),
+            long(Path::new(&env.var("ProgramData").unwrap())),
+        ] {
+            for target in [T::UserTemp, T::ChromeCache, T::CrashDumps, T::ShaderCache] {
+                assert!(is_protected(&env, target, &wrong), "{}", wrong.display());
+            }
+        }
+        assert!(!is_protected(
+            &env,
+            T::UserTemp,
+            &long(&std::env::temp_dir())
+        ));
+        // The user's own value doesn't count.
+        assert!(
+            env.var("windir")
+                .unwrap()
+                .eq_ignore_ascii_case(&env.var("SystemRoot").unwrap())
+        );
+    }
 
     #[test]
     fn filters_restrict_special_roots() {

@@ -58,6 +58,13 @@ two seconds. Without a size a piece of the ring goes round. When the file is the
 covers the icon for 2.6 seconds. It works without the Downloads widget; then only the
 Downloads folder is looked at, and other programs are not asked.
 
+`downloads.own` has more browsers, by their whole path. Only those can be added that keep
+the same notes: `Home::of` looks for `User Data` with its `Local State` (Chromium), or for
+`Profiles` (Firefox), which are there once the browser has been opened. The app asks with
+`utility-widgets.exe --reads <path>`; it answers 0 or 1. No other way is known to read the
+progress of any program: what a program shows on its button in the Windows taskbar goes to
+Explorer alone.
+
 ## Cost
 
 Nothing at all while the widget is not on the bar. On the bar it looks every 10
@@ -81,6 +88,8 @@ cargo test --release -p smooth-platform what_this_computer -- --ignored --nocapt
 [downloads]
 sources = ["steam", "epic", "ea", "ubisoft", "battle-net", "gog", "store", "browsers"]
 tell = true
+ring = false
+own = []
 ```
 
-Both are in the app under Widgets, Bar, Downloads.
+All are in the app under Widgets, Bar, Downloads.

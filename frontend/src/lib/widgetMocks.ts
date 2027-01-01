@@ -86,6 +86,8 @@ export async function mockWidgets(command: string, args?: Record<string, unknown
       return mockCards(args?.dark === true, args?.cards as Parameters<typeof mockCards>[1]);
     case 'widgets_choose_picture':
       return 'C:\\Pictures\\Lighthouse.jpg';
+    case 'widgets_choose_loader':
+      return { path: 'C:\\Program Files\\Vivaldi\\Application\\vivaldi.exe', follows: true };
     case 'widgets_arrange':
     case 'widgets_try_island':
       return undefined;

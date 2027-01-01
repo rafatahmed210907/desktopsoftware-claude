@@ -285,7 +285,7 @@ fn draw(p: &mut Painter, st: &State, ctx: Ctx, all: &[(Face, Rect)], ground: boo
     let black = st.cfg.notch.look == Look::Black;
     for (face, r) in all {
         let what = What::Notch(*face);
-        let q = views::radius(&what, r.h);
+        let q = views::rounding(st, &what, r.h);
         // It hangs: what is above the edge is not seen. At the sides it floats.
         let up = look::upright(st);
         let whole = if up { *r } else { rect(r.x, -q - 6.0, r.w, r.h + q + 6.0) };
@@ -370,7 +370,7 @@ pub fn layer(gfx: &Rc<Gfx>, st: &mut State, name: &str, scale: f32, out: &std::p
     let Some(face) = scene(st, name) else { return Ok(None) };
     let (p, size) = finished(gfx, st, face, scale, false)?;
     os::image::save_png(out, &p)?;
-    Ok(Some((size.0, size.1, look::radius(&face))))
+    Ok(Some((size.0, size.1, look::radius(st, &face))))
 }
 
 #[cfg(test)]
@@ -406,6 +406,39 @@ mod tests {
             }
         }
     }
+    /// Issue 55: a small pill and a large card, or the other way round, and a button for the next player.
+    #[test]
+    fn the_pill_has_a_size_of_its_own() {
+        render::com_stays();
+        let options = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
+        let _queue = unsafe { CreateDispatcherQueueController(options) }.unwrap();
+        let gfx = Gfx::new().unwrap();
+        for name in ["music", "small-music", "small-two", "rest", "open-music", "grown"] {
+            let mut sizes = vec![];
+            for (small, sources) in [(None, 1), (Some(0.8), 1), (Some(1.4), 1), (None, 2), (Some(1.4), 2)] {
+                let mut st = render::demo(false, None, None);
+                st.cfg.notch.small_size = small;
+                let face = scene(&mut st, name).unwrap();
+                if let Some(t) = &mut st.track {
+                    t.sources = sources;
+                }
+                st.pal = look::palette(&st);
+                let all = group(&gfx, &mut st, face, WIDE);
+                sizes.push((all[0].1.w, all[0].1.h));
+                let (p, _) = paint(&gfx, &mut st, face, 2.0, true).unwrap();
+                if let Some(dir) = std::env::var_os("SMOOTH_PICTURES") {
+                    let file = std::path::Path::new(&dir).join(format!("island-{name}-{}-{sources}.png", small.map_or("same".into(), |s| s.to_string())));
+                    smooth_platform::image::save_png(&file, &p).unwrap();
+                }
+            }
+            let near = |a: (f32, f32), b: (f32, f32), k: f32| (a.0 - b.0 * k).abs() <= 1.5 && (a.1 - b.1 * k).abs() <= 1.5;
+            let opened = matches!(name, "open-music" | "grown");
+            assert!(near(sizes[1], sizes[0], if opened { 1.0 } else { 0.8 }) && near(sizes[2], sizes[0], if opened { 1.0 } else { 1.4 }), "{name}: {sizes:?}");
+            if name == "music" {
+                assert!(sizes[3].0 > sizes[0].0 + 10.0, "room for the button: {sizes:?}");
+            }
+        }
+    }
     #[test]
     fn it_is_painted_again_only_for_what_it_shows() {
         let changed = |name: &str, f: &dyn Fn(&mut State)| {
@@ -422,6 +455,7 @@ mod tests {
         assert!(!changed("music", &|st| st.track.as_mut().unwrap().position += 5.0), "nor a line in the pill");
         assert!(changed("open-music", &|st| st.track.as_mut().unwrap().position += 5.0));
         assert!(changed("music", &|st| st.track.as_mut().unwrap().title = "Slow Trains".into()));
+        assert!(changed("music", &|st| st.track.as_mut().unwrap().sources += 1), "a button for another player");
         assert!(changed("rest", &|st| st.now += 60) && !changed("rest", &|st| st.now += 1));
         assert!(changed("download", &|st| st.downloads[0].done += 1 << 30));
         let slower: &dyn Fn(&mut State) = &|st| st.downloads[0].history.iter_mut().for_each(|v| *v /= 3.0);

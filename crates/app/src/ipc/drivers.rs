@@ -31,7 +31,8 @@ use crate::jobs::{self, Jobs};
 /// Driver Updater state: on-disk store, backups folder and the WUA worker.
 pub struct DriverState {
     store: DriverStore,
-    backups: PathBuf,
+    /// Where versions before 1.6.5 kept the backups.
+    old_backups: PathBuf,
     wua: WuaClient,
     /// Only one scan/install at a time: WUA serializes them anyway.
     busy: Mutex<()>,
@@ -41,10 +42,19 @@ impl DriverState {
     pub fn new(data_dir: &Path) -> Self {
         Self {
             store: DriverStore::new(data_dir.join("drivers")),
-            backups: data_dir.join("driver-backups"),
+            old_backups: data_dir.join("driver-backups"),
             wua: WuaClient::start(),
             busy: Mutex::new(()),
         }
+    }
+}
+
+const BACKUPS: &str = "driver-backups";
+
+impl DriverState {
+    /// The backups, for a program that runs as administrator.
+    fn backups(&self) -> Result<PathBuf, String> {
+        crate::safe::folder(BACKUPS, &self.old_backups)
     }
 }
 
@@ -231,6 +241,7 @@ fn install_blocking(
     restore_point: bool,
 ) -> Result<InstallOutcome, String> {
     let state = app.state::<DriverState>();
+    let backups = state.backups()?;
     let _guard = state
         .busy
         .lock()
@@ -286,12 +297,7 @@ fn install_blocking(
         .filter_map(|(_, device)| device.clone())
         .collect();
     let backup = if to_backup.iter().any(DeviceDriver::is_third_party) {
-        match backup::create(
-            &state.backups,
-            &to_backup,
-            "Before driver update",
-            &|_, _, _| {},
-        ) {
+        match backup::create(&backups, &to_backup, "Before driver update", &|_, _, _| {}) {
             Ok(manifest) => Some(manifest),
             Err(error) => {
                 let error = format!(
@@ -327,7 +333,9 @@ fn install_blocking(
             Some(10.0 + index as f32 / total * 85.0),
             format!("Downloading and installing the driver for {title}"),
         );
-        let result = catalog::install(id, &state.store.dir().join("downloads"));
+        let result = core_system::protected::folder("driver-downloads")
+            .map_err(|error| error.to_string())
+            .and_then(|folder| catalog::install(id, &folder));
         let (ok, message) = match result {
             Ok((message, restart)) => {
                 done.reboot_required |= restart;
@@ -505,6 +513,7 @@ pub async fn drivers_rollback(app: AppHandle, entry_id: String) -> Result<String
     require_admin("Rolling back a driver")?;
     jobs::blocking(move || {
         let state = app.state::<DriverState>();
+        let backups = state.backups()?;
         let mut entry = state
             .store
             .history()
@@ -519,12 +528,7 @@ pub async fn drivers_rollback(app: AppHandle, entry_id: String) -> Result<String
             app.state::<Jobs>()
                 .begin(&app, "driverRollback", format!("Roll back {}", entry.title));
         job.progress(None, "Reinstalling the previous driver");
-        let result = backup::rollback(
-            &state.backups,
-            &backup_id,
-            &old_inf,
-            entry.new_inf.as_deref(),
-        );
+        let result = backup::rollback(&backups, &backup_id, &old_inf, entry.new_inf.as_deref());
         if result.is_ok() {
             entry.rolled_back = true;
             let _ = state.store.record(&entry);
@@ -561,7 +565,7 @@ pub async fn drivers_rollback(app: AppHandle, entry_id: String) -> Result<String
 
 #[tauri::command]
 pub fn drivers_backups(state: State<'_, DriverState>) -> Vec<BackupManifest> {
-    backup::list(&state.backups)
+    backup::list(&crate::safe::to_read(BACKUPS, &state.old_backups))
 }
 
 /// Backs up every third-party driver.
@@ -570,22 +574,18 @@ pub async fn drivers_backup_create(app: AppHandle) -> Result<BackupManifest, Str
     require_admin("Backing up drivers")?;
     jobs::blocking(move || {
         let state = app.state::<DriverState>();
+        let backups = state.backups()?;
         let job = app
             .state::<Jobs>()
             .begin(&app, "driverBackup", "Back up drivers");
         job.progress(Some(2.0), "Reading installed drivers");
         let devices = inventory::list_devices()?;
-        let result = backup::create(
-            &state.backups,
-            &devices,
-            "Full backup",
-            &|done, total, name| {
-                job.progress(
-                    Some(done as f32 / total.max(1) as f32 * 100.0),
-                    format!("Exporting {name}"),
-                );
-            },
-        );
+        let result = backup::create(&backups, &devices, "Full backup", &|done, total, name| {
+            job.progress(
+                Some(done as f32 / total.max(1) as f32 * 100.0),
+                format!("Exporting {name}"),
+            );
+        });
         match &result {
             Ok(manifest) => {
                 let detail = format!("{} drivers backed up", manifest.drivers.len());
@@ -627,11 +627,12 @@ pub async fn drivers_backup_restore(
     require_admin("Restoring drivers")?;
     jobs::blocking(move || {
         let state = app.state::<DriverState>();
+        let backups = state.backups()?;
         let job = app
             .state::<Jobs>()
             .begin(&app, "driverRestore", "Restore drivers");
         let results = backup::restore(
-            &state.backups,
+            &backups,
             &backup_id,
             infs.as_deref(),
             &|done, total, name| {
@@ -673,8 +674,9 @@ pub async fn drivers_backup_restore(
 /// Opens the backups folder in Explorer.
 #[tauri::command]
 pub fn drivers_backups_reveal(state: State<'_, DriverState>) -> Result<(), String> {
-    let _ = std::fs::create_dir_all(&state.backups);
-    core_files::shell::open(&state.backups).map_err(|error| error.to_string())
+    let folder = crate::safe::to_read(BACKUPS, &state.old_backups);
+    let _ = std::fs::create_dir_all(&folder);
+    core_files::shell::open(&folder).map_err(|error| error.to_string())
 }
 
 // ------------------------------------------------------- game components

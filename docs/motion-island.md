@@ -65,7 +65,9 @@ Calls still ring.
 | `games` | `false` | calls also over full screen |
 | `small` | `icons`, `text` | what the pill shows. With `icons` it has text for `seconds` when something is new, for a song at most five |
 | `look` | `black`, `glass` | |
-| `size` | 0.8 to 1.4 | |
+| `size` | 0.8 to 1.4 | of what opens, and of all of it while `small_size` is missing |
+| `small_size` | none | 0.8 to 1.4, of the small pill and what hangs beside it |
+| `avoid` | `false` | the small pill goes while the pointer is where it is, and comes back 150 ms after it has left. What is open, rings or says something stays. Resting at the edge still opens it |
 | `side` | `top`, `bottom`, `left`, `right` | the edge of the screen it is at |
 | `form` | `auto`, `wide`, `tall` | tall: everything one below the other, 40 units wide, with bubbles below it at the left and the right edge. Names have no room there, so what is new is said in a wide form for a moment. Music and the day open as a tall card; the other cards are as before. `auto` is tall at the left and the right |
 | `along` | 0 to 1, 0.5 | where along that edge, from the left or from above |
@@ -119,7 +121,8 @@ the pill does it, and calls if *Calls over full screen* is on.
 shows is watched although its widget is not on the bar: downloads every 10 seconds while there is
 none, wireless devices every 90 seconds and when Windows says that a device came. A form is painted
 again only when its text, picture or numbers have changed. The bars beside the music are an
-animation of the compositor, there only while music plays; nobody listens to the sound for them.
+animation of the compositor, there only while music plays; with `look.bars = "animated"` nobody listens to the sound for them. With `"sound"`, as it is at first, they follow
+how loud it is, as the ones on the bar do.
 
 **The keyboard.** It never takes it by itself. While it is open, Esc closes it, whoever has the
 keyboard. Screen readers find it as a window with buttons, like the bar.

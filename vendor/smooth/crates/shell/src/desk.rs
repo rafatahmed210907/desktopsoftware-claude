@@ -182,6 +182,8 @@ pub struct Desk {
     laid: u8,
     /// Utility: nobody uses the computer, and who tells that.
     idle: bool,
+    /// Utility: a click has just ended that. It was meant for nothing else.
+    woke: Option<Instant>,
     watch: Option<smooth_platform::idle::Watch>,
     /// Utility: the cards are there, or on their way in.
     here: bool,
@@ -682,10 +684,15 @@ impl App {
             }
             Grab::Press(..) => {}
             Grab::None => {
-                let field = !self.st.desk.arranging && self.spot_at(h, x, y).is_some_and(|s| s.0.role == Role::Field);
+                let field = !self.st.desk.arranging && !self.cards_rest() && self.spot_at(h, x, y).is_some_and(|s| s.0.role == Role::Field);
                 win::text_cursor(field);
             }
         }
+    }
+    /// Utility: are the cards only to be looked at?
+    fn cards_rest(&self) -> bool {
+        let woke = self.desk.woke.is_some_and(|t| t.elapsed() < WOKE);
+        !self.st.desk.arranging && only_to_look(self.st.cfg.desktop.shown, self.desk.idle || woke)
     }
     fn desk_press(&mut self, h: isize, b: Button, x: i32, y: i32) {
         if self.shown.menu.is_some() {
@@ -696,6 +703,12 @@ impl App {
             self.close(false);
         }
         let pane = self.pane_of(h);
+        // Utility: while nobody uses the computer the cards are there to be looked at. A click wakes it, and changes nothing.
+        if pane.is_some_and(|n| !self.desk.panes[n].stays()) && self.cards_rest() {
+            win::capture(Some(h));
+            self.desk.grab = Grab::Press(h, String::new());
+            return self.set_field(None);
+        }
         self.desk.pressed = (b == Button::Left).then_some((x, y));
         let spot = self.spot_at(h, x, y).map(|s| s.0);
         if let (Some(n), Button::Left, true) = (pane, b, self.st.desk.arranging) {
@@ -740,7 +753,7 @@ impl App {
         win::capture(None);
         match grab {
             Grab::Move(n, ..) => self.drop_card(n),
-            Grab::Press(from, label) if from == h => {
+            Grab::Press(from, label) if from == h && !(label.is_empty() && self.cards_rest()) => {
                 let item = self.pane_of(h).map(|n| self.desk.panes[n].card.n);
                 if label == REMOVE {
                     let there = self.pane_of(h).is_some_and(|n| {
@@ -865,6 +878,19 @@ impl App {
         self.st.desk.writing = Some(n);
         self.dirty |= topic::EDIT;
         self.desk_focus(h);
+        self.later(Tick::DeskHolds, 1500);
+    }
+    /// Utility: whoever writes has the keyboard. If Windows gave it to another window, or never gave it to the note, nobody tells:
+    /// the cards then stayed for ever, with the caret in the note. Issue 64.
+    pub fn note_holds(&mut self) {
+        if self.st.desk.writing.is_none() || self.run.hands_off {
+            return;
+        }
+        if self.pane_of(wins::foreground()).is_some() {
+            self.later(Tick::DeskHolds, 1500);
+        } else {
+            self.set_field(None);
+        }
     }
     fn desk_point_caret(&mut self, n: usize, x: i32, y: i32, select: bool) {
         let p = &self.desk.panes[n];
@@ -908,6 +934,12 @@ impl App {
             }
             self.unsaved.config = true;
             self.after(Tick::Save, 300);
+        }
+        // Utility: they may have been there only for that.
+        if end {
+            self.cancel(Tick::DeskHolds);
+            self.desk_presence();
+            self.folders_presence();
         }
     }
     pub fn note_typed(&mut self) {
@@ -1339,7 +1371,13 @@ impl App {
     }
     /// Utility: nobody uses the computer any more, or somebody does again.
     pub fn desk_idle(&mut self, on: bool) {
+        // Where a movement of the mouse is enough, a click after it is one like any other.
+        self.desk.woke = (self.desk.idle && !on && self.st.cfg.desktop.wake_click).then(Instant::now);
         self.desk.idle = on;
+        // Whoever left in the middle of a note has written it.
+        if on && self.st.desk.writing.is_some() {
+            self.set_field(None);
+        }
         self.power_plan();
         self.folders_presence();
         self.mist();
@@ -1730,6 +1768,12 @@ fn in_sight(h: isize, all: &[(isize, glassed::Place)]) -> bool {
     glassed::seen(&all[n].1, &above) > 0.33
 }
 /// Utility: are there folders, and do they leave once nobody uses the computer? As the icons do.
+/// Utility: cards that come only while nobody uses the computer are never written on, and the others not as long as that lasts.
+fn only_to_look(shown: desk::Shown, idle: bool) -> bool {
+    idle || shown == desk::Shown::Idle
+}
+/// Utility: how long the click that wakes the computer may take to arrive at a card.
+const WOKE: Duration = Duration::from_millis(400);
 fn folders_leave(d: &desk::Desktop, idle: bool) -> bool {
     idle && d.icons != desk::Icons::Show && d.on(false).any(|i| i.1.kind == Kind::Folder)
 }
@@ -1871,6 +1915,12 @@ mod tests {
         f(st);
         let after = all(st);
         Kind::ALL.iter().zip(before.iter().zip(&after)).filter(|x| x.1 .0 != x.1 .1).map(|x| *x.0).collect()
+    }
+    #[test]
+    fn nothing_is_written_while_nobody_is_there() {
+        use desk::Shown::*;
+        assert!(only_to_look(Idle, true) && only_to_look(Idle, false), "also not while they fade");
+        assert!(only_to_look(Always, true) && !only_to_look(Always, false));
     }
     #[test]
     fn a_card_is_only_painted_when_it_would_look_different() {

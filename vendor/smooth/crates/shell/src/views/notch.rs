@@ -83,6 +83,10 @@ fn cover(st: &State) -> Option<(&Rc<Bitmap>, Option<Color>)> {
 fn tune(st: &State, c: &Palette) -> Color {
     cover(st).and_then(|k| k.1).filter(|_| st.cfg.look.album_colour).unwrap_or(c.accent)
 }
+/// Utility: do the bars move by themselves? Otherwise somebody listens to what is played.
+pub fn dances(st: &State) -> bool {
+    st.cfg.look.bars == smooth_core::config::Bars::Animated || st.notch.sample.is_some()
+}
 pub fn downloads(st: &State) -> &[Download] {
     st.notch.sample.as_ref().map_or(&st.downloads, |s| &s.downloads)
 }
@@ -224,6 +228,22 @@ struct Item<'a> {
     act: Act,
     /// Utility: its text gets the room it needs.
     wide: bool,
+    /// Utility: another player is there, too, and a click changes to it.
+    other: Option<Act>,
+}
+
+/// Utility: what follows the next of several players. All that shows music follows the same one.
+pub fn next_player(st: &State) -> Option<Act> {
+    track(st).filter(|t| t.sources > 1 && st.notch.sample.is_none()).map(|t| Act::Media(Cmd::Source(t.source.map_or(0, |i| (i + 1) % t.sources))))
+}
+/// Utility: a title in one line, which passes by if it is too long for its place. Only one of them on a page does.
+fn title_line(ui: &mut Ui, text: &str, r: Rect, size: f32) {
+    let c = ui.c.text;
+    if ui.st.cfg.look.marquee && ui.st.look.animations && ui.out.marquee.is_none() && ui.p.measure(text, size, 600) > r.w {
+        ui.out.marquee = Some((r, text.to_string(), Ui::style(size, 600, c, Align::Left)));
+    } else {
+        ui.text(text, r, size, 600, c);
+    }
 }
 
 /// The first, and how many more there are.
@@ -268,7 +288,7 @@ fn download_line(d: &Download) -> String {
 /// `says`: it is being said, not only there.
 fn item<'a>(st: &'a State, c: &Palette, a: Activity, says: bool) -> Option<Item<'a>> {
     let open = Act::Notch(Do::Open(Tab::One(a)));
-    let of = |pic, name: String, line: String| Item { what: a, pic, name, line, word: None, tone: None, sign: Sign::None, join: None, act: open.clone(), wide: false };
+    let of = |pic, name: String, line: String| Item { what: a, pic, name, line, word: None, tone: None, sign: Sign::None, join: None, act: open.clone(), wide: false, other: None };
     Some(match a {
         Activity::Calls | Activity::Volume => return None,
         Activity::Voice => {
@@ -323,7 +343,7 @@ fn item<'a>(st: &'a State, c: &Palette, a: Activity, says: bool) -> Option<Item<
             // Utility: while it is sung, the line says what.
             let artist = super::player::line(st).filter(|_| st.notch.sample.is_none()).map_or(artist, String::from);
             let wide = st.notch.sample.is_none() && super::player::line(st).is_some();
-            Item { sign: Sign::Wave(t.playing), wide, ..of(Pic::Cover, t.title.clone(), artist) }
+            Item { sign: Sign::Wave(t.playing), wide, other: next_player(st), ..of(Pic::Cover, t.title.clone(), artist) }
         }
         Activity::Events => {
             let (start, title, link) = next_event(st)?;
@@ -407,7 +427,8 @@ fn width(sh: &Shared, i: &Item, most: f32) -> f32 {
     // Utility: a line of a song is read to its end.
     let most = if i.wide { most.max(SUNG) } else { most };
     let sign = if matches!(i.sign, Sign::None) { 0.0 } else { NEXT + SIGN };
-    PIC + NEXT + text_width(sh, i, most) + sign + if i.join.is_some() { NEXT + join_width(sh) } else { 0.0 }
+    let other = if i.other.is_some() { NEXT + SIGN } else { 0.0 };
+    PIC + NEXT + text_width(sh, i, most) + sign + other + if i.join.is_some() { NEXT + join_width(sh) } else { 0.0 }
 }
 /// How wide a text may get: alone, next to another, and when something is said.
 fn most(items: usize, says: bool) -> f32 {
@@ -442,6 +463,8 @@ enum Mark<'a> {
     Pause,
     Mic(Mic),
     Word(&'a str),
+    /// Utility: change to another player.
+    Other(&'a Act),
 }
 /// `alone`: nothing else is in the pill, so it also says which program it is.
 fn marks<'a>(i: &'a Item, alone: bool) -> Vec<Mark<'a>> {
@@ -453,6 +476,7 @@ fn marks<'a>(i: &'a Item, alone: bool) -> Vec<Mark<'a>> {
         _ => vec![Mark::Pic],
     };
     v.extend(i.word.as_deref().map(Mark::Word));
+    v.extend(i.other.as_ref().map(Mark::Other));
     v
 }
 fn mark_width(sh: &Shared, i: &Item, m: &Mark) -> f32 {
@@ -463,6 +487,7 @@ fn mark_width(sh: &Shared, i: &Item, m: &Mark) -> f32 {
         Mark::Wave => 20.0,
         Mark::Pause => 11.0,
         Mark::Mic(_) => 19.0,
+        Mark::Other(_) => 16.0,
         Mark::Word(s) => sh.measure(&steady(s), NAME, 600, None).0.max(sh.measure(s, NAME, 600, None).0).ceil() + 1.0,
     }
 }
@@ -509,6 +534,7 @@ fn mark_high(m: &Mark) -> f32 {
         Mark::Wave => 14.0,
         Mark::Pause => 11.0,
         Mark::Mic(_) => 19.0,
+        Mark::Other(_) => 16.0,
         Mark::Word(_) => 15.0,
     }
 }
@@ -590,13 +616,20 @@ fn mark(ui: &mut Ui, i: &Item, m: &Mark, r: Rect, c: &Palette, st: &State) {
         }
         Mark::Wave if st.look.animations => {
             ui.out.wave = Some((r.center(20.0, 14.0), tune(st, c)));
-            ui.out.dance = true;
+            ui.out.dance = dances(ui.st);
         }
         Mark::Wave => still(ui, r.center(20.0, 14.0), tune(st, c)),
         Mark::Pause => ui.p.icon(g::PAUSE, r, 11.0, c.dim),
         Mark::Mic(mic) => super::bar::voice_dot(ui, r.center(19.0, 19.0), *mic),
         Mark::Word(s) => narrow(ui, s, r),
+        Mark::Other(act) => other(ui, r, act),
     }
+}
+/// Utility: the button for another player.
+fn other(ui: &mut Ui, r: Rect, act: &Act) {
+    ui.p.icon(g::CAST, r, 12.5, ui.c.dim);
+    let s = ui.spot(r.center(24.0, 24.0), tr("Another player"), 9.0, act.clone());
+    s.tip = Some(tr("Another player").into());
 }
 
 fn icons(ui: &mut Ui, items: &[Item]) {
@@ -639,12 +672,13 @@ fn icons(ui: &mut Ui, items: &[Item]) {
                 }
                 Mark::Wave if st.look.animations => {
                     ui.out.wave = Some((r.center(20.0, 14.0), tune(st, &c)));
-                    ui.out.dance = true;
+                    ui.out.dance = dances(ui.st);
                 }
                 Mark::Wave => still(ui, r.center(20.0, 14.0), tune(st, &c)),
                 Mark::Pause => ui.p.icon(g::PAUSE, r, 11.0, c.dim),
                 Mark::Mic(mic) => super::bar::voice_dot(ui, r, mic),
                 Mark::Word(s) => ui.center(s, rect(x, -0.5, w, h), NAME, 600, c.text),
+                Mark::Other(act) => other(ui, r, act),
             }
             x += w + CLOSE;
         }
@@ -679,14 +713,26 @@ fn at_rest(st: &State) -> String {
 }
 /// How high the bubbles beside this are.
 pub fn beside(st: &State, f: &Face) -> f32 {
+    st.cfg.notch.small_scale()
+        * match f {
+            _ if upright(st) => core::UPRIGHT,
+            Face::Pill | Face::Moment => HIGH,
+            _ => st.cfg.notch.small.high(),
+        }
+}
+/// Utility: what is small has a size of its own. It is painted as ever, and then larger or smaller than the rest.
+fn zoom(st: &State, f: &Face) -> f32 {
     match f {
-        _ if upright(st) => core::UPRIGHT,
-        Face::Pill | Face::Moment => HIGH,
-        _ => st.cfg.notch.small.high(),
+        Face::Open(_) | Face::Grown | Face::Ringing => 1.0,
+        _ => st.cfg.notch.small_scale(),
     }
 }
 
 pub fn size(st: &State, sh: &Shared, f: &Face) -> (f32, f32) {
+    let ((w, h), k) = (plain_size(st, sh, f), zoom(st, f));
+    if k == 1.0 { (w, h) } else { ((w * k).ceil(), (h * k).round()) }
+}
+fn plain_size(st: &State, sh: &Shared, f: &Face) -> (f32, f32) {
     let c = palette(st);
     match f {
         Face::Rest if upright(st) => (core::UPRIGHT, 2.0 * TOP + stacked(&st.clock(minutes(st.now))).len() as f32 * 17.0),
@@ -736,7 +782,11 @@ const SONG: f32 = 366.0;
 const DAY_TALL: f32 = 240.0;
 
 /// Of its lower corners.
-pub fn radius(f: &Face) -> f32 {
+pub fn radius(st: &State, f: &Face) -> f32 {
+    zoom(st, f) * round(f)
+}
+/// The same in its usual size.
+pub fn round(f: &Face) -> f32 {
     match f {
         Face::Rest => 12.0,
         Face::Pill | Face::Icons | Face::Bubble(_) => core::ROUND,
@@ -882,7 +932,7 @@ fn one(ui: &mut Ui, i: &Item, x: f32, w: f32, h: f32) {
             match sign {
                 Sign::Wave(true) if ui.st.look.animations => {
                     ui.out.wave = Some((r.center(23.0, 16.0), tune(ui.st, &c)));
-                    ui.out.dance = true;
+                    ui.out.dance = dances(ui.st);
                 }
                 Sign::Wave(_) => still(ui, r.center(23.0, 16.0), tune(ui.st, &c)),
                 Sign::Ring(p, col) => gauge(ui, r, *p, *col),
@@ -900,6 +950,11 @@ fn one(ui: &mut Ui, i: &Item, x: f32, w: f32, h: f32) {
             }
         }
     }
+    if let Some(act) = &i.other {
+        let r = a.cut_right(SIGN).center(SIGN, SIGN);
+        a.cut_right(NEXT);
+        other(ui, r, act);
+    }
     if let Some(url) = &i.join {
         let w = join_width(ui.p.shared());
         let r = a.cut_right(w).center(w, 24.0);
@@ -914,7 +969,12 @@ fn one(ui: &mut Ui, i: &Item, x: f32, w: f32, h: f32) {
     if i.line.is_empty() {
         ui.text(&i.name, a, NAME, 600, c.text);
     } else {
-        ui.text(&i.name, rect(t.x, t.y, t.w, 17.0), NAME, 600, c.text);
+        let r = rect(t.x, t.y, t.w, 17.0);
+        if i.what == Activity::Music {
+            title_line(ui, &i.name, r, NAME);
+        } else {
+            ui.text(&i.name, r, NAME, 600, c.text);
+        }
         let r = rect(t.x, t.y + 16.0, t.w, 15.0);
         if i.wide {
             super::player::small(ui, r, LINE, i.tone.unwrap_or(c.dim));
@@ -980,6 +1040,20 @@ fn volume(ui: &mut Ui) {
 }
 
 pub fn draw(ui: &mut Ui, f: &Face) {
+    let (st, ctx, a, k) = (ui.st, ui.ctx, ui.p.area(), zoom(ui.st, f));
+    if k == 1.0 {
+        return paint(ui, f);
+    }
+    let (out, colours, live) = (&mut ui.out, ui.c, ui.live);
+    ui.p.zoomed(a, k, |p| {
+        let mut ui = Ui::new(p, st, ctx);
+        (ui.c, ui.live) = (colours, live);
+        paint(&mut ui, f);
+        *out = ui.out;
+    });
+    out.grow(k);
+}
+fn paint(ui: &mut Ui, f: &Face) {
     let (st, c) = (ui.st, ui.c);
     match f {
         Face::Rest if upright(st) => {
@@ -1172,7 +1246,12 @@ fn music(ui: &mut Ui, mut a: Rect) {
     if !t.app.is_empty() {
         ui.picture(&IconRef::App(t.app.clone()), rect(q.right() - w, q.y + 1.0, w, w));
     }
-    ui.text(&t.title, rect(q.x, q.y - 1.0, q.w - w - 6.0, 19.0), 14.0, 600, c.text);
+    let mut beside = w + 6.0;
+    if let Some(act) = next_player(st) {
+        other(ui, rect(q.right() - w - 26.0, q.y + 1.0, w, w), &act);
+        beside += 26.0;
+    }
+    title_line(ui, &t.title, rect(q.x, q.y - 1.0, q.w - beside, 19.0), 14.0);
     ui.text(artist, rect(q.x, q.y + 17.0, q.w, 16.0), 12.0, 400, c.dim);
     loud(ui, q.cut_bottom(LOUD), &t.app.clone(), tint);
     let mut keys = q.cut_bottom(32.0);
@@ -1256,7 +1335,10 @@ fn music_tall(ui: &mut Ui, mut a: Rect) {
     }
     names.cut_right(5.0);
     let artist = if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist };
-    ui.text(&t.title, rect(names.x, names.y, names.w, 19.0), 14.0, 600, c.text);
+    if let Some(act) = next_player(st) {
+        other(ui, names.cut_right(27.0).center(26.0, 26.0), &act);
+    }
+    title_line(ui, &t.title, rect(names.x, names.y, names.w, 19.0), 14.0);
     ui.text(artist, rect(names.x, names.y + 18.0, names.w, 17.0), 12.0, 400, c.dim);
     a.cut_top(5.0);
     let hit = a.cut_top(14.0);
@@ -1721,8 +1803,17 @@ pub fn facts(st: &State, f: &Face) -> String {
     let now = Instant::now();
     let c = palette(st);
     let mut out = format!("{f:?}|{:?}|{:?}|{}|", st.notch.places, (st.pal, st.cfg.notch.look, st.look.animations), smooth_core::i18n::language_code());
+    out += &format!("{:?}|", (st.cfg.notch.small_size, st.cfg.look.marquee, dances(st)));
+    // Utility: which of several players it is, for the button to the next one.
+    let player = track(st).map(|t| (t.source, t.sources));
+    if matches!(f, Face::Open(_) | Face::Grown) {
+        out += &format!("{player:?}|");
+    }
     let mut line = |a: Activity, says: bool| {
         if let Some(i) = item(st, &c, a, says) {
+            if i.other.is_some() {
+                out += &format!("{player:?}");
+            }
             let sign = match &i.sign {
                 Sign::None => String::new(),
                 Sign::Wave(on) => format!("w{on}"),

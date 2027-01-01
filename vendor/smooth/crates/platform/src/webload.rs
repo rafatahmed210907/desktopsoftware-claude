@@ -11,6 +11,47 @@ pub struct Noted {
     pub target: Option<String>,
 }
 
+/// Utility: where a browser that was added by hand keeps its notes.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Home {
+    Chromium(PathBuf),
+    /// The folder with the profiles.
+    Firefox(PathBuf),
+}
+impl Home {
+    /// `None`: this program has no notes that can be read, so nobody could say how far it is.
+    pub fn of(exe: &str) -> Option<Home> {
+        let var = |name| std::env::var_os(name).map(PathBuf::from);
+        let (local, roaming) = (var("LOCALAPPDATA")?, var("APPDATA")?);
+        let roots: Vec<PathBuf> = ["ProgramW6432", "ProgramFiles", "ProgramFiles(x86)"].into_iter().filter_map(var).chain([local.join("Programs"), local.clone()]).collect();
+        Home::find(Path::new(exe), &roots, &local, &roaming)
+    }
+    fn find(exe: &Path, roots: &[PathBuf], local: &Path, roaming: &Path) -> Option<Home> {
+        let folder = exe.parent()?;
+        let mut homes = vec![];
+        // `Vivaldi\Application\vivaldi.exe`, for everybody or for one, has `Vivaldi\User Data`.
+        if let Some(whole) = folder.ancestors().find(|f| f.file_name().is_some_and(|n| n.eq_ignore_ascii_case("Application"))).and_then(Path::parent) {
+            homes.push(whole.join("User Data"));
+            homes.extend(roots.iter().filter_map(|r| whole.strip_prefix(r).ok()).filter(|r| r.components().next().is_some()).map(|r| local.join(r).join("User Data")));
+        }
+        // `Opera GX\opera.exe` has `Opera GX Stable`.
+        let names: Vec<&str> = folder.ancestors().take(2).filter_map(|f| f.file_name()?.to_str()).collect();
+        homes.extend(names.iter().filter(|n| n.starts_with("Opera")).map(|n| roaming.join("Opera Software").join(format!("{n} Stable"))));
+        if let Some(home) = homes.into_iter().find(|h| h.join("Local State").is_file()) {
+            return Some(Home::Chromium(home));
+        }
+        let own = exe.file_stem()?.to_str()?;
+        let all = std::iter::once(own).chain(names.first().copied()).map(|n| roaming.join(n).join("Profiles"));
+        all.into_iter().find(|p| folders(p).next().is_some()).map(Home::Firefox)
+    }
+    pub fn find_in(&self, from: &'static str, file: &str) -> Option<Noted> {
+        match self {
+            Home::Chromium(home) => in_home(home, file).map(|(total, target)| Noted { from, total, target }),
+            Home::Firefox(profiles) => folders(profiles).find_map(|p| fox(&read(&p.join("downloads.json"))?, file)).map(|n| Noted { from, ..n }),
+        }
+    }
+}
+
 /// More than this is no such note.
 const MOST: u64 = 24 << 20;
 
@@ -140,6 +181,30 @@ mod tests {
         [&b"http://127.0.0.1/PPP"[..], &[0x50], total, &field(11, b"application/octet-stream"), &field(12, b"application/zip"), &field(13, &text(now)), &field(14, &text(then)), &[0xC0, 1, 7]].concat()
     }
 
+    #[test]
+    fn a_browser_somebody_added_has_its_notes_somewhere() {
+        let base = std::env::temp_dir().join(format!("smooth-own-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let (local, roaming, programs) = (base.join("Local"), base.join("Roaming"), base.join("Program Files"));
+        for home in [local.join(r"Vivaldi\User Data"), local.join(r"Maker\Browser\User Data"), roaming.join(r"Opera Software\Opera GX Stable"), base.join(r"Stick\User Data")] {
+            std::fs::create_dir_all(&home).unwrap();
+            std::fs::write(home.join("Local State"), "{}").unwrap();
+        }
+        std::fs::create_dir_all(roaming.join(r"librewolf\Profiles\x.default")).unwrap();
+        let roots = [programs.clone(), local.join("Programs"), local.clone()];
+        let of = |exe: PathBuf| Home::find(&exe, &roots, &local, &roaming);
+        let chromium = |p: PathBuf| Some(Home::Chromium(p));
+        assert_eq!(of(local.join(r"Vivaldi\Application\vivaldi.exe")), chromium(local.join(r"Vivaldi\User Data")));
+        assert_eq!(of(programs.join(r"Maker\Browser\Application\b.exe")), chromium(local.join(r"Maker\Browser\User Data")));
+        assert_eq!(of(base.join(r"Stick\Application\b.exe")), chromium(base.join(r"Stick\User Data")));
+        assert_eq!(of(local.join(r"Programs\Opera GX\opera.exe")), chromium(roaming.join(r"Opera Software\Opera GX Stable")));
+        assert_eq!(of(programs.join(r"LibreWolf\librewolf.exe")), Some(Home::Firefox(roaming.join(r"librewolf\Profiles"))));
+        // Programs that keep no such notes.
+        for other in [local.join(r"Discord\app-1.0\Discord.exe"), programs.join(r"7-Zip\7zFM.exe"), programs.join(r"Else\Application\e.exe"), PathBuf::from("x.exe")] {
+            assert_eq!(of(other.clone()), None, "{other:?}");
+        }
+        let _ = std::fs::remove_dir_all(base);
+    }
     #[test]
     fn the_size_of_a_running_download_of_chromium() {
         let log = [entry(&[0x80, 0x80, 0x80, 0x0C], r"C:\Users\Ada\Downloads\Unconfirmed 12.crdownload", r"C:\Users\Ada\Downloads\film.mkv"), entry(&[0x90, 3], r"D:\a.zip.crdownload", r"D:\a.zip"), entry(&[0xA0, 3], r"D:\a.zip.crdownload", r"D:\a.zip")].concat();

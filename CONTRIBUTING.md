@@ -33,7 +33,7 @@ administrator rights. If you add a page or a tool, think of both: [docs/microsof
 
 ## Which branch
 
-Work for the next version comes together on a branch named after it, now `1.6.4`. Start from there, and
+Work for the next version comes together on a branch named after it, now `1.6.5`. Start from there, and
 open your pull request against it, not against `main`. When a version is ready, the maintainer merges its
 branch into `main` with a merge commit, so your commits keep your name. Releases are only made from `main`.
 

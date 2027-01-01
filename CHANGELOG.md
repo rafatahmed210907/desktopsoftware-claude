@@ -6,6 +6,49 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Motion island**, asked for by RrfKey:
+  - *Out of the way of the pointer*: the small pill goes while the pointer is on it, so that you can click what is under it.
+  - The small pill and what opens from it each have a size of their own.
+  - Long titles pass by instead of being cut.
+  - With several players, a button changes to the next one: in the island, in its pill and in the pill on the bar.
+- **Music bars**: they follow what you hear, or move by themselves without anybody listening. Asked for by RrfKey.
+- **The download ring for other browsers**, such as Vivaldi or LibreWolf. Choose the program, and the app checks whether it can read its
+  progress. The line under an icon is gone while there is a ring around it. Asked for by RrfKey.
+
+### Changed
+
+- *Hide when idle* for the keyboard overlay and the statistics is in one place now, with the rest of idle mode under Widgets, Desktop.
+
+### Fixed
+
+- **The processor in the Task Manager of the widgets and on the dashboard is the same as in Windows now.** On some PCs it said 70 to 80 % with
+  nothing running: it was told from the idle time in cycles, which those processors do not count while they sleep. Found by renzherebro.
+- **The memory panel of the widgets said that the widgets take 3 to 6 GB.** They never did: what you started from the bar and runs without a window,
+  such as Steam or a browser in the background, was counted as ours. Now each program is counted for itself. Found by divenolabs and MHammad24.
+- **Wi-Fi and Bluetooth in quick settings did nothing** where *Radio control* is off in the privacy settings of Windows. Windows says no
+  without an error there. Now you are told, and the right page opens. Found by MonibAitAli.
+- **Night light switches right from quick settings** and shows whether it is on. Before, it opened the settings of Windows, as the edition from the
+  Microsoft Store still does. Found by VaishnaV1010.
+- **The cards for an idle PC could stay on the desktop** after a click on the note. In idle mode nothing can be written or changed any more: a
+  click only wakes the PC.
+- **Panels and the settings of the widgets keep their size** when a full bar gets smaller to fit. Before, all of it became small.
+- **The shadow of the bar is even**: no bright boxes between the widgets, no line below them, and it follows each shape. Found by RrfKey.
+- **The whole row is in the middle** with *Keep the apps in the middle* and *Widgets at the edges* off, with the button for the desktop in it and the
+  same gap everywhere. Found by RrfKey.
+- **Discord: "deafened" turned into "muted" by itself** after a moment, and a call could be muted again when another program began to record. Found by
+  SadmanHadi.
+- **A shortcut that leads nowhere for a moment**, as while a browser updates itself, gets the icon of its window on the bar instead of an empty page.
+  Found by NilanjanChowdhury16.
+- Large pictures the widgets have shown are let go sooner.
+
+### Security
+
+- Stricter checks where the app puts things back or cleans up while it runs as administrator. Backups of drivers and firewall rules are in
+  `C:\ProgramData\Windows All-in-One Utility` now, where only administrators can change them. Older ones are brought over.
+- Newer versions of the packages that Dependabot named. None of those problems could be used against the app.
+
 ## [1.6.4] - 2027-01-01
 
 Your wishes and bug reports of the first day with 1.6.3. Thank you all for writing them down so well.

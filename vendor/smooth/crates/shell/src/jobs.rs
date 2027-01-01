@@ -43,6 +43,8 @@ pub enum Msg {
     Downloads(os::downloads::Report),
     Steam(Option<os::steam::Steam>),
     Games(Vec<os::steam::Game>),
+    /// Utility: whether the night light is on, and whether that can be switched here.
+    Night(Option<bool>),
     /// Utility: somebody calls, or no longer.
     Ringing(Option<os::calls::Ringing>),
     /// Utility: what the screens show, and how many are connected.

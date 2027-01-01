@@ -39,6 +39,8 @@ pub mod makers;
 pub mod media;
 mod mouse_names;
 pub mod net;
+/// Utility: the night light of Windows.
+pub mod nightlight;
 pub mod notify;
 pub mod package;
 pub mod power;

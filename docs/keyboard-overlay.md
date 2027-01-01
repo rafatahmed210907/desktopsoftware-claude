@@ -127,7 +127,8 @@ The state of a lock key is told only for a lock key that is shown.
 
 ## Hidden while nobody is there
 
-`hideIdle`, for the keys and for the statistics each: they fade out after the idle time of the widgets
+`hideIdle`, for the keys and for the statistics each. Both switches are with the rest of idle mode, under Widgets,
+Desktop, since 1.6.5. They fade out after the idle time of the widgets
 (`desktopIconsAfter`) and are back within a tenth of a second. The thread of `crates/app/src/idle.rs` exists only
 while something is on the screen that wants this, and tells the overlay.
 

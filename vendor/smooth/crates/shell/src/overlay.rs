@@ -334,22 +334,31 @@ pub fn beside(strip: Color, pal: &smooth_core::color::Palette) -> Color {
     }
 }
 
-/// Utility: how many pixels are free to the left and to the right of an island, where that is less than `reach`.
+/// Utility: how far the shadow of an island goes to the left and to the right, in pixels, where that is less than `reach`: half of
+/// what is free beside it. The other half belongs to its neighbour, or both would lie there and make a box of it: issue 54.
 fn room(places: &[(Island, Rect)], i: Island, scale: f32, reach: f32) -> (Option<f32>, Option<f32>) {
     let Some((_, own)) = places.iter().find(|p| p.0 == i) else { return (None, None) };
-    let near = |gaps: &mut dyn Iterator<Item = f32>| gaps.filter(|g| *g >= 0.0).map(|g| g * scale).filter(|g| *g < reach).reduce(f32::min);
+    let near = |gaps: &mut dyn Iterator<Item = f32>| gaps.filter(|g| *g >= 0.0).map(|g| g * scale).filter(|g| *g < reach).reduce(f32::min).map(|g| g / 2.0);
     let others = || places.iter().filter(|p| p.0 != i).map(|p| p.1);
     (near(&mut others().map(|o| own.x - o.right())), near(&mut others().map(|o| o.x - own.right())))
 }
 
 /// Pixels for a unit of the interface.
 pub fn scale_of(st: &State, m: &Monitor) -> f32 {
-    let scale = m.scale * st.cfg.general.size.factor();
+    m.scale * st.cfg.general.size.factor()
+}
+/// Utility: how much smaller the islands have to be to fit on all of these screens. What opens from them, and all else, keeps its
+/// size: a settings window that gets small with every widget more on the bar is only harder to read.
+pub fn fit_of(st: &State, screens: &[Monitor]) -> f32 {
     let bar = &st.cfg.bar;
+    if !bar.shrink {
+        return 1.0;
+    }
     // Without Steam there is no island for it.
     let order: Vec<Island> = bar.order.iter().copied().filter(|i| (*i != Island::Steam || st.steam.is_some()) && !bar.hides(*i)).collect();
-    // Utility: a full bar takes everything down with it, or the panels would not match what they grow out of.
-    scale * if bar.shrink { smooth_core::layout::bar_fit(&order, &smooth_core::layout::widths(bar.tray_room(), &bar.forms), bar.apps_in_middle, m.w as f32 / scale, &|a, b| bar.together(a, b)) } else { 1.0 }
+    let wide = smooth_core::layout::widths(bar.tray_room(), &bar.forms, 1.0);
+    let one = |m: &Monitor| smooth_core::layout::bar_fit(&order, &wide, bar.apps_in_middle, m.w as f32 / scale_of(st, m), &|a, b| bar.together(a, b));
+    screens.iter().map(one).fold(1.0, f32::min)
 }
 
 /// Utility: the glass behind the sections of one group, and the outline around the open one.
@@ -1712,8 +1721,8 @@ mod tests {
     fn a_shadow_ends_at_the_next_island() {
         let at = |x, w| rect(x, 0.0, w, 40.0);
         let p = [(Island::Apps, at(100.0, 50.0)), (Island::Pill, at(0.0, 92.0)), (Island::Status, at(400.0, 50.0))];
-        assert_eq!(room(&p, Island::Apps, 1.5, 51.0), (Some(12.0), None));
-        assert_eq!(room(&p, Island::Pill, 1.5, 51.0), (None, Some(12.0)));
+        assert_eq!(room(&p, Island::Apps, 1.5, 51.0), (Some(6.0), None));
+        assert_eq!(room(&p, Island::Pill, 1.5, 51.0), (None, Some(6.0)));
         assert_eq!(room(&p, Island::Status, 1.5, 51.0), (None, None));
         assert_eq!(room(&p, Island::Disk, 1.5, 51.0), (None, None));
     }
@@ -1928,6 +1937,49 @@ mod tests {
             assert!(after - before < 4.0, "something stays: {before:.1} -> {after:.1} MB");
             change(&mut o, &[], 900);
             assert!((shape(&o, Island::Apps).rect.w - plain.rect.w).abs() < 0.5, "and back again");
+        });
+    }
+
+    /// Utility: issue 54. The shadow follows each island and goes over into that of its neighbour: no box between them, no bright
+    /// line below them.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn the_shadow_of_the_bar_is_even() {
+        crate::hidden::there(w!("SmoothShadowTest"), || {
+            use crate::hidden;
+            let gfx = Gfx::new().unwrap();
+            let mut st = crate::render::demo(true, None, None);
+            st.cfg.bar.shelf = smooth_core::config::Shelf::Never;
+            st.cfg.look.shadow_strength = 1.5;
+            st.cfg.bar.order = vec![Island::Memory, Island::Find, Island::Apps, Island::Status];
+            let (m, motion, none) = (hidden::screen(), Motion::default(), Shown::default());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            // As over a light window.
+            let sheet = gfx.compositor.CreateSpriteVisual().unwrap();
+            sheet.SetBrush(&gfx.compositor.CreateColorBrushWithColor(windows::UI::Color { A: 255, R: 200, G: 200, B: 200 }).unwrap()).unwrap();
+            sheet.SetSize(windows_numerics::Vector2 { X: m.w as f32, Y: m.h as f32 }).unwrap();
+            o.under.Children().unwrap().InsertAtBottom(&sheet).unwrap();
+            o.refresh(&st, motion, &none, crate::views::topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(1200), |now| o.tick(now));
+            let (w, h, px) = hidden::shown(o.show);
+            let grey = |x: i32, y: i32| px[((y * w + x) * 4 + 1) as usize] as i32;
+            let all: Vec<Rect> = [Island::Memory, Island::Find, Island::Apps, Island::Status].iter().map(|i| o.surface(Slot::Bar(*i)).unwrap().glass.target().rect).collect();
+            let (top, bottom) = (all[0].y as i32, all[0].bottom() as i32);
+            if let Some(folder) = std::env::var_os("SMOOTH_PICTURES") {
+                let (x, y, pw, ph) = (all[0].x as i32 - 50, top - 45, 460, (h - top + 45).min(h));
+                let mut part: Vec<u8> = (y..y + ph).flat_map(|r| px[((r * w + x) * 4) as usize..((r * w + x + pw) * 4) as usize].to_vec()).collect();
+                part.as_chunks_mut::<4>().0.iter_mut().for_each(|p| p[3] = 255);
+                let _ = smooth_platform::image::save_png(&std::path::Path::new(&folder).join("shadow.png"), &smooth_platform::image::Pixels { w: pw as u32, h: ph as u32, bgra: part });
+            }
+            // Above and below the row, from the middle of the first island to that of the last.
+            let (from, to) = (all[0].cx() as i32, all[3].cx() as i32);
+            let steps = |y: i32| (from..to).map(|x| (grey(x + 1, y) - grey(x, y)).abs()).max().unwrap();
+            let (above, below) = (steps(top - 4), steps(bottom + 4));
+            // Right below an island it is darkest.
+            let down: Vec<i32> = (1..(h - bottom).min(14)).map(|d| grey(all[2].cx() as i32, bottom + d)).collect();
+            println!("the largest step above {above}, below {below}; downwards {down:?}");
+            assert!(above <= 6 && below <= 6, "a hard edge in the shadow: {above} {below}");
+            assert!(down.windows(2).all(|d| d[1] >= d[0] - 1), "a bright line below the glass: {down:?}");
         });
     }
 

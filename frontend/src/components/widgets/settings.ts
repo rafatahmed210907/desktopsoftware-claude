@@ -18,7 +18,7 @@ type KeysOf<V> = { [K in OptionKey]: WidgetOptions[K] extends V ? K : never }[Op
 /** Controls that are more than a switch, a choice or a slider (SettingControl.tsx). */
 export type OwnControl =
   | 'idleOverlays' | 'accent' | 'barColour' | 'startIcon' | 'idleLyrics' | 'language' | 'name' | 'font' | 'github' | 'town' | 'calendars' | 'aiSources' | 'hiddenApps' | 'muted'
-  | 'gauges' | 'barSides' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'autostart' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
+  | 'gauges' | 'barSides' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'downloadsOwn' | 'autostart' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
 
 export type Control =
   | { kind: 'toggle'; key: KeysOf<boolean> }
@@ -121,6 +121,7 @@ export const SETTING_PAGES: SettingPage[] = [
         title: 'Downloads', hint: 'The ring works by itself. The rest is for the Downloads widget, while it is on the bar.',
         settings: [
           toggle('downloadsRing', 'Download ring around your browser', { hint: 'Its icon on the bar gets a ring that fills with the download, then says 100%. For Edge, Chrome, Brave, Opera and Firefox, with files in your Downloads folder. The size is read from the browser’s list of running downloads, never from your history.', words: 'progress circle percent edge chrome firefox brave opera file' }),
+          own('downloadsOwn', ['downloadsOwn'], 'Ring around other browsers', { wide: true, words: 'progress circle percent vivaldi opera gx librewolf zen waterfox thorium custom program exe add' }),
           toggle('downloadsTell', 'Say when a download is ready', { words: 'finished done notification game steam' }),
           own('downloadSources', ['downloadSources'], 'Where to look', { wide: true, words: 'downloads steam epic ea ubisoft battle.net gog microsoft store xbox browser edge chrome firefox game' }),
         ],
@@ -137,7 +138,7 @@ export const SETTING_PAGES: SettingPage[] = [
             hint: 'Maximised windows end where it begins.', words: 'maximised windows reserve overlap',
             needs: { ok: ({ hide }) => hide === 'never', text: 'Only for a bar that never hides.', fix: { label: 'Never hide it', patch: { hide: 'never' } } },
           }),
-          toggle('appsInMiddle', 'Keep the apps in the middle', { hint: 'Always in the middle of the screen. When one side is full, the widgets at its end move to the other side.', words: 'centre center align balance taskbar icons' }),
+          toggle('appsInMiddle', 'Keep the apps in the middle', { hint: 'Always in the middle of the screen. When one side is full, the widgets at its end move to the other side. Off: everything stands in the middle as one row.', words: 'whole row centre center align balance taskbar icons' }),
           toggle('atEdges', 'Widgets at the edges', { hint: 'The apps and the greeting stay in the middle. The other widgets move to the left and the right edge, like on the Windows taskbar.', words: 'snap left right corner spread taskbar islands side' }),
           own('barSides', ['barSides'], 'Left, middle or right', { wide: true, hint: 'Where each widget stands. Without a choice it stays on the side it has now.', words: 'position align left right corner start menu apps taskbar move side', needs: { ok: ({ atEdges }) => atEdges, text: 'Switch on Widgets at the edges first.', fix: { label: 'Switch on', patch: { atEdges: true } } } }),
         ],
@@ -257,6 +258,9 @@ export const SETTING_PAGES: SettingPage[] = [
           choose('motion', 'Style', [['springy', 'Springy'], ['calm', 'Calm']], { words: 'movement animation bounce' }),
           choose('speed', 'Speed', [['relaxed', 'Relaxed'], ['normal', 'Normal'], ['snappy', 'Snappy']], { words: 'movement animation fast slow' }),
           toggle('scrollTitles', 'Scroll long titles', { words: 'marquee song' }),
+          choose('musicBars', 'Music bars', [['sound', 'By the sound'], ['animated', 'By themselves']], {
+            hints: { sound: 'They follow what you hear. Only how loud it is gets used, and nothing is recorded.', animated: 'They move like in a music app, and nobody listens. That takes a little less of your processor.' }, words: 'realtime audio visualizer equalizer spectrum animation wave',
+          }),
         ],
       },
     ],
@@ -383,6 +387,7 @@ export const SETTING_PAGES: SettingPage[] = [
           slide('notchSeconds', 'How long it stays', [3, 60, 1], 'seconds', { hint: 'For news, and when it says something, such as a message. Another song is said for five seconds at most.', words: 'motion island seconds duration timeout hide after', needs: NOTCH }),
           choose('notchScreens', 'Screens with the island', [['main', 'Main screen'], ['active', 'Screen in use'], ['every', 'Every screen']], { words: 'motion island monitor display', needs: NOTCH }),
           toggle('notchHover', 'Come down for the pointer', { hint: 'Rest the pointer at the edge, where the island is, for a moment. It shows what goes on, your music, or the day.', words: 'motion island hover mouse edge', needs: NOTCH }),
+          toggle('notchAvoid', 'Out of the way of the pointer', { hint: 'The small pill goes while the pointer is on it, so you can click what is under it, and comes back afterwards. To open it, rest the pointer at the edge.', words: 'motion island hide cover avoid mouse tabs', needs: NOTCH }),
           toggle('notchGames', 'Calls over full screen', { hint: 'Games and videos have the screen to themselves. With this on, incoming calls still show.', words: 'motion island fullscreen game video', needs: NOTCH }),
         ],
       },
@@ -397,7 +402,8 @@ export const SETTING_PAGES: SettingPage[] = [
             words: 'motion island small compact tiny shrink minimal title names text', needs: NOTCH,
           }),
           choose('notchLook', 'Background of the island', [['black', 'Black'], ['glass', 'Glass']], { hints: { black: 'Black, like the edge of the screen.', glass: 'The same glass as the bar and its panels.' }, words: 'motion island colour transparent', needs: NOTCH }),
-          slide('notchSize', 'Size of the motion island', [0.8, 1.4, 0.05], 'percent', { words: 'bigger smaller scale', needs: NOTCH }),
+          slide('notchSmallSize', 'Size of the small pill', [0.8, 1.4, 0.05], 'percent', { words: 'motion island bigger smaller scale compact', needs: NOTCH }),
+          slide('notchSize', 'Size of what opens from it', [0.8, 1.4, 0.05], 'percent', { words: 'motion island bigger smaller scale card', needs: NOTCH }),
         ],
       },
     ],

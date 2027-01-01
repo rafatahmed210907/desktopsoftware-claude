@@ -619,7 +619,7 @@ impl Page {
             Some((r, c)) => {
                 let r = px(r, k);
                 match &mut self.wave {
-                    Some((at, col, w)) if *at == r => {
+                    Some((at, col, w)) if *at == r && w.dances() == self.out.dance => {
                         if *col != c {
                             *col = c;
                             w.color(cx.gfx, c)?;

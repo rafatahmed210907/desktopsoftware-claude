@@ -11,6 +11,8 @@ use core_model::QuarantineEntry;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::moving::{delete_file, move_file, real_folder};
+
 /// Days a quarantined file is kept before it can be purged.
 pub const RETENTION_DAYS: i64 = 30;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -43,10 +45,10 @@ impl Quarantine {
 
     /// Moves `source` into quarantine. Returns the entry describing it.
     pub fn stash(&self, source: &Path, now_ms: i64) -> Result<QuarantineEntry, QuarantineError> {
-        let files = self.root.join("files");
-        let manifests = self.root.join("manifests");
-        std::fs::create_dir_all(&files)?;
-        std::fs::create_dir_all(&manifests)?;
+        std::fs::create_dir_all(self.root.join("files"))?;
+        std::fs::create_dir_all(self.root.join("manifests"))?;
+        let files = self.folder("files")?;
+        self.folder("manifests")?;
 
         let size = std::fs::metadata(source)?.len();
         // One clean has one time; the path tells its files apart. Not what is in
@@ -87,10 +89,16 @@ impl Quarantine {
 
     /// Restores a quarantined file to its original location. If there is a file
     /// of that name again, both stay: the entry says where the old one went.
-    pub fn restore(&self, id: &str) -> Result<QuarantineEntry, QuarantineError> {
+    /// Any program of the user can change the note, so a file gets only into one
+    /// of `folders`: see [`crate::restorable`].
+    pub fn restore(
+        &self,
+        id: &str,
+        folders: &[PathBuf],
+    ) -> Result<QuarantineEntry, QuarantineError> {
         let mut manifest = self.read_manifest(id)?;
         let stored = self.stored(&manifest)?;
-        let original = free_path(PathBuf::from(&manifest.entry.original_path));
+        let original = free_path(original(&manifest.entry.original_path, folders)?);
         if let Some(parent) = original.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -132,18 +140,17 @@ impl Quarantine {
     /// Deletes stored files without a manifest, which versions before 1.5.3
     /// left when a file in use couldn't be moved. `due` gets the time in the name.
     fn sweep(&self, due: impl Fn(i64) -> bool) {
-        for item in std::fs::read_dir(self.root.join("files"))
-            .into_iter()
-            .flatten()
-            .flatten()
-        {
+        let Ok(files) = self.folder("files") else {
+            return;
+        };
+        for item in std::fs::read_dir(&files).into_iter().flatten().flatten() {
             let name = item.file_name().to_string_lossy().to_string();
             let Some(id) = name.strip_suffix(".bin") else {
                 continue;
             };
             let time = id.split('-').next().and_then(|time| time.parse().ok());
             if time.is_some_and(&due) && !self.manifest_path(id).exists() {
-                let _ = std::fs::remove_file(item.path());
+                let _ = delete_file(&files.join(item.file_name()));
             }
         }
     }
@@ -151,7 +158,7 @@ impl Quarantine {
     /// Permanently deletes one entry. Returns it for the audit trail.
     pub fn delete_entry(&self, id: &str) -> Result<QuarantineEntry, QuarantineError> {
         let manifest = self.read_manifest(id)?;
-        match std::fs::remove_file(self.stored(&manifest)?) {
+        match delete_file(&self.stored(&manifest)?) {
             // It stays listed while it takes up space.
             Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error.into()),
             _ => {}
@@ -187,7 +194,14 @@ impl Quarantine {
             )
             .into());
         }
-        Ok(self.root.join("files").join(name))
+        Ok(self.folder("files")?.join(name))
+    }
+
+    /// One of our two folders, unless somebody has put a way to another one in
+    /// its place.
+    fn folder(&self, name: &str) -> Result<PathBuf, QuarantineError> {
+        real_folder(&self.root)?;
+        Ok(real_folder(&self.root.join(name))?)
     }
 
     fn manifest_path(&self, id: &str) -> PathBuf {
@@ -195,24 +209,37 @@ impl Quarantine {
     }
 
     fn read_manifest(&self, id: &str) -> Result<Manifest, QuarantineError> {
+        // It can come from a note as well, and is a part of a path.
+        let plain = |letter: char| letter.is_ascii_alphanumeric() || letter == '-';
+        if id.is_empty() || !id.chars().all(plain) {
+            return Err(QuarantineError::Unknown(id.to_owned()));
+        }
+        if self.root.join("manifests").exists() {
+            self.folder("manifests")?;
+        }
         let bytes = std::fs::read(self.manifest_path(id))
             .map_err(|_| QuarantineError::Unknown(id.to_owned()))?;
         Ok(serde_json::from_slice(&bytes)?)
     }
 }
 
-/// Moves a file, to another drive by copying it. A file in use stays where it
-/// is, without a second copy that takes up space.
-fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
-    match std::fs::rename(from, to) {
-        Err(error) if error.kind() == std::io::ErrorKind::CrossesDevices => {
-            std::fs::copy(from, to)?;
-            std::fs::remove_file(from).inspect_err(|_| {
-                let _ = std::fs::remove_file(to);
-            })
-        }
-        result => result,
-    }
+/// Where a file came from, if that is one of the folders it can have come from.
+fn original(path: &str, folders: &[PathBuf]) -> std::io::Result<PathBuf> {
+    let path = PathBuf::from(path);
+    // A second colon would name a stream of a file.
+    let streams = path.components().any(|part| {
+        matches!(part, std::path::Component::Normal(name) if name.to_string_lossy().contains(':'))
+    });
+    folders
+        .iter()
+        .filter(|folder| !streams && path != **folder)
+        .find_map(|folder| crate::paths::validate(folder, &path).ok())
+        .ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::PermissionDenied,
+                "it doesn't come from a folder that this app cleans, so it wasn't put there",
+            )
+        })
 }
 
 /// `path`, or if something is there already, a name next to it.
@@ -257,7 +284,7 @@ mod tests {
         ));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        dir
+        std::fs::canonicalize(dir).unwrap()
     }
 
     /// Any program of the user can write a note, and this one may run as administrator.
@@ -281,11 +308,80 @@ mod tests {
             let stored = format!("{}.bin", entry.id);
             std::fs::write(&note, real.replace(&stored, &name)).unwrap();
             assert!(quarantine.delete_entry(&entry.id).is_err(), "{name}");
-            assert!(quarantine.restore(&entry.id).is_err(), "{name}");
+            assert!(
+                quarantine
+                    .restore(&entry.id, std::slice::from_ref(&dir))
+                    .is_err(),
+                "{name}"
+            );
         }
         assert_eq!(std::fs::read(&precious).unwrap(), b"keep me");
         std::fs::write(&note, real).unwrap();
         assert!(quarantine.delete_entry(&entry.id).is_ok());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_note_cannot_send_a_file_elsewhere() {
+        let dir = scratch("sent");
+        let (own, other) = (dir.join("own"), dir.join("other"));
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::create_dir_all(&other).unwrap();
+        let source = own.join("victim.tmp");
+        std::fs::write(&source, b"hello").unwrap();
+        let quarantine = Quarantine::new(dir.join("q"));
+        let entry = quarantine.stash(&source, 1_000).unwrap();
+        let folders = std::slice::from_ref(&own);
+        let note = quarantine.manifest_path(&entry.id);
+        let real: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&note).unwrap()).unwrap();
+        for path in [
+            other.join("system.dll").to_string_lossy().into_owned(),
+            format!(r"{}\..\other\system.dll", own.display()),
+            format!("{}:stream", source.display()),
+            own.to_string_lossy().into_owned(),
+            r"C:\Windows\System32\utility-test.txt".to_owned(),
+            "relative.txt".to_owned(),
+        ] {
+            let mut changed = real.clone();
+            changed["entry"]["originalPath"] = path.clone().into();
+            std::fs::write(&note, changed.to_string()).unwrap();
+            assert!(quarantine.restore(&entry.id, folders).is_err(), "{path}");
+        }
+        assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
+        std::fs::write(&note, real.to_string()).unwrap();
+        // A folder that was there then can be gone by now.
+        std::fs::remove_dir_all(&own).unwrap();
+        quarantine.restore(&entry.id, folders).unwrap();
+        assert_eq!(std::fs::read(&source).unwrap(), b"hello");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Old entries go by themselves when the app starts, without any click.
+    #[cfg(windows)]
+    #[test]
+    fn a_junction_in_the_quarantine_deletes_nothing() {
+        let dir = scratch("junction");
+        let precious = dir.join("precious");
+        std::fs::create_dir_all(&precious).unwrap();
+        let source = dir.join("a.tmp");
+        std::fs::write(&source, b"a").unwrap();
+        let quarantine = Quarantine::new(dir.join("q"));
+        let entry = quarantine.stash(&source, 0).unwrap();
+        let files = dir.join("q").join("files");
+        let stored = format!("{}.bin", entry.id);
+        std::fs::rename(files.join(&stored), precious.join(&stored)).unwrap();
+        std::fs::remove_dir(&files).unwrap();
+        crate::moving::junction(&files, &precious);
+        assert_eq!(quarantine.purge_expired(i64::MAX).unwrap(), 0);
+        assert_eq!(quarantine.purge_all().unwrap(), 0);
+        assert!(
+            quarantine
+                .restore(&entry.id, std::slice::from_ref(&dir))
+                .is_err()
+        );
+        assert!(precious.join(&stored).exists());
+        std::fs::remove_dir(&files).unwrap();
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -302,7 +398,9 @@ mod tests {
         assert_eq!(entry.expires_at_ms, 1_000 + RETENTION_DAYS * DAY_MS);
         assert_eq!(quarantine.list().len(), 1);
 
-        quarantine.restore(&entry.id).unwrap();
+        quarantine
+            .restore(&entry.id, std::slice::from_ref(&dir))
+            .unwrap();
         assert_eq!(std::fs::read(&source).unwrap(), b"hello");
         assert!(quarantine.list().is_empty());
         let _ = std::fs::remove_dir_all(dir);
@@ -322,7 +420,9 @@ mod tests {
             .collect();
         assert_eq!(quarantine.list().len(), 3);
         for (entry, source) in entries.iter().zip(&sources) {
-            quarantine.restore(&entry.id).unwrap();
+            quarantine
+                .restore(&entry.id, std::slice::from_ref(&dir))
+                .unwrap();
             assert!(source.exists());
         }
         let _ = std::fs::remove_dir_all(dir);
@@ -336,7 +436,9 @@ mod tests {
         let quarantine = Quarantine::new(dir.join("q"));
         let entry = quarantine.stash(&source, 1).unwrap();
         std::fs::write(&source, b"new").unwrap();
-        let restored = quarantine.restore(&entry.id).unwrap();
+        let restored = quarantine
+            .restore(&entry.id, std::slice::from_ref(&dir))
+            .unwrap();
         assert_eq!(std::fs::read(&source).unwrap(), b"new");
         let beside = dir.join("notes (restored).txt");
         assert_eq!(restored.original_path, beside.to_string_lossy());
@@ -403,7 +505,7 @@ mod tests {
         let dir = scratch("unknown");
         let quarantine = Quarantine::new(dir.join("q"));
         assert!(matches!(
-            quarantine.restore("nope"),
+            quarantine.restore("nope", &[]),
             Err(QuarantineError::Unknown(_))
         ));
         let _ = std::fs::remove_dir_all(dir);

@@ -1534,7 +1534,7 @@ pub fn call(st: &mut State, muted: bool) {
     let discord = std::env::var_os("LOCALAPPDATA").map(|d| std::path::Path::new(&d).join(r"Discord\Discord.exe"));
     let exe = discord.filter(|p| p.is_file()).map_or(r"C:\Windows\System32\notepad.exe".into(), |p| p.to_string_lossy().into_owned());
     let since = Instant::now().checked_sub(Duration::from_secs(754)).unwrap_or_else(Instant::now);
-    st.voice = Some(os::voice::Call { name: "Discord", exe, muted, deaf: false, talking: !muted, level: if muted { 0 } else { 13 }, volume: Some(0.7), since });
+    st.voice = Some(os::voice::Call { name: "Discord", exe, muted, by_microphone: false, deaf: false, talking: !muted, level: if muted { 0 } else { 13 }, volume: Some(0.7), since });
     for i in [Island::Find, Island::Voice] {
         if !st.cfg.bar.order.contains(&i) {
             st.cfg.bar.put(i);

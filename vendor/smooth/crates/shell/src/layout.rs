@@ -50,7 +50,7 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
     if placed_by_hand {
         wanted.sort_by_key(|i| rank(*i));
     }
-    let order = &if centred { balanced(&wanted, &widths(st.cfg.bar.tray_room(), &st.cfg.bar.forms), ctx.w, &|a, b| st.cfg.bar.together(a, b)) } else { wanted };
+    let order = &if centred { balanced(&wanted, &widths(st.cfg.bar.tray_room(), &st.cfg.bar.forms, st.cfg.bar.fit), ctx.w, &|a, b| st.cfg.bar.together(a, b)) } else { wanted };
     let mid = order.iter().position(|i| *i == Island::Pill).or_else(|| order.iter().position(|i| *i == Island::Apps)).unwrap_or(0);
     let mut items: Vec<_> = order.iter().map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // Keep the user's position in the order even when all favourite apps are closed.
@@ -104,7 +104,9 @@ pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f
         i.w -= GAP - SEAM;
     }
     // At the end of the row, the button for the desktop goes to the corner, where Windows has its own. The rest stays in the middle.
-    let corner = items.pop_if(|i| i.kind == Island::ShowDesktop && st.cfg.bar.group_of(i.kind).is_none()).map(|i| Placed { kind: i.kind, x: (ctx.w - MARGIN - i.w).floor(), w: i.w });
+    // Where all of the row is in the middle as one, it is a part of it like any other: issue 53.
+    let as_one = !st.cfg.bar.apps_in_middle && !st.cfg.bar.at_edges;
+    let corner = items.pop_if(|i| !as_one && i.kind == Island::ShowDesktop && st.cfg.bar.group_of(i.kind).is_none()).map(|i| Placed { kind: i.kind, x: (ctx.w - MARGIN - i.w).floor(), w: i.w });
     let mut placed = row(&items, ctx.w, GAP);
     let corner = corner.filter(|c| {
         let room = placed.last().is_none_or(|p| p.x + p.w + GAP <= c.x);
@@ -549,6 +551,26 @@ mod tests {
             assert_eq!(r.bottom(), ctx.h - MARGIN - bar::PILL_H - 10.0);
         }
     }
+    /// Utility: issue 53. All of it is one row with the same gaps, as far from the left edge as from the right one.
+    #[test]
+    fn a_row_that_is_centred_as_a_whole_leaves_nobody_behind() {
+        let mut st = crate::render::demo(true, None, None);
+        st.cfg.bar.order = vec![Island::Memory, Island::Find, Island::Pill, Island::Apps, Island::Status, Island::ShowDesktop];
+        let sh = smooth_compose::Gfx::fonts().unwrap();
+        let row = |st: &State| {
+            let mut ctx = Ctx { tray_small: false, apps: 4, monitor: 1, w: 1800.0, h: 1000.0 };
+            islands(st, &sh, &mut ctx, None).into_iter().map(|i| i.1).collect::<Vec<_>>()
+        };
+        st.cfg.bar.apps_in_middle = false;
+        let all = row(&st);
+        assert_eq!(all.len(), 6);
+        assert!(all.windows(2).all(|w| (w[1].x - w[0].right() - GAP).abs() < 0.6), "{all:?}");
+        let (left, right) = (all[0].x, 1800.0 - all[5].right());
+        assert!((left - right).abs() <= 1.0, "{left} on the left, {right} on the right");
+        // With the apps in the middle or the sides at the edges it has the corner, as on the taskbar of Windows.
+        st.cfg.bar.apps_in_middle = true;
+        assert!((row(&st)[5].right() - (1800.0 - MARGIN)).abs() <= 1.0);
+    }
     #[test]
     fn the_apps_stay_in_the_middle_whatever_grows_beside_them() {
         let sh = shared();
@@ -633,16 +655,16 @@ mod tests {
             // Utility: music and the voice chat take room only while there are any.
             let (at, text) = (std::time::Instant::now(), String::new);
             st.track = Some(smooth_platform::media::Track { app: text(), title: text(), artist: text(), cover: None, playing: true, position: 0.0, duration: 0.0, at, can_next: false, can_prev: false, can_seek: false, source: None, sources: 1 });
-            st.voice = Some(smooth_platform::voice::Call { name: "Discord", exe: String::new(), muted: false, deaf: false, talking: false, level: 0, volume: None, since: std::time::Instant::now() });
-            let fit = smooth_core::layout::bar_fit(&st.cfg.bar.order, &widths(6, &st.cfg.bar.forms), true, w, &|_, _| false);
+            st.voice = Some(smooth_platform::voice::Call { name: "Discord", exe: String::new(), muted: false, by_microphone: false, deaf: false, talking: false, level: 0, volume: None, since: std::time::Instant::now() });
+            let fit = smooth_core::layout::bar_fit(&st.cfg.bar.order, &widths(6, &st.cfg.bar.forms, 1.0), true, w, &|_, _| false);
             assert!(fit < 1.0);
-            let wide = w / fit;
-            let placed = islands(&st, &sh, &mut screen(wide, 864.0).0, None);
+            st.cfg.bar.fit = fit;
+            let placed = islands(&st, &sh, &mut screen(w, 864.0).0, None);
             assert_eq!(placed.len(), st.cfg.bar.order.len(), "on a screen of {w}");
             for pair in placed.windows(2) {
                 assert!(pair[0].1.right() < pair[1].1.x, "{:?} over {:?}", pair[0].0, pair[1].0);
             }
-            assert!(placed[0].1.x >= 0.0 && placed[placed.len() - 1].1.right() <= wide);
+            assert!(placed[0].1.x >= 0.0 && placed[placed.len() - 1].1.right() <= w);
         }
     }
     #[test]

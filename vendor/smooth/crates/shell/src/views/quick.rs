@@ -441,7 +441,10 @@ fn tile(st: &State, dark: bool, t: Tile) -> Shown<'_> {
         },
         Tile::Screenshot => plain(g::PICTURE, Act::Url("ms-screenclip:".into())),
         Tile::Picker => plain(g::PICKER, Act::ColorPicker),
-        Tile::NightLight => plain(g::NIGHT, Act::Url("ms-settings:nightlight".into())),
+        Tile::NightLight => match st.night {
+            Some(on) => switch(g::NIGHT, on, Act::NightLight(!on)),
+            None => plain(g::NIGHT, Act::Url(smooth_platform::nightlight::PAGE.into())),
+        },
         Tile::Displays => Shown { sub: st.displays.0.map_or("", show_name), more: Some(Quick::Displays), ..plain(g::SCREEN, page(Quick::Displays)) },
         Tile::Accessibility => plain(g::ACCESS, Act::Url("ms-settings:easeofaccess".into())),
         Tile::Keyboard => {

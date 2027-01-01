@@ -30,11 +30,47 @@ fn plan_execute_restore_round_trip() {
 
     for receipt in &report.receipts {
         let id = receipt.restore_id.clone().unwrap();
-        quarantine.restore(&id).unwrap();
+        quarantine
+            .restore(&id, &core_cleaner::restorable(&env))
+            .unwrap();
     }
     assert_eq!(std::fs::read(&a).unwrap(), b"aaaa");
     assert_eq!(std::fs::read(&b).unwrap(), b"bbbbbb");
     let _ = std::fs::remove_dir_all(root);
+}
+
+/// Between the preview and the click, a folder becomes a way to another one.
+#[cfg(windows)]
+#[test]
+fn a_folder_replaced_after_the_preview_is_left_alone() {
+    let base = std::env::temp_dir().join(format!("cleaner-swap-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let (root, outside) = (base.join("root"), base.join("outside"));
+    std::fs::create_dir_all(root.join("sub")).unwrap();
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(root.join("sub").join("report.txt"), b"old").unwrap();
+    std::fs::write(outside.join("report.txt"), b"keep me").unwrap();
+    let temp = root.to_string_lossy().to_string();
+    let env = FixedEnv(vec![("TEMP".to_owned(), temp)]);
+    let later = now_ms() + MIN_AGE.as_millis() as i64;
+    let preview = plan(&env, CleanTarget::UserTemp, later);
+    assert_eq!(preview.files.len(), 1);
+    std::fs::remove_dir_all(root.join("sub")).unwrap();
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(root.join("sub"))
+        .arg(&outside)
+        .output()
+        .unwrap();
+    assert!(made.status.success());
+    let report = execute(&preview, &Quarantine::new(base.join("q")), now_ms());
+    assert_eq!(report.freed_bytes, 0);
+    assert_eq!(
+        std::fs::read(outside.join("report.txt")).unwrap(),
+        b"keep me"
+    );
+    let _ = std::fs::remove_dir(root.join("sub"));
+    let _ = std::fs::remove_dir_all(base);
 }
 
 #[cfg(windows)]

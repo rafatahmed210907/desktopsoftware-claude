@@ -8,6 +8,7 @@
 //! a plan that the user confirmed. Files are moved to a quarantine (see
 //! [`quarantine`]), not destroyed, so mistakes are undoable.
 
+pub mod moving;
 pub mod paths;
 pub mod quarantine;
 pub mod running;
@@ -65,10 +66,8 @@ pub struct Measure {
 pub fn measure(env: &dyn Env, target: CleanTarget, now: i64) -> Measure {
     let cutoff = now - MIN_AGE.as_millis() as i64;
     let mut found = Measure::default();
-    for root in paths::roots_for(env, target) {
-        if let Ok(root) = std::fs::canonicalize(&root) {
-            measure_folder(target, &root, cutoff, &mut found);
-        }
+    for root in canonical_roots(env, target) {
+        measure_folder(target, &root, cutoff, &mut found);
     }
     if target == CleanTarget::RecycleBin {
         found.bytes = recycle_bin_bytes();
@@ -103,23 +102,33 @@ fn measure_folder(target: CleanTarget, folder: &Path, cutoff_ms: i64, found: &mu
     }
 }
 
+/// The roots of a category as Windows itself writes their paths. Left out are
+/// those that lead into the folders of Windows or of programs: the user can move
+/// the temporary folder, and this app may run as administrator.
+fn canonical_roots(env: &dyn Env, target: CleanTarget) -> Vec<PathBuf> {
+    paths::roots_for(env, target)
+        .iter()
+        .filter_map(|root| std::fs::canonicalize(root).ok())
+        .filter(|root| !paths::is_protected(env, target, root))
+        .collect()
+}
+
+/// Every folder that files in quarantine can have come from.
+pub fn restorable(env: &dyn Env) -> Vec<PathBuf> {
+    CleanTarget::ALL
+        .iter()
+        .flat_map(|target| canonical_roots(env, *target))
+        .collect()
+}
+
 /// Walks every allowlisted root of `target` and builds a dry-run plan.
 pub fn plan(env: &dyn Env, target: CleanTarget, now: i64) -> CleanPlan {
     let cutoff = now - MIN_AGE.as_millis() as i64;
     let mut files = Vec::new();
     let mut skipped = Vec::new();
 
-    for root in paths::roots_for(env, target) {
-        if let Ok(canonical_root) = std::fs::canonicalize(&root) {
-            walk(
-                target,
-                &canonical_root,
-                &canonical_root,
-                cutoff,
-                &mut files,
-                &mut skipped,
-            );
-        }
+    for root in canonical_roots(env, target) {
+        walk(target, &root, &root, cutoff, &mut files, &mut skipped);
     }
 
     let mut total_bytes = files.iter().map(|file| file.size_bytes).sum();

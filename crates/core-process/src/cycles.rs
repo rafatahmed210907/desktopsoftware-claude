@@ -1,70 +1,42 @@
 // Copyright 2026 Tahsan Ahmed Rafat and contributors
 // SPDX-License-Identifier: Apache-2.0
 
-//! How busy the processor is, counted in its own cycles, as the Task Manager
-//! of Windows does.
+//! How much of the processor each process has, as the Task Manager of Windows
+//! says it.
 //!
-//! The times Windows keeps for each program go up in steps of up to 16 ms:
-//! whoever runs when the clock ticks gets all of it. Steady short work was
-//! seen with 0 % in one second and 21 % in the next. In cycles it is the same
-//! number every time.
+//! How long all of them worked together is the time Windows keeps. That of one
+//! process alone goes up in steps of up to 16 ms: whoever runs when the clock
+//! ticks gets all of it. Steady short work was seen with 0 % in one second and
+//! 21 % in the next. So the time of all is shared out by the cycles each used.
+//!
+//! How busy the processor is can't be told from cycles. On some computers those
+//! of the idle processor stand still while it sleeps.
 
 use std::collections::HashMap;
 
-/// The cycles each processor did nothing in, and the clock they are counted
-/// with.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct Cycles {
-    idle: Vec<u64>,
-    clock: u64,
+/// What a process has used since the last look.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Used {
+    /// Its time, in percent of the whole processor.
+    pub percent: f32,
+    pub cycles: u64,
 }
 
-impl Cycles {
-    /// All there were since `was`, of all processors together.
-    pub fn passed(&self, was: &Self) -> u64 {
-        self.clock
-            .saturating_sub(was.clock)
-            .saturating_mul(self.idle.len() as u64)
-    }
-
-    /// How busy each processor was since `was`, in percent. `None`: too little
-    /// time has passed, or the numbers make no sense.
-    pub fn busy(&self, was: &Self) -> Option<Vec<f32>> {
-        let passed = self.clock.checked_sub(was.clock).filter(|n| *n > 0)? as f64;
-        if self.idle.len() != was.idle.len() {
-            return None;
-        }
-        self.idle
-            .iter()
-            .zip(&was.idle)
-            .map(|(now, was)| {
-                let share = now.checked_sub(*was)? as f64 / passed;
-                // The idle time is read a moment before the clock.
-                (share <= 1.05).then(|| ((1.0 - share) * 100.0).clamp(0.0, 100.0) as f32)
-            })
-            .collect()
-    }
-
-    /// `None` where they can't be counted this way.
-    #[cfg(all(windows, target_arch = "x86_64"))]
-    pub fn now() -> Option<Self> {
-        use windows_sys::Win32::System::WindowsProgramming::QueryIdleProcessorCycleTime;
-        let mut idle = vec![0u64; 64];
-        let mut bytes = (idle.len() * 8) as u32;
-        // Safe: the length is the one of the buffer.
-        if unsafe { QueryIdleProcessorCycleTime(&mut bytes, idle.as_mut_ptr()) } == 0 {
-            return None;
-        }
-        idle.truncate(bytes as usize / 8);
-        // Safe: every x64 processor has this clock.
-        let clock = unsafe { std::arch::x86_64::_rdtsc() };
-        (!idle.is_empty() && idle.iter().any(|cycles| *cycles > 0)).then_some(Self { idle, clock })
-    }
-
-    #[cfg(not(all(windows, target_arch = "x86_64")))]
-    pub fn now() -> Option<Self> {
-        None
-    }
+/// The time of all of them, shared by their cycles, in percent of the whole
+/// processor. Where no cycles are counted, everyone keeps their own time.
+pub fn parts(all: &[(u32, Used)]) -> HashMap<u32, f32> {
+    let cycles: u64 = all.iter().map(|(_, used)| used.cycles).sum();
+    let together = all.iter().map(|(_, used)| used.percent).sum::<f32>();
+    let together = f64::from(together.clamp(0.0, 100.0));
+    all.iter()
+        .map(|(pid, used)| {
+            let part = match cycles {
+                0 => used.percent.clamp(0.0, 100.0),
+                _ => (used.cycles as f64 / cycles as f64 * together) as f32,
+            };
+            (*pid, part)
+        })
+        .collect()
 }
 
 /// The cycles each process has used so far, also of those that can't be opened.
@@ -134,20 +106,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn busy_is_what_is_not_idle() {
-        let of = |idle: &[u64], clock| Cycles {
-            idle: idle.to_vec(),
-            clock,
-        };
-        let was = of(&[1000, 5000], 10_000);
-        assert_eq!(
-            of(&[1750, 5000], 11_000).busy(&was),
-            Some(vec![25.0, 100.0])
-        );
-        assert_eq!(of(&[1750, 5000], 11_000).passed(&was), 2000);
-        assert_eq!(of(&[1000, 5000], 10_000).busy(&was), None);
-        assert_eq!(of(&[9000, 5000], 11_000).busy(&was), None, "another clock");
-        assert_eq!(of(&[1750], 11_000).busy(&was), None);
+    fn the_time_is_shared_by_the_cycles() {
+        let used = |percent, cycles| Used { percent, cycles };
+        // The clock gave all of it to the second one.
+        let all = [(1, used(0.0, 300)), (2, used(20.0, 100)), (3, used(0.0, 0))];
+        assert_eq!(parts(&all), HashMap::from([(1, 15.0), (2, 5.0), (3, 0.0)]));
+        // Where no cycles are counted.
+        let all = [(1, used(5.0, 0)), (2, used(10.0, 0))];
+        assert_eq!(parts(&all), HashMap::from([(1, 5.0), (2, 10.0)]));
+        assert!(parts(&[]).is_empty());
     }
 
     #[test]
@@ -166,10 +133,6 @@ mod tests {
     #[cfg(all(windows, target_arch = "x86_64"))]
     #[test]
     fn this_computer_counts_them() {
-        let was = Cycles::now().unwrap();
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        let now = Cycles::now().unwrap();
-        assert_eq!(now.busy(&was).unwrap().len(), now.idle.len());
         assert!(of_processes().contains_key(&std::process::id()));
     }
 }

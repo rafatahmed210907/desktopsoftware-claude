@@ -137,6 +137,8 @@ pub enum Cmd {
     /// Whether anybody wants to know.
     On(bool),
     Sources(Vec<Source>),
+    /// Utility: browsers somebody added, by their whole path.
+    Own(Vec<String>),
     /// Pause one, or go on with it. Only for those with `can_pause`.
     Pause(String, bool),
 }
@@ -145,6 +147,7 @@ pub fn start(post: Post<Report>) -> Sender<Cmd> {
     let (tx, rx) = channel();
     crate::util::thread("downloads", move || {
         let mut memory = Memory::default();
+        let mut own: Vec<String> = vec![];
         let (mut on, mut sources, mut last) = (false, Source::ALL.to_vec(), vec![]);
         // A time, not a wait: messages that change nothing must not put the next look off.
         let mut due = Instant::now();
@@ -158,6 +161,11 @@ pub fn start(post: Post<Report>) -> Sender<Cmd> {
                 }
                 Ok(Cmd::Sources(s)) if s == sources => continue,
                 Ok(Cmd::Sources(s)) => sources = s,
+                Ok(Cmd::Own(all)) if all == own => continue,
+                Ok(Cmd::Own(all)) => {
+                    memory.web.own = all.iter().filter_map(|exe| Own::new(exe)).collect();
+                    own = all;
+                }
                 Ok(Cmd::Pause(key, pause)) => {
                     memory.store.pause(&key, pause);
                     std::thread::sleep(Duration::from_millis(300));
@@ -858,6 +866,31 @@ fn service_runs(name: PCWSTR) -> bool {
 
 const BROWSERS: [(&str, &str); 5] = [("msedge.exe", "Edge"), ("chrome.exe", "Chrome"), ("brave.exe", "Brave"), ("opera.exe", "Opera"), ("firefox.exe", "Firefox")];
 
+/// Utility: a browser somebody added.
+struct Own {
+    /// In small letters, without its folder.
+    file: String,
+    name: &'static str,
+    home: crate::webload::Home,
+}
+impl Own {
+    fn new(exe: &str) -> Option<Own> {
+        let home = crate::webload::Home::of(exe)?;
+        Some(Own { file: exe.rsplit(['\\', '/']).next()?.to_lowercase(), name: own_name(exe), home })
+    }
+}
+/// Utility: what a browser that was added is called, by its path. They are few, and kept for good.
+pub fn own_name(exe: &str) -> &'static str {
+    static NAMES: std::sync::Mutex<Vec<(String, &'static str)>> = std::sync::Mutex::new(vec![]);
+    let mut all = NAMES.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(n) = all.iter().find(|n| n.0.eq_ignore_ascii_case(exe)) {
+        return n.1;
+    }
+    let name: &'static str = crate::wins::describe(exe).leak();
+    all.push((exe.to_string(), name));
+    name
+}
+
 #[derive(Debug, PartialEq)]
 enum Partial {
     Chromium,
@@ -905,22 +938,27 @@ const ASK: u8 = 15;
 struct Web {
     files: HashMap<String, Part>,
     at: Option<Instant>,
+    own: Vec<Own>,
 }
 impl Web {
     fn look(&mut self, procs: &Procs, out: &mut Found) {
+        use crate::webload::{find, Home};
+        let own: Vec<&Own> = self.own.iter().filter(|o| procs.runs(&o.file)).collect();
         let running: Vec<&str> = BROWSERS.iter().filter(|b| procs.runs(b.0)).map(|b| b.1).collect();
-        if running.is_empty() {
+        if running.is_empty() && own.is_empty() {
             return;
         }
         let Some(dir) = crate::apps::known_dir(&FOLDERID_Downloads) else { return };
-        self.look_in(&dir, &running, crate::webload::find, out);
+        let homes: Vec<(&'static str, Home)> = own.iter().map(|o| (o.name, o.home.clone())).collect();
+        let note = |file: &str| homes.iter().find_map(|(name, home)| home.find_in(name, file)).or_else(|| find(file));
+        self.look_in(&dir, &running, &homes, note, out);
     }
     /// Is there anything to look at? Asking that costs next to nothing.
     fn idle(&self) -> bool {
         let Some(dir) = crate::apps::known_dir(&FOLDERID_Downloads) else { return true };
         self.files.is_empty() && !fs::read_dir(dir).into_iter().flatten().flatten().any(|e| partial(&e.file_name().to_string_lossy()).is_some())
     }
-    fn look_in(&mut self, dir: &Path, running: &[&'static str], note: impl Fn(&str) -> Option<crate::webload::Noted>, out: &mut Found) {
+    fn look_in(&mut self, dir: &Path, running: &[&'static str], own: &[(&'static str, crate::webload::Home)], note: impl Fn(&str) -> Option<crate::webload::Noted>, out: &mut Found) {
         let now = Instant::now();
         let secs = self.at.map_or(0.0, |t| (now - t).as_secs_f64());
         self.at = Some(now);
@@ -953,8 +991,13 @@ impl Web {
             there.insert(file.clone());
             // One left over from long ago is not a download.
             let Some(grew) = grew else { continue };
-            let chromium: Vec<_> = running.iter().filter(|b| matches!(**b, "Edge" | "Chrome" | "Brave")).collect();
+            let (mut chromium, mut fox): (Vec<&'static str>, Vec<&'static str>) = (running.iter().copied().filter(|b| matches!(*b, "Edge" | "Chrome" | "Brave")).collect(), running.iter().copied().filter(|b| *b == "Firefox").collect());
+            for (name, home) in own {
+                if matches!(home, crate::webload::Home::Chromium(_)) { &mut chromium } else { &mut fox }.push(name);
+            }
             let from = match kind {
+                Partial::Firefox if fox.len() == 1 => fox[0],
+                Partial::Firefox if fox.len() > 1 => "Browser",
                 Partial::Firefox => "Firefox",
                 Partial::Opera => "Opera",
                 Partial::Chromium if chromium.len() == 1 => chromium[0],
@@ -1145,12 +1188,12 @@ mod tests {
         let note = |f: &str| (f == "a.zip.crdownload").then(|| crate::webload::Noted { from: "Chrome", total: Some(400), target: Some("b.zip".into()) });
         let mut web = Web::default();
         let mut out = Found::default();
-        web.look_in(&dir, &["Edge"], note, &mut out);
+        web.look_in(&dir, &["Edge"], &[], note, &mut out);
         assert_eq!(out.all.iter().map(|d| (d.name.as_str(), d.from, d.done)).collect::<Vec<_>>(), [("a.zip", "Chrome", 100)]);
         assert_eq!(out.all[0].share(), Some(0.25), "the browser knows how much it will be");
         fs::rename(&part, dir.join("b.zip")).unwrap();
         let mut out = Found::default();
-        web.look_in(&dir, &["Edge"], note, &mut out);
+        web.look_in(&dir, &["Edge"], &[], note, &mut out);
         assert!(out.all.is_empty());
         assert_eq!(out.finished, ["web:a.zip.crdownload"]);
         let _ = fs::remove_dir_all(&dir);
