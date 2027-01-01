@@ -14,6 +14,8 @@ pub struct TextBox {
     pub caret: usize,
     /// The other end of the selection.
     pub anchor: usize,
+    /// Utility: how long text of several lines may get; 0: as long as a card keeps it.
+    pub most: usize,
     /// Active input-method composition, not yet committed to `text`.
     pub preedit: Option<Preedit>,
 }
@@ -35,7 +37,7 @@ fn is_accent(c: char) -> bool {
 }
 /// Do the characters before and after position `i` make one sign? An emoji can be several: ❤️ is a heart and a wish for
 /// colour, 👍🏽 a thumb and a skin, 👨‍👩‍👧 three people with joiners in between, and a flag two letters.
-fn joined(c: &[char], i: usize) -> bool {
+pub(crate) fn joined(c: &[char], i: usize) -> bool {
     if i == 0 || i >= c.len() {
         return false;
     }
@@ -54,7 +56,7 @@ fn joined(c: &[char], i: usize) -> bool {
 impl TextBox {
     pub fn new(text: &str) -> Self {
         let n = text.chars().count();
-        Self { text: text.into(), caret: n, anchor: n, preedit: None }
+        Self { text: text.into(), caret: n, anchor: n, most: 0, preedit: None }
     }
     pub fn len(&self) -> usize {
         self.text.chars().count()
@@ -144,8 +146,9 @@ impl TextBox {
     /// Utility: the same for text of several lines.
     pub fn insert_lines(&mut self, s: &str) {
         let (a, b) = self.selection();
-        let room = crate::desk::TEXT_MOST.saturating_sub(self.len() - (b - a));
-        let clean: String = crate::desk::clean(s).chars().take(room).collect();
+        let most = if self.most == 0 { crate::desk::TEXT_MOST } else { self.most };
+        let room = most.saturating_sub(self.len() - (b - a));
+        let clean = crate::desk::clean_to(s, room);
         self.replace(a, b, &clean);
     }
     fn to(&self, m: Move) -> usize {

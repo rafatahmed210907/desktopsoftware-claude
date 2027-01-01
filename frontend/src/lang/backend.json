@@ -804,5 +804,15 @@
  "Light (preset)",
  "Colour balance",
  "Shadows, midtones, highlights",
- "Light (tones)"
+ "Light (tones)",
+ "Apple did not accept the email or the password. It has to be the normal password of your Apple Account.",
+ "Apple did not accept that code.",
+ "Apple did not accept this PC. Try again.",
+ "Apple has new terms. Accept them at icloud.com, then try again.",
+ "Apple could not be reached. Check your internet connection.",
+ "Apple did not answer as expected. Try again later.",
+ "Signing in was interrupted. Start again.",
+ "The iCloud helper could not be started.",
+ "iCloud is still saving something. Try again in a moment.",
+ "The sign-in could not be removed. Try again in a moment."
 ]

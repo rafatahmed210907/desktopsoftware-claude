@@ -4,6 +4,7 @@ use super::bar::{degrees, device_color, device_glyph, device_level, load_color, 
 use super::letters;
 use super::widgets::sky_name;
 use crate::desk::Do;
+use crate::cloud_all::Section;
 use crate::state::*;
 use crate::ui::{g, Role, Ui};
 use smooth_compose::painter::Shared;
@@ -209,6 +210,9 @@ fn clock(ui: &mut Ui, card: &Card) {
     let date = capital(&long_date(st.today()));
     let date = if card.small() { format!("{} {}", weekday_short(st.today().weekday()), short_day(st.today())) } else { date };
     ui.center(&date, rect(a.x + 8.0, top + big * 1.05 + gap - small * 1.4, a.w - 16.0, small * 1.5), small, 400, c.text.alpha(0.88));
+    if let Some(act) = st.see_day(st.today()) {
+        ui.spot(a, tr("Calendar"), RADIUS, act);
+    }
 }
 /// `January 20`, in the order the language has: the long date without the day of the week.
 fn short_day(d: Date) -> String {
@@ -233,6 +237,7 @@ fn calendar(ui: &mut Ui, card: &Card) {
         let name: String = weekday_short(d.weekday()).chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
         ui.center(&name, r, text, 600, if weekend(d) { c.faint } else { c.dim });
     }
+    open_cloud(ui, area, tr("Calendar"), ui.st.day(), Section::Calendar);
     let row = (a.h / weeks as f32).min(20.0 * k);
     for week in 0..weeks {
         for (n, r) in a.cut_top(row).columns(7, 0.0).into_iter().enumerate() {
@@ -254,9 +259,11 @@ fn calendar(ui: &mut Ui, card: &Card) {
             if d != today && !card.small() && !st.agenda(d).is_empty() {
                 ui.p.circle(r.cx(), r.bottom() - 1.4 * k, 1.1 * k, c.accent);
             }
+            if let Some(act) = st.see_day(d) {
+                ui.spot(r, &long_date(d), 6.0 * k, act);
+            }
         }
     }
-    open(ui, area, tr("Calendar"), ui.st.day());
 }
 
 /// The whole card is a button, below whatever else is on it.
@@ -264,15 +271,35 @@ fn open(ui: &mut Ui, r: Rect, label: &str, what: What) {
     ui.spot(r, label, RADIUS, Act::Open(what));
 }
 
+/// Utility: with iCloud the card opens the panel that has everything in it.
+fn open_cloud(ui: &mut Ui, r: Rect, label: &str, what: What, section: Section) {
+    if ui.st.cloud.is_some() {
+        ui.spot(r, label, RADIUS, Act::Cloud(crate::cloud_all::Do::Open(section, None)));
+    } else {
+        open(ui, r, label, what);
+    }
+}
+
 fn badge(ui: &Ui, r: Rect, glyph: char) {
     ui.p.circle(r.cx(), r.cy(), r.h / 2.0, ui.c.accent);
     ui.p.icon(glyph, r, r.h * 0.5, ui.c.on_accent);
 }
 
+/// Utility: with iCloud the circle ticks a to-do and its text opens it. Without, all of the row ticks it.
+pub fn todo_spots(ui: &mut Ui, row: Rect, circle: Rect, i: usize, radius: f32) {
+    let st = ui.st;
+    let Some(t) = st.todos.get(i) else { return };
+    if let Some(act) = st.see_todo(i) {
+        ui.spot(row, &t.text, radius, act);
+        ui.spot(circle, &format!("Done: {}", t.text), radius, Act::TodoDone(i)).role = Role::Toggle(t.done);
+    } else {
+        ui.spot(row, &t.text, radius, Act::TodoDone(i)).role = Role::Toggle(t.done);
+    }
+}
 fn todo(ui: &mut Ui, card: &Card) {
     let (st, c) = (ui.st, ui.c);
     let area = ui.p.area();
-    open(ui, area, tr("To do"), What::Home);
+    open_cloud(ui, area, tr("To do"), What::Home, Section::Reminders);
     let mut a = area.inset(15.0, 14.0);
     let left = st.todos.iter().filter(|t| !t.done).count();
     let wide = card.item.size == CardSize::Medium;
@@ -304,7 +331,7 @@ fn todo(ui: &mut Ui, card: &Card) {
     }
     for (n, t) in &all[..shown] {
         let mut r = a.cut_top(row);
-        ui.spot(rect(r.x - 4.0, r.y, r.w + 8.0, r.h), &t.text, 7.0, Act::TodoDone(*n)).role = Role::Toggle(t.done);
+        todo_spots(ui, rect(r.x - 4.0, r.y, r.w + 8.0, r.h), rect(r.x - 4.0, r.y, 22.0, r.h), *n, 7.0);
         let b = r.cut_left(14.0).center(13.0, 13.0);
         if t.done {
             ui.p.fill(b, 6.5, c.accent);
@@ -336,6 +363,7 @@ pub fn note_shift(sh: &Shared, a: Rect, t: &smooth_core::edit::TextBox) -> f32 {
 fn note(ui: &mut Ui, card: &Card) {
     let (st, c) = (ui.st, ui.c);
     let area = ui.p.area();
+    let (text, edited) = st.note_shown(&card.item);
     let writing = (st.desk.writing == Some(card.n)).then(|| st.drafts.get(&Field::Desk)).flatten();
     let head = rect(0.0, 0.0, area.w, 32.0);
     ui.p.clip(head);
@@ -343,9 +371,16 @@ fn note(ui: &mut Ui, card: &Card) {
     ui.p.unclip();
     ui.text(tr("Notes"), head.inset(14.0, 0.0), 13.5, 700, rgb(0x2b2207));
     let a = note_area((area.w, area.h));
-    let s = ui.spot(rect(0.0, 32.0, area.w, area.h - 32.0), tr("Notes"), 0.0, Act::Desk(Do::Write(card.n)));
+    // Utility: the head of a note of iCloud opens all of them, and so does the text if it cannot be changed here.
+    let all = st.cloud.as_ref().filter(|_| smooth_core::icloud::which(&card.item.text) != smooth_core::icloud::Which::Here);
+    let all = all.map(|c| Act::Cloud(crate::cloud_all::Do::Open(Section::Notes, c.note(&card.item.text).map(|n| n.id.clone()))));
+    if let Some(act) = &all {
+        ui.spot(head, tr("Notes"), RADIUS, act.clone());
+    }
+    let act = all.filter(|_| !st.note_open(card.n)).unwrap_or(Act::Desk(Do::Write(card.n)));
+    let s = ui.spot(rect(0.0, 32.0, area.w, area.h - 32.0), tr("Notes"), 0.0, act);
     s.role = Role::Field;
-    s.detail = card.item.text.clone();
+    s.detail = text.into();
     let style = TextStyle { size: NOTE_TEXT, weight: 400, align: smooth_compose::Align::Left, color: c.text, wrap: true };
     match writing {
         Some(t) => {
@@ -368,11 +403,11 @@ fn note(ui: &mut Ui, card: &Card) {
             ui.p.fill(rect(a.x + caret.x, a.y - up + caret.y, 1.6, caret.h), 0.8, c.accent);
             ui.p.unclip();
         }
-        None if card.item.text.is_empty() => ui.p.text(tr("Click here and write"), a, TextStyle { color: c.faint, ..style }),
-        None => ui.p.text(&card.item.text, a, style),
+        None if text.is_empty() => ui.p.text(tr("Click here and write"), a, TextStyle { color: c.faint, ..style }),
+        None => ui.p.text(text, a, style),
     }
-    if card.item.edited > 0 && !card.small() {
-        let when = card.item.edited;
+    if edited > 0 && !card.small() {
+        let when = edited;
         let day = if when.div_euclid(DAY) == st.now.div_euclid(DAY) { tr("Today").into() } else { short_day(Date::of(when)) };
         ui.text(&format!("{day}, {}", st.clock(minutes(when))), rect(14.0, area.h - 27.0, area.w - 28.0, 18.0), 11.5, 400, c.faint);
     }

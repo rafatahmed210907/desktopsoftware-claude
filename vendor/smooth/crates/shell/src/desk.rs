@@ -40,6 +40,8 @@ pub enum Do {
     Write(usize),
     /// Another picture.
     Choose(usize),
+    /// Which note is shown: the text of the card says it.
+    Words(usize, String),
     /// Folders: a new one with a name and these apps, more of them, one less, one to the front, and another name.
     NewFolder(String, Vec<String>),
     Put(usize, Vec<String>),
@@ -333,6 +335,7 @@ fn stamp(st: &State, card: &Card, world: u64, r: Rect, unit: f32) -> u64 {
         }
         Kind::Note => {
             st.today().days().hash(h);
+            st.note_shown(i).hash(h);
             if let Some(t) = st.drafts.get(&Field::Desk).filter(|_| st.desk.writing == Some(card.n)) {
                 (t.display_text(), t.display_caret(), t.selection()).hash(h);
             }
@@ -653,6 +656,16 @@ impl App {
         }
         true
     }
+    /// The panels of iCloud that the cards lead to.
+    #[cfg(test)]
+    pub fn leads(&self) -> Vec<crate::cloud_all::Do> {
+        let cards = self.st.cfg.desktop.items.iter().enumerate().map(|(n, item)| Card { item: item.clone(), n, light_ink: true });
+        let outs = cards.map(|card| {
+            let (w, h) = view::size(&self.st, &self.gfx.shared, &card);
+            paint(&self.gfx, &self.st, &card, rect(0.0, 0.0, w, h), 1.0, None, false).unwrap().1
+        });
+        outs.flat_map(|o| o.spots).filter_map(|s| if let Act::Cloud(to) = s.act { Some(to) } else { None }).collect()
+    }
     fn spot_at(&self, h: isize, x: i32, y: i32) -> Option<(Spot, Rect)> {
         let (out, r, unit) = match self.pane_of(h) {
             Some(n) => {
@@ -731,7 +744,7 @@ impl App {
             return self.desk_focus(self.desk.tools.as_ref().map_or(h, |t| t.win));
         }
         let writes = match &spot {
-            Some(Spot { act: Act::Desk(Do::Write(n)), .. }) if b == Button::Left => Some(*n),
+            Some(Spot { act: Act::Desk(Do::Write(n)), .. }) if b == Button::Left && self.st.note_open(*n) => Some(*n),
             _ => None,
         };
         if self.st.desk.writing.is_some() && self.st.desk.writing != writes {
@@ -871,10 +884,16 @@ impl App {
 
     // Notes.
 
-    fn write_note(&mut self, n: usize, h: isize) {
+    pub fn write_note(&mut self, n: usize, h: isize) {
         let Some(i) = self.st.cfg.desktop.items.get(n) else { return };
-        self.st.drafts.insert(Field::Desk, TextBox::new(&i.text));
+        let mut text = TextBox::new(self.st.note_shown(i).0);
+        let noting = self.st.cloud.as_ref().and_then(|c| c.note(&i.text)).map(|n| (n.id.clone(), n.text.clone()));
+        if noting.is_some() {
+            text.most = smooth_core::icloud::NOTE_MOST;
+        }
+        self.st.drafts.insert(Field::Desk, text);
         self.set_field(Some(Field::Desk));
+        self.st.noting = noting;
         self.st.desk.writing = Some(n);
         self.dirty |= topic::EDIT;
         self.desk_focus(h);
@@ -923,6 +942,9 @@ impl App {
         }
         self.cancel(Tick::DeskKeep);
         self.desk.typed = None;
+        if self.cloud_note(end) {
+            return;
+        }
         if self.st.cfg.desktop.items.get(n).is_some_and(|i| i.text != text) {
             let now = util::local_now();
             // The windows stay as they are, so this does not go through `set`.
@@ -1123,6 +1145,14 @@ impl App {
             Do::Style(n, s) => self.items(|all| all.get_mut(n).into_iter().for_each(|i| i.style = s)),
             Do::Seconds(n) => self.items(|all| all.get_mut(n).into_iter().for_each(|i| i.seconds ^= true)),
             Do::Write(_) => {}
+            Do::Words(n, text) => {
+                self.set_field(None);
+                self.items(|all| {
+                    if let Some(i) = all.get_mut(n) {
+                        i.text = text;
+                    }
+                });
+            }
             Do::Choose(n) => {
                 let link = self.link.clone();
                 util::thread("picture", move || {

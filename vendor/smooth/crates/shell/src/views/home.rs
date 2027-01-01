@@ -186,7 +186,7 @@ pub fn draw(ui: &mut Ui) {
                     Tab::Todo => (tr("To do"), st.todos.iter().filter(|t| !t.done).count()),
                     Tab::Notes => (tr("Notifications"), st.unread()),
                 };
-                (if n > 0 { format!("{name}  {n}") } else { name.to_string() }, t == on, Act::Tab(t))
+                (if n > 0 { format!("{name}  {n}") } else { name.to_string() }, t == on, if t == Tab::Todo && st.cloud.is_some() { Act::Cloud(crate::cloud_all::Do::Open(crate::cloud_all::Section::Reminders, None)) } else { Act::Tab(t) })
             })
             .collect();
         ui.segments(a.cut_top(36.0), &items);
@@ -194,7 +194,12 @@ pub fn draw(ui: &mut Ui) {
         let mut list = a.cut_top(list_high);
         a.cut_top(10.0);
         if on == Tab::Todo {
-            ui.field(list.cut_bottom(36.0), Field::Todo, tr("Add a to-do"), Some(g::ADD), 13.0);
+            let mut low = list.cut_bottom(36.0);
+            if st.cloud.is_some() {
+                let s = ui.icon_button(low.cut_right(36.0).center(32.0, 32.0), g::LIST, "All reminders", Act::Cloud(crate::cloud_all::Do::Open(crate::cloud_all::Section::Reminders, None)));
+                s.tip = Some("All reminders".into());
+            }
+            ui.field(low, Field::Todo, tr("Add a to-do"), Some(g::ADD), 13.0);
             list.cut_bottom(6.0);
         }
         list_of(ui, list, on);
@@ -402,10 +407,9 @@ fn body_of(ui: &mut Ui, t: Tab) {
             for (i, t) in st.todos.iter().enumerate() {
                 let mut r = a.cut_top(h);
                 let hit = rect(r.x, r.y + 1.0, r.w, h - 2.0);
-                let s = ui.spot(hit, &t.text, 10.0, Act::TodoDone(i));
-                s.role = Role::Toggle(t.done);
                 r.cut_left(8.0);
                 let b = r.cut_left(20.0).center(18.0, 18.0);
+                super::desk::todo_spots(ui, hit, rect(hit.x, hit.y, 32.0, hit.h), i, 10.0);
                 if t.done {
                     ui.p.fill(b, 6.0, c.accent);
                     ui.p.icon(g::CHECK, b, 11.0, c.on_accent);
@@ -413,7 +417,14 @@ fn body_of(ui: &mut Ui, t: Tab) {
                     ui.p.stroke(b, 6.0, 1.6, c.faint);
                 }
                 r.cut_left(10.0);
-                ui.icon_button(r.cut_right(30.0).center(26.0, 26.0), g::CLOSE, tr("Delete"), Act::TodoDelete(i));
+                // Utility: deleting one that repeats would take all of them.
+                let open = st.cloud.as_ref().map(|c| c.todos.get(i).is_some_and(|t| t.edit));
+                if open != Some(false) {
+                    ui.icon_button(r.cut_right(30.0).center(26.0, 26.0), g::CLOSE, tr("Delete"), Act::TodoDelete(i));
+                }
+                if open == Some(true) {
+                    ui.icon_button(r.cut_right(30.0).center(26.0, 26.0), g::EDIT, "Edit", Act::TodoEdit(i));
+                }
                 ui.text(&t.text, r, 13.0, 400, if t.done { c.faint } else { c.text });
             }
         }
@@ -443,6 +454,11 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
     let step = |n: i64| Act::Day(if st.month { st.day.add_months(n as i32) } else { st.day.add(n * 7) });
     ui.icon_button(head.cut_right(30.0).center(28.0, 28.0), g::RIGHT, tr("Later"), step(1));
     ui.icon_button(head.cut_right(30.0).center(28.0, 28.0), g::LEFT, tr("Earlier"), step(-1));
+    // Utility: all of it, with everything there is to an event.
+    if st.cloud.is_some() {
+        let s = ui.icon_button(head.cut_right(30.0).center(28.0, 28.0), g::CALENDAR, "All of the calendar", Act::Cloud(crate::cloud_all::Do::Open(crate::cloud_all::Section::Calendar, None)));
+        s.tip = Some("All of the calendar".into());
+    }
     if st.day != today {
         ui.button(head.cut_right(68.0).inset(2.0, 3.0), None, tr("Today"), Kind::Normal, Act::Day(today));
     }
@@ -480,7 +496,9 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
                 let n = st.agenda(d).len().min(3) as f32;
                 ui.p.circle(q.cx() + (k as f32 - (n - 1.0) / 2.0) * 5.0, q.bottom() - 6.5, 1.7, if on { c.on_accent } else { c.accent });
             }
-            ui.spot(q, &long_date(d), 12.0, Act::Day(d)).role = Role::Radio(on);
+            // Utility: the chosen day once more opens all of the calendar there.
+            let act = st.see_day(d).filter(|_| on).unwrap_or(Act::Day(d));
+            ui.spot(q, &long_date(d), 12.0, act).role = Role::Radio(on);
         }
     }
     a.cut_top(8.0);
@@ -491,7 +509,10 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
     for (i, (start, end, title, place, own)) in list.iter().take(4).enumerate() {
         let mut r = a.cut_top(40.0).inset(0.0, 2.0);
         ui.p.fill(r, 11.0, c.card);
-        let all_day = end - start >= 86400 || minutes(*start) == 0 && (own.is_some() || end > start && minutes(*end) == 0);
+        if let Some(act) = st.see_event(*start, title) {
+            ui.spot(r, title, 11.0, act);
+        }
+        let all_day = end - start >= 86400 || minutes(*start) == 0 && (own.is_some() && end == start || end > start && minutes(*end) == 0);
         let past = if all_day { st.day < today } else { *end.max(start) < st.now };
         ui.p.fill(rect(r.x + 7.0, r.y + 8.0, 3.0, r.h - 16.0), 1.5, if past { c.faint } else { c.accent });
         r.cut_left(18.0);
@@ -499,6 +520,9 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
         ui.text(&when, r.cut_left(62.0), 12.5, 600, c.dim);
         if let Some(k) = own {
             ui.icon_button(r.cut_right(32.0).center(26.0, 26.0), g::CLOSE, tr("Delete"), Act::EventDelete(*k));
+            if st.cloud.is_some() {
+                ui.icon_button(r.cut_right(30.0).center(26.0, 26.0), g::EDIT, "Edit", Act::EventEdit(*k));
+            }
         }
         if i == 3 && list.len() > 4 {
             ui.right(&format!("+{}", list.len() - 4), r.cut_right(34.0).inset(6.0, 0.0), 12.0, 600, c.dim);

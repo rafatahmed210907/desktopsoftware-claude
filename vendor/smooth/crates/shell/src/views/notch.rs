@@ -365,7 +365,7 @@ fn item<'a>(st: &'a State, c: &Palette, a: Activity, says: bool) -> Option<Item<
             let when = if left > 0 { tr("in {}").replace("{}", &time) } else { tr("now").to_string() };
             let word = Some(if left > 0 { time } else { when.clone() });
             let join = link.filter(|_| left <= core::SOON).map(str::to_string);
-            Item { join, word, act: Act::Notch(Do::Open(Tab::Day)), ..of(Pic::Glyph(g::CALENDAR, c.accent), title.into(), when) }
+            Item { join, word, act: st.see_event(start, title).unwrap_or(Act::Notch(Do::Open(Tab::Day))), ..of(Pic::Glyph(g::CALENDAR, c.accent), title.into(), when) }
         }
         Activity::Messages => {
             if let Some(k) = code(st).filter(|_| toast(st).is_none()) {
@@ -1220,7 +1220,9 @@ fn head(ui: &mut Ui, mut a: Rect, open: Tab) {
             ui.text(label, rect(r.x + 27.0, r.y, r.w - 34.0, r.h), 11.5, 600, c.text);
         }
         ui.p.icon(gl, rect(r.x + if on { 7.0 } else { 6.0 }, r.y, 16.0, r.h), 12.5, if on { c.text } else { c.dim });
-        ui.spot(r, label, r.h / 2.0, Act::Notch(Do::Open(t))).role = Role::Radio(on);
+        // Utility: once more on today opens all of the calendar.
+        let act = st.see_day(st.today()).filter(|_| on && t == Tab::Day).unwrap_or(Act::Notch(Do::Open(t)));
+        ui.spot(r, label, r.h / 2.0, act).role = Role::Radio(on);
     }
 }
 fn card(ui: &mut Ui, tab: Tab) {
@@ -1412,6 +1414,11 @@ fn music_tall(ui: &mut Ui, mut a: Rect) {
         loud(ui, a.cut_top(LOUD + 4.0), &app, tint);
     }
 }
+/// Utility: the clock and the date lead to the calendar.
+fn today_button(ui: &mut Ui, r: Rect, time: String) {
+    let (label, act) = ui.st.see_day(ui.st.today()).map_or((tr("Home"), Act::Open(ui.st.day())), |a| (tr("Calendar"), a));
+    ui.spot(r, label, 14.0, act).detail = time;
+}
 /// Utility: the day in a tall card.
 fn day_tall(ui: &mut Ui, mut a: Rect) {
     let (st, c) = (ui.st, ui.c);
@@ -1422,7 +1429,7 @@ fn day_tall(ui: &mut Ui, mut a: Rect) {
     if let Some(w) = &st.weather {
         ui.text(&format!("{} {}", super::bar::sky_glyph(w.sky, w.day), super::bar::degrees(st, w.temp)), rect(top.x + 2.0, top.y + 65.0, top.w, 20.0), 13.0, 600, c.text);
     }
-    ui.spot(top, tr("Home"), 14.0, Act::Open(st.day())).detail = time;
+    today_button(ui, top, time);
     ui.p.fill(rect(a.x, a.y + 2.0, a.w, 1.0), 0.0, c.line);
     a.cut_top(8.0);
     if let Some((title, url)) = next_event(st).filter(|e| minutes_to(st, e.0) <= core::SOON).and_then(|e| Some((e.1, e.2?))) {
@@ -1487,7 +1494,11 @@ fn week(ui: &mut Ui, mut a: Rect, days: i64, events: usize) {
     let mut top = a.cut_top(48.0);
     let short: String = capital(month(today.m)).chars().take(3).collect();
     let w = ui.p.measure(&short, 21.0, 600).ceil() + 14.0;
-    ui.text(&short, top.cut_left(w), 21.0, 600, c.text);
+    let name = top.cut_left(w);
+    ui.text(&short, name, 21.0, 600, c.text);
+    if let Some(act) = st.see_day(today) {
+        ui.spot(rect(name.x - 6.0, name.y + 8.0, w, 32.0), tr("Calendar"), 9.0, act);
+    }
     let first = if days == 7 { today.week_start(st.first_day()) } else { today.add(-(days / 2)) };
     for (n, r) in top.columns(days as usize, 0.0).into_iter().enumerate() {
         let d = first.add(n as i64);
@@ -1499,6 +1510,9 @@ fn week(ui: &mut Ui, mut a: Rect, days: i64, events: usize) {
         ui.center(&d.d.to_string(), rect(r.x, r.y + 18.0, r.w, 22.0), if on { 17.0 } else { 13.5 }, 600, col);
         if !st.agenda(d).is_empty() {
             ui.p.circle(r.cx(), r.y + 44.0, 1.6, if on { c.accent } else { c.faint });
+        }
+        if let Some(act) = st.see_day(d) {
+            ui.spot(r, &long_date(d), 9.0, act);
         }
     }
     a.cut_top(8.0);
@@ -1516,6 +1530,9 @@ fn next_events(ui: &mut Ui, mut a: Rect, events: usize) {
     if list.is_empty() {
         let q = r(&mut a);
         ui.text(tr("Nothing planned"), rect(q.x, q.y, q.w, 22.0), 12.0, 400, c.dim);
+        if let Some(act) = st.see_day(day) {
+            ui.spot(rect(q.x - 6.0, q.y, q.w + 6.0, 22.0), tr("Nothing planned"), 7.0, act);
+        }
         return;
     }
     for (start, end, title, ..) in list.iter().take(events) {
@@ -1531,6 +1548,9 @@ fn next_events(ui: &mut Ui, mut a: Rect, events: usize) {
         let live = !all_day && *start <= st.now && st.now < *end;
         ui.p.fill(rect(q.x, q.y + 4.0, 3.0, q.h - 8.0), 1.5, if live { c.bad } else { c.accent });
         let t = rect(q.x + 11.0, q.y, q.w - 11.0, q.h);
+        if let Some(act) = st.see_event(*start, title) {
+            ui.spot(rect(q.x - 6.0, q.y, q.w + 6.0, q.h), title, 7.0, act).detail = when.clone();
+        }
         if events > 1 {
             let w = ui.p.measure(&when, 11.5, 400).ceil() + 4.0;
             ui.right(&when, rect(t.right() - w, t.y, w, t.h), 11.5, 400, c.dim);
@@ -1553,7 +1573,7 @@ fn day(ui: &mut Ui, mut a: Rect) {
     if let Some(w) = &st.weather {
         ui.text(&format!("{} {}", super::bar::sky_glyph(w.sky, w.day), super::bar::degrees(st, w.temp)), rect(l.x, l.y + 76.0, l.w, 20.0), 13.0, 600, c.text);
     }
-    ui.spot(rect(all.x, all.y, 196.0, all.h), tr("Home"), 14.0, Act::Open(st.day())).detail = time;
+    today_button(ui, rect(all.x, all.y, 196.0, all.h), time);
     ui.p.fill(rect(a.x - 9.0, a.y + 6.0, 1.0, a.h - 12.0), 0.0, c.line);
     a.cut_left(8.0);
     let link = next_event(st).filter(|e| minutes_to(st, e.0) <= core::SOON).and_then(|e| Some((e.1, e.2?)));

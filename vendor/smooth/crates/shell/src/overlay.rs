@@ -86,13 +86,14 @@ pub fn owner(st: &State, w: &What) -> Option<Island> {
     match (panel_owner(w), w) {
         (Some(Island::Pill), What::Start) if st.cfg.bar.hides(Island::Pill) => Some(Island::Apps),
         (Some(Island::Pill), _) if st.cfg.bar.one() => Some(Island::Status),
+        (_, What::Cloud(_)) if st.all.by_clock => Some(Island::Status),
         (i, _) => i,
     }
 }
 /// The island that normally expands, even when the panel is set to float.
 fn panel_owner(w: &What) -> Option<Island> {
     match w {
-        What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update | What::Player => Some(Island::Pill),
+        What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update | What::Player | What::Cloud(_) => Some(Island::Pill),
         What::Quick(_) | What::Day => Some(Island::Status),
         _ => None,
     }
@@ -1711,6 +1712,10 @@ mod tests {
             }
             assert_eq!(grows_from(&st, &What::Quick(Quick::Main)), (!floating).then_some(Island::Status));
             assert_eq!(grows_from(&st, &What::Day), (!floating).then_some(Island::Status), "where the clock is");
+            for (by_clock, from) in [(true, Island::Status), (false, Island::Pill)] {
+                st.all.by_clock = by_clock;
+                assert_eq!(grows_from(&st, &What::Cloud(crate::cloud_all::Section::Calendar)), (!floating).then_some(from));
+            }
             assert_eq!(grows_from(&st, &What::Widget(Island::Github)), None);
         }
     }

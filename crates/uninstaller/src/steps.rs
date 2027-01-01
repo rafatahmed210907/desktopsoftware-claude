@@ -256,6 +256,8 @@ fn data_of(folder: &Path, kind: Kind, shared: bool) -> Vec<PathBuf> {
             // The original Smooth keeps its data in the same folder.
             if !local.join(r"Programs\Smooth\smooth.exe").is_file() {
                 found.push(local.join("Smooth"));
+                // The sign-in to iCloud; everything in iCloud stays.
+                found.push(local.join("icloud-bridge"));
             }
         }
     }

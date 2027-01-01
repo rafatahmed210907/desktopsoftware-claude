@@ -1,6 +1,7 @@
 //! What each piece of glass shows. Views only read the state; clicking returns an `Act`.
 pub mod bar;
 pub mod clips;
+pub mod cloud;
 pub mod desk;
 pub mod downloads;
 pub mod home;
@@ -85,6 +86,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Note => tr("Notification island").into(),
         What::Card(c) => desk::kind_name(c.item.kind).into(),
         What::Player => tr("Now playing").into(),
+        What::Cloud(s) => cloud::name(*s).into(),
         What::Folder(n) => st.desk_folder(*n).map_or(String::new(), |i| start::desk_name(i).into()),
         What::Notch(f) => notch::title(st, f),
         What::Island(i) | What::Widget(i) => settings::island_name(*i).into(),
@@ -127,6 +129,7 @@ pub fn topics(w: &What) -> u32 {
         What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
         What::Folder(_) => ICONS | APPS | EDIT | VIEW,
         What::Code => PILL | VIEW,
+        What::Cloud(_) => EDIT | VIEW | CLOCK,
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
         What::Shot => PILL | LISTS | ICONS | VIEW,
         What::Update => UPDATE | VIEW,
@@ -220,6 +223,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Player | What::Widget(smooth_core::config::Island::Music) => (player::SIZE.0, player::SIZE.1.min(ctx.h - 90.0)),
         What::Notch(f) => notch::size(st, sh, f),
         What::Clips => clips::size(ctx),
+        What::Cloud(_) => cloud::size(ctx),
         What::Shot => clips::shot_size(st),
         What::Update => update::size(st, sh, ctx),
         What::Switcher => switcher::size(st, ctx),
@@ -298,6 +302,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Player | What::Widget(smooth_core::config::Island::Music) => player::draw(ui),
         What::Notch(f) => notch::draw(ui, f),
         What::Clips => clips::draw(ui),
+        What::Cloud(s) => cloud::draw(ui, *s),
         What::Shot => clips::shot(ui),
         What::Update => update::draw(ui),
         What::Switcher => switcher::draw(ui),

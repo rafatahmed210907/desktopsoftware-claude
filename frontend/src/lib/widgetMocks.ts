@@ -34,6 +34,9 @@ const status: WidgetStatus = {
   optionsError: null,
 };
 
+/** `&icloud=1`: signed in. Any password and any code will do. */
+const icloud = { available: true, account: query.has('icloud') ? 'ada@example.com' : (null as string | null), on: query.has('icloud'), ended: false };
+
 let programs = ['Discord', 'Google Chrome', 'Visual Studio Code', 'OBS Studio', 'Paint', 'Spotify', 'Steam', 'VLC media player', 'WinRAR', 'Zoom'].map((name, index) => ({
   name, file: `${name.toLowerCase().replaceAll(' ', '')}.exe`, running: index < 3,
 }));
@@ -80,6 +83,23 @@ export async function mockWidgets(command: string, args?: Record<string, unknown
   }
   if (command !== 'widgets_status') await new Promise((resolve) => window.setTimeout(resolve, 400));
   switch (command) {
+    case 'widgets_icloud':
+      return { ...icloud };
+    case 'widgets_icloud_sign_in':
+      icloud.account = String(args?.account);
+      return 'code';
+    case 'widgets_icloud_code':
+      if (args?.code === '') return 'code';
+      icloud.on = true;
+      return 'done';
+    case 'widgets_icloud_cancel':
+      return undefined;
+    case 'widgets_icloud_show':
+      icloud.on = args?.on === true;
+      break;
+    case 'widgets_icloud_sign_out':
+      Object.assign(icloud, { account: null, on: false });
+      break;
     case 'widgets_render':
       return mockRender(args?.dark === true);
     case 'widgets_cards':

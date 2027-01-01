@@ -29,6 +29,24 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
 - downloads.own and --reads: a ring around other browsers, and no line below a ring (platform webload.rs, downloads.rs; state.rs,
   views/bar.rs, main.rs; issue 56).
 
+2027-01-01, iCloud
+- The app signs in and out. A new feeds.icloud is taken over while the widgets run (cloud.rs cloud_turn, app.rs).
+- To-dos, the calendar and notes can be those of iCloud, and changes go back there. A helper outside of this program (icloud) talks to Apple:
+  feeds.icloud is its folder, and it is started and ends with the widgets. Both share files in the folder icloud next to the settings
+  (new: core/icloud.rs, shell/cloud.rs; core/config.rs, lib.rs; app.rs, acts.rs, state.rs, input.rs).
+- To-dos and events of iCloud have a pen that puts them into the field where new ones are typed (views/home.rs).
+- A note on the desktop shows the latest note of iCloud, or the one chosen in its menu (desk.rs, views/desk.rs, views/menu.rs); it may
+  be longer than one that is kept with the card (core/edit.rs, core/desk.rs).
+- With iCloud the cards of the calendar and the to-dos, the head of a note, and a note that cannot be changed on its card open a panel
+  that grows from the pill: the whole month with all there is to an event, all reminders with all of their properties, or all folders
+  and notes with their looks (new: core/icloud_all.rs, core/rich.rs, shell/cloud_all.rs, views/cloud.rs; state.rs, acts.rs, app.rs,
+  cloud.rs, jobs.rs, overlay.rs, ui.rs, uia.rs, views/desk.rs, home.rs, menu.rs, mod.rs, render.rs). It asks the helper through its
+  input and output. Text of several lines with looks and a caret (compose painter.rs `flow`; input.rs), parts of a panel that scroll
+  by themselves (input.rs, touch.rs), and menus with several columns or a month in them (views/menu.rs). Lines are broken once for
+  each paragraph, and given back with the pictures when no panel is open (views/cloud.rs, cloud_all.rs). The clock,
+  the pill, the island at the top, the cards, the home panel and the search lead to them, to the day, the event or the reminder itself
+  (cloud.rs, views/notch.rs, bar.rs, home.rs, desk.rs, search.rs), and they grow from where they were opened (overlay.rs).
+
 2027-01-01
 - Fixes: a widget that shares a glass opens its panel above the bar with bar.floating_panels (overlay.rs section_of; issue 38); the
   colour of a maximised window is hidden with the rest of a glass that joins another (compose glass.rs `bare`; issue 42); no input is

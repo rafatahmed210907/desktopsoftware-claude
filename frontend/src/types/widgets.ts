@@ -363,3 +363,15 @@ export interface WidgetStatus {
   options: WidgetOptions | null;
   optionsError: string | null;
 }
+
+/** The Apple Account whose calendar, reminders and notes the widgets show. */
+export interface IcloudAccount {
+  /** The helper for it comes with this copy of the app. */
+  available: boolean;
+  /** The email address, once signed in. */
+  account: string | null;
+  /** The widgets show what is in iCloud. */
+  on: boolean;
+  /** Apple wants the user to sign in again. */
+  ended: boolean;
+}

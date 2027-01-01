@@ -1404,6 +1404,8 @@ impl App {
         let wish = match (p.view, act) {
             (View::Moment, _) => (view::moment(&self.st, Instant::now()) == Some(Activity::Messages)).then_some((Wish::Grow, POINT)),
             (View::Pill | View::Rest, Some(Act::Notch(Do::Open(tab)))) => Some((Wish::Open(tab), REST)),
+            // Utility: a click on an appointment opens the calendar; resting on it still shows the day.
+            (View::Pill, Some(Act::Cloud(_))) => Some((Wish::Open(Tab::Day), REST)),
             _ => None,
         };
         let id = p.m.id;
@@ -1513,7 +1515,7 @@ impl App {
             return;
         }
         // Whatever leads elsewhere closes it.
-        let away = matches!(act, Act::Open(_) | Act::Url(_) | Act::Agent(_) | Act::NoteOpen(_) | Act::VoiceOpen);
+        let away = matches!(act, Act::Open(_) | Act::Url(_) | Act::Agent(_) | Act::NoteOpen(_) | Act::VoiceOpen | Act::Cloud(_));
         self.act(act, At { monitor, slot: Slot::Pop, from: r, x: r.cx(), y: r.bottom() });
         if away {
             self.notch.keyed = None;

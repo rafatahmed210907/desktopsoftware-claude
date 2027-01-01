@@ -7,6 +7,7 @@ use crate::surface::{Poke, STEP};
 use crate::views::topic;
 use smooth_core::edit::TextBox;
 use smooth_core::i18n::tr;
+use smooth_core::icloud::{self, Op};
 use smooth_core::removal::Remove;
 use smooth_core::start::{StartPins, Tile, AMONG_ALL};
 use smooth_core::stash::StashKind;
@@ -119,7 +120,8 @@ impl App {
     }
     pub fn act(&mut self, a: Act, at: At) {
         // A menu is gone once something was chosen from it.
-        if at.slot == Slot::Menu {
+        // Utility: but not when it only turns to another month.
+        if at.slot == Slot::Menu && !matches!(a, Act::Cloud(crate::cloud_all::Do::Leaf(_))) {
             self.close_menu();
         }
         match a {
@@ -144,6 +146,9 @@ impl App {
                 if self.is_open(&w, at.monitor) && !self.soft {
                     self.close(true)
                 } else {
+                    if matches!(w, What::Cloud(_)) {
+                        self.all_from(at);
+                    }
                     let from = (floats(&self.st, &w) || matches!(w, What::Widget(smooth_core::config::Island::Apps))).then_some(at.from);
                     self.open(w, Some(at.monitor), from)
                 }
@@ -361,6 +366,12 @@ impl App {
                 let gone = self.st.stash.clear();
                 self.forget_pictures(gone);
             }
+            Act::TodoDone(i) if self.st.cloud.is_some() => self.todo_done(i),
+            Act::TodoDelete(i) if self.st.cloud.is_some() => self.todo_delete(i),
+            Act::EventDelete(i) if self.st.cloud.is_some() => self.event_delete(i),
+            Act::TodoEdit(i) => self.cloud_edit(Field::Todo, i),
+            Act::Cloud(d) => self.all_do(d, at),
+            Act::EventEdit(i) => self.cloud_edit(Field::Agenda, i),
             Act::TodoDone(i) => {
                 if let Some(t) = self.st.todos.get_mut(i) {
                     t.done ^= true;
@@ -894,12 +905,28 @@ impl App {
         match f {
             Field::Search | Field::Filter | Field::Clips | Field::Setting | Field::Tasks | Field::Desk => {}
             Field::FolderName => self.set_field(None),
+            Field::Cloud(c) => self.cell_enter(c),
             Field::Todo | Field::Agenda => {
+                if self.cloud_edited(f, &text) {
+                    clear(self);
+                    return;
+                }
                 let today = self.st.today();
                 // On another day's page a day has to be named only to mean a different one.
                 let page = if f == Field::Agenda { self.st.day } else { today };
                 let Some(e) = quickadd::parse(&text, today, page) else { return };
                 let day = e.day;
+                if self.st.cloud.is_some() {
+                    let add = match (f, e.minutes) {
+                        (Field::Todo, None) => Op::TodoAdd { day: icloud::due(&text, &e, today), text: e.title },
+                        (_, m) => Op::EventAdd { title: e.title, start: day.at(m.unwrap_or(0)), all_day: m.is_none() },
+                    };
+                    if f == Field::Todo && matches!(add, Op::EventAdd { .. }) {
+                        self.st.day = day;
+                    }
+                    self.cloud_do(add);
+                    return clear(self);
+                }
                 match (f, e.minutes) {
                     (Field::Todo, None) => {
                         self.st.todos.push(Todo { text: e.title, done: false, day });
@@ -980,6 +1007,7 @@ impl App {
             Field::Name => self.set(|c| c.general.name = t),
             Field::Font => self.set(|c| c.look.font = t),
             Field::Desk => self.keep_note(true),
+            Field::Cloud(c) => self.cell_left(c),
             Field::FolderName => match self.st.naming_folder.take() {
                 Some(Naming::Start(id)) => self.arrange_in(id >= AMONG_ALL, |p| p.rename(id, &t)),
                 Some(Naming::Desk(n)) => self.name_card(n, t),
@@ -1023,6 +1051,10 @@ impl App {
 
     /// To-dos ticked off before today have done their duty.
     pub fn tidy(&mut self) {
+        // Utility: what is in iCloud is none of our business.
+        if self.st.cloud.is_some() {
+            return;
+        }
         let today = self.st.today();
         self.st.todos.retain(|t| !(t.done && t.day < today));
         let old = self.st.now - 90 * 86400;

@@ -406,8 +406,8 @@ wallpaper is used that Wallpaper Engine names in its `config.json` for that scre
 
 ## Privacy
 
-There is no account and no telemetry. What you copy is remembered in a folder on
-the PC, which can be switched off under Keys & privacy. Weather, calendars,
+The app has no account of its own and no telemetry. What you copy is remembered in a folder on
+the PC, which can be switched off under Keys & privacy. Weather, calendars, iCloud
 and GitHub activity use the network only once you switch them on, lyrics while they can be seen. Looking for
 your town sends the name you type to Open-Meteo (`towns.rs`). The program does not
 look for new versions of itself.
@@ -415,6 +415,22 @@ look for new versions of itself.
 The app keeps a list of the programs you open, for choosing which of them get
 glass: only file names and what the programs call themselves, never when or how
 long. It stays on the PC.
+
+## iCloud
+
+Weather & accounts > iCloud signs in to an Apple Account; the to-dos, the calendar and the notes are then
+those of Apple, and changes go back there. `core-widgets/src/icloud.rs` starts `signin.py --talk` of the helper
+(`vendor/smooth/icloud`) and hands over the email, the password and then the code from another device, or has a security key
+touched. The password is not written down anywhere. What Apple gives out for it is in `%LOCALAPPDATA%\icloud-bridge`:
+whoever can read that folder can read the calendar, reminders and notes, so it is as safe as the Windows account.
+
+`feeds.icloud` in `config.toml` names the folder of the helper. Running widgets take a change over at once
+(`App::cloud_turn`): the to-dos and events of this PC stay in their files meanwhile and are back when it is off.
+Signing out switches it off, waits until the helper has sent what is left, and deletes the session and what the widgets kept.
+
+The helper is looked for in the folder `icloud` next to `utility-widgets.exe`, then in the folder `feeds.icloud` names; a
+debug build also takes `vendor/smooth/icloud` with a `.venv`. `scripts/build-icloud.ps1` makes `dist/icloud` with a Python
+of its own. Without the helper the page says that this version comes without iCloud.
 
 ## Steam
 

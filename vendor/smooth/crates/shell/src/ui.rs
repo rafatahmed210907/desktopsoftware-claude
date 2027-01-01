@@ -330,6 +330,9 @@ pub struct Out {
     pub marquee: Option<(Rect, String, TextStyle)>,
     /// Text fields: where the text starts, how wide it is, its size.
     pub edits: Vec<(Field, Rect, f32)>,
+    /// Utility: those with several lines, and where their text is; and the parts that scroll by themselves, with their height.
+    pub docs: Vec<(crate::cloud_all::Cell, Rect)>,
+    pub lanes: Vec<(crate::cloud_all::Lane, Rect, f32)>,
     /// Utility: the places of the pins in Start, also those without one.
     pub pin_cells: Vec<Rect>,
     /// Utility: the places of the tiles of quick settings while they are arranged.

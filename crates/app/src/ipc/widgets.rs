@@ -7,13 +7,14 @@
 //! Every change is recorded in the audit log.
 
 use std::path::PathBuf;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use base64::Engine;
 use core_model::{AuditOutcome, Privilege};
 use core_widgets::PROGRAM;
 use core_widgets::desktop::{Desktop, Mode, Status};
+use core_widgets::icloud::{Account, SignIn};
 use core_widgets::programs::{self, Listed, Program};
 use serde_json::{Map, Value, json};
 use tauri::{AppHandle, Emitter, Manager};
@@ -31,6 +32,8 @@ pub struct WidgetState {
     programs: Mutex<Option<Vec<Program>>>,
     /// The first start has turned them on, and nobody has said so yet.
     introduce: AtomicBool,
+    /// Somebody is signing in to iCloud.
+    sign_in: Mutex<Option<Arc<SignIn>>>,
 }
 
 /// Emitted once the first start of the app has turned the widgets on.
@@ -473,6 +476,110 @@ pub async fn widgets_forget_program(app: AppHandle, file: String) -> Result<Vec<
 pub async fn widgets_towns(name: String) -> Result<Vec<core_widgets::towns::Town>, String> {
     jobs::blocking(move || core_widgets::towns::find(&name).map_err(|error| error.to_string()))
         .await
+}
+
+/// The Apple account of the widgets.
+#[tauri::command]
+pub async fn widgets_icloud() -> Result<Account, String> {
+    jobs::blocking(|| desktop()?.icloud().map_err(|error| error.to_string())).await
+}
+
+fn signing_in(app: &AppHandle) -> std::sync::MutexGuard<'_, Option<Arc<SignIn>>> {
+    let state = app.state::<WidgetState>().inner();
+    state
+        .sign_in
+        .lock()
+        .unwrap_or_else(|held| held.into_inner())
+}
+
+/// One step of signing in. Answers with what Apple wants next: `code`, `key`
+/// or `done`; then the widgets show what is in iCloud. Neither the address nor
+/// the password is logged.
+async fn sign_in_step(
+    app: AppHandle,
+    work: impl FnOnce(&SignIn) -> Result<String, core_widgets::WidgetError> + Send + 'static,
+) -> Result<String, String> {
+    let now = signing_in(&app).clone();
+    let now = now.ok_or("Signing in was interrupted. Start again.")?;
+    let step = jobs::blocking(move || work(&now).map_err(|error| error.to_string())).await?;
+    if step == "done" {
+        signing_in(&app).take();
+        let detail = "Signed in to iCloud for the widgets";
+        change(app, "widgets.icloud", detail.to_owned(), |desktop| {
+            desktop.icloud_show(true)
+        })
+        .await?;
+    }
+    Ok(step)
+}
+
+#[tauri::command]
+pub async fn widgets_icloud_sign_in(
+    app: AppHandle,
+    account: String,
+    password: String,
+) -> Result<String, String> {
+    let next = jobs::blocking(|| {
+        desktop()?
+            .icloud_sign_in()
+            .map_err(|error| error.to_string())
+    })
+    .await?;
+    *signing_in(&app) = Some(Arc::new(next));
+    sign_in_step(app, move |now| now.with_password(&account, &password)).await
+}
+
+/// The code from another device of the user, or another one if it is empty.
+#[tauri::command]
+pub async fn widgets_icloud_code(app: AppHandle, code: String) -> Result<String, String> {
+    sign_in_step(app, move |now| {
+        if code.is_empty() {
+            now.another_code()
+        } else {
+            now.with_code(&code)
+        }
+    })
+    .await
+}
+
+/// The security key that was asked for is touched now.
+#[tauri::command]
+pub async fn widgets_icloud_key(app: AppHandle) -> Result<String, String> {
+    sign_in_step(app, SignIn::with_key).await
+}
+
+#[tauri::command]
+pub async fn widgets_icloud_cancel(app: AppHandle) -> Result<(), String> {
+    let now = signing_in(&app).take();
+    jobs::blocking(move || {
+        if let Some(now) = now {
+            now.cancel();
+        }
+        Ok(())
+    })
+    .await
+}
+
+/// Shows what is in iCloud in the widgets, or no longer, while staying signed in.
+#[tauri::command]
+pub async fn widgets_icloud_show(app: AppHandle, on: bool) -> Result<Status, String> {
+    let detail = format!("iCloud in the widgets: {}", if on { "on" } else { "off" });
+    change(app, "widgets.icloud", detail, move |desktop| {
+        desktop.icloud_show(on)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn widgets_icloud_sign_out(app: AppHandle) -> Result<Status, String> {
+    let detail = "Signed out of iCloud; everything stays there";
+    change(
+        app,
+        "widgets.icloud",
+        detail.to_owned(),
+        Desktop::icloud_sign_out,
+    )
+    .await
 }
 
 /// Opens the widgets' own settings window.

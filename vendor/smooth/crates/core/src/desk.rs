@@ -247,10 +247,13 @@ pub fn shown(s: CardSize, all: usize) -> (usize, usize) {
 
 /// Lines are fine, other signs that cannot be seen are not.
 pub fn clean(s: &str) -> String {
-    if !s.chars().any(|c| c.is_control() && c != '\n') && s.chars().count() <= TEXT_MOST {
+    clean_to(s, TEXT_MOST)
+}
+pub fn clean_to(s: &str, most: usize) -> String {
+    if !s.chars().any(|c| c.is_control() && c != '\n') && s.chars().count() <= most {
         return s.into();
     }
-    s.replace("\r\n", "\n").chars().map(|c| if c == '\r' { '\n' } else { c }).map(|c| if c.is_control() && c != '\n' { ' ' } else { c }).take(TEXT_MOST).collect()
+    s.replace("\r\n", "\n").chars().map(|c| if c == '\r' { '\n' } else { c }).map(|c| if c.is_control() && c != '\n' { ' ' } else { c }).take(most).collect()
 }
 
 /// How large a card is, in units of the interface on a screen of `MEANT`. How wide a title is depends on its text.
