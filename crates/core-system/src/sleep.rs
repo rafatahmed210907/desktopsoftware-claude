@@ -5,7 +5,7 @@
 
 use serde::Serialize;
 
-use crate::os::{hidden_command, windows_tool};
+use crate::os::{console_text, hidden_command, windows_tool};
 
 fn powercfg(args: &[&str]) -> Result<(), String> {
     let output = hidden_command(windows_tool("powercfg"))
@@ -17,7 +17,7 @@ fn powercfg(args: &[&str]) -> Result<(), String> {
     }
     let said = [output.stderr, output.stdout]
         .iter()
-        .map(|text| String::from_utf8_lossy(text).trim().to_owned())
+        .map(|text| console_text(text).trim().to_owned())
         .find(|text| !text.is_empty());
     Err(said.unwrap_or_else(|| format!("powercfg failed with {}", output.status)))
 }

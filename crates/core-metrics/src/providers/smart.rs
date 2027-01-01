@@ -19,7 +19,7 @@
 
 use core_model::{DiskHealth, DiskInfo, DiskSmart};
 
-use super::smart_native::{self, NativeSmart};
+use super::smart_native::{self, NativeSmart, ReadError};
 
 /// Bus and media type of a physical drive, from `MSFT_PhysicalDisk`.
 #[derive(Debug, Clone, Default)]
@@ -57,7 +57,7 @@ pub struct StorageMap {
     /// Bus/media type per drive index.
     pub info: Vec<(u32, PhysicalInfo)>,
     /// Raw SMART per drive index, or why it couldn't be read.
-    pub native: Vec<(u32, Result<NativeSmart, String>)>,
+    pub native: Vec<(u32, Result<NativeSmart, ReadError>)>,
 }
 
 impl StorageMap {
@@ -222,14 +222,14 @@ fn severity(health: &DiskHealth) -> u8 {
 }
 
 /// Turns a failed raw-SMART read into advice.
-fn explain_native_error(error: &str, info: Option<&PhysicalInfo>) -> String {
+fn explain_native_error(error: &ReadError, info: Option<&PhysicalInfo>) -> String {
     if info.is_some_and(|info| info.bus_type == 7) {
         "USB enclosures usually don't pass SMART through, so the health percentage isn't available"
             .to_owned()
-    } else if error.to_ascii_lowercase().contains("denied") {
+    } else if error.denied {
         "Run as administrator to read the drive's SMART data (health %, sectors)".to_owned()
     } else {
-        format!("SMART unavailable: {error}")
+        format!("SMART unavailable: {}", error.text)
     }
 }
 
@@ -538,6 +538,22 @@ mod tests {
             },
             smart: DiskSmart::default(),
         }
+    }
+
+    #[test]
+    fn missing_rights_are_explained_in_any_language() {
+        let error = |denied| ReadError {
+            text: "Couldn't open drive 0: 액세스가 거부되었습니다.".to_owned(),
+            denied,
+        };
+        assert_eq!(
+            explain_native_error(&error(true), None),
+            "Run as administrator to read the drive's SMART data (health %, sectors)"
+        );
+        assert_eq!(
+            explain_native_error(&error(false), None),
+            "SMART unavailable: Couldn't open drive 0: 액세스가 거부되었습니다."
+        );
     }
 
     #[test]
