@@ -167,6 +167,17 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             v.push(hit(tr(name), smooth_core::NAME, IconRef::Glyph(glyph), tr("Command"), act, s - 30));
         }
     }
+    // Utility: the panels of iCloud.
+    if st.cloud.is_some() {
+        use crate::cloud_all::{Do, Section};
+        let panels = [(Section::Calendar, g::CALENDAR, "Calendar"), (Section::Reminders, g::TODO, "To do"), (Section::Notes, g::EDIT, "Notes")];
+        for (section, glyph, also) in panels {
+            let name = crate::views::cloud::name(section);
+            if let Some(s) = [name, also, tr(also)].into_iter().filter_map(|n| search::score(q, n)).max() {
+                v.push(hit(name, "iCloud", IconRef::Glyph(glyph), tr("Command"), Act::Cloud(Do::Open(section, None)), s + 30));
+            }
+        }
+    }
     for (name, url, glyph) in PAGES {
         if let Some(s) = search::score(q, tr(name)).max(search::score(q, name)) {
             v.push(hit(tr(name), tr("Windows settings"), IconRef::Glyph(*glyph), tr("Settings"), Act::Url(url.to_string()), s - 45));

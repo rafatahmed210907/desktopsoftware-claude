@@ -145,7 +145,7 @@ pub fn publish(a: &App) {
                     role: Some(spot.role),
                     r: px(r.offset(f.rect.x, f.rect.y)),
                     value: spot.value,
-                    text: field.map(|x| if x == Field::WifiPassword { String::new() } else { a.st.draft(x).to_string() }),
+                    text: field.map(|x| if x == Field::WifiPassword { String::new() } else { a.st.words_of(x) }),
                     secret: field == Some(Field::WifiPassword),
                     hidden,
                 });

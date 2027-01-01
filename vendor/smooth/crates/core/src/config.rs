@@ -867,6 +867,8 @@ impl Default for Switcher {
 pub struct Feeds {
     pub github: String,
     pub calendars: Vec<String>,
+    /// Utility: the folder of the helper that talks to iCloud; empty: to-dos, events and notes stay on this computer.
+    pub icloud: String,
     pub clipboard: bool,
     /// Not what looks like an access key or a private key.
     pub skip_secrets: bool,
@@ -1049,7 +1051,7 @@ impl Default for Games {
 }
 impl Default for Feeds {
     fn default() -> Self {
-        Self { github: String::new(), calendars: vec![], clipboard: true, skip_secrets: true }
+        Self { github: String::new(), calendars: vec![], icloud: String::new(), clipboard: true, skip_secrets: true }
     }
 }
 

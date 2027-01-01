@@ -140,6 +140,16 @@ SOFTWARE.
   `crates/core-color/src/amd.rs` follow its headers. The library itself
   (`atiadlxx.dll`) comes with AMD's driver and is not shipped.
 
+## pyicloud
+
+- Source: https://github.com/timlaing/pyicloud
+- Copyright (c) 2025 The PyiCloud Authors
+- License: MIT
+- Usage in this project: the optional helper that `feeds.icloud` in the
+  settings of the widgets points to uses it to reach iCloud. The source of the
+  helper is in `vendor/smooth/icloud`; the library is installed separately and
+  not shipped.
+
 ## Smooth
 
 - Source: https://github.com/fursonek/smooth, version 0.6.0 with parts of 0.7.0 and 0.7.1

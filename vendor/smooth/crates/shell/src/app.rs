@@ -116,6 +116,11 @@ pub enum Tick {
     Bright,
     Weather,
     Calendars,
+    /// Utility: has the helper for iCloud written something?
+    Cloud,
+    /// Utility: a note goes to iCloud, and has anything changed there while a panel of it is open?
+    CloudKeep,
+    CloudLook,
     Github,
     Limits,
     Agents,
@@ -403,6 +408,10 @@ pub struct App {
     pub lock: crate::lock::Lock,
     /// Utility: the island at the top of the screen.
     pub notch: crate::notch::Notch,
+    /// Utility: what talks to iCloud.
+    pub helper: crate::cloud::Helper,
+    /// Utility: the caret of a long text has moved, and should be seen.
+    pub follow: bool,
     quit: bool,
 }
 
@@ -458,8 +467,10 @@ impl App {
         // Before the bar is measured: without Steam there is no island for it.
         st.steam = Some(Island::Steam).filter(|i| st.cfg.bar.order.contains(i)).and_then(|_| os::steam::now());
         st.user = util::user_name();
-        st.todos = store::load(&file("todos.json"));
-        st.own = store::load(&file("events.json"));
+        if st.cfg.feeds.icloud.is_empty() {
+            st.todos = store::load(&file("todos.json"));
+            st.own = store::load(&file("events.json"));
+        }
         st.stash = store::load(&file("stash.json"));
         st.screen = store::load(&file("screen.json"));
         st.used = store::load(&file("recent-apps.json"));
@@ -572,9 +583,12 @@ impl App {
             desk: Default::default(),
             lock: Default::default(),
             notch: Default::default(),
+            helper: Default::default(),
+            follow: false,
             quit: false,
         };
         a.tidy();
+        a.cloud_start();
         if !a.run.trial && store::read(&file("config.toml")).is_some_and(|t| !Config::knows_the_new(&t)) {
             a.unsaved.config = true;
             a.after(Tick::Save, 1000);
@@ -756,6 +770,7 @@ impl App {
                 self.to.loader.load(k, window);
             }
         }
+        self.lanes_settle();
         self.check_focus();
         self.demand();
         crate::uia::publish(self);
@@ -1127,6 +1142,9 @@ impl App {
                     self.after(Tick::Calendars, 30 * 60_000);
                 }
             }
+            Tick::Cloud => self.cloud_tick(),
+            Tick::CloudKeep => self.notes_keep(),
+            Tick::CloudLook => self.all_tick(),
             Tick::Github => {
                 if !self.st.cfg.feeds.github.is_empty() {
                     jobs::github(&self.link, &self.st.cfg.feeds.github);
@@ -1176,6 +1194,7 @@ impl App {
                 let _ = self.to.batteries.send(os::batteries::Cmd::Look);
             }
             Tick::Trim => {
+                self.all_rest();
                 self.give_back();
                 // Utility: most of what is left is from the start and is never looked at again.
                 if self.shown.panel.is_none() && !self.game {
@@ -1352,6 +1371,7 @@ impl App {
             Ev::Ending => {
                 self.screen_time();
                 self.save();
+                self.all_end();
                 self.lock_ends();
             }
             Ev::Call(Call::Quit) => self.quit(),
@@ -1852,7 +1872,12 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Msg::Events(v) => {
-                st.events = v;
+                if st.cloud.is_some() {
+                    st.feed = v;
+                    self.cloud_show();
+                } else {
+                    st.events = v;
+                }
                 self.dirty |= topic::AGENDA;
             }
             Msg::Github(v) => {
@@ -1954,6 +1979,7 @@ impl App {
                 self.dirty |= topic::APPS;
             }
             Msg::DeskGone => self.desk_gone(),
+            Msg::Cloud(which, said) => self.cloud_said(which, said),
             Msg::Unheard(aumid, app) => {
                 let id = self.st.sender_of(&aumid, &app);
                 self.show(&id);
@@ -2923,6 +2949,7 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
+            What::Cloud(s) => self.all_open(*s),
             What::Home | What::Day => {
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();
@@ -3001,6 +3028,9 @@ impl App {
         }
         self.commit_field();
         self.set_field(None);
+        if matches!(p.what, What::Cloud(_)) {
+            self.all_shut();
+        }
         (self.st.pin_drag, self.st.tile_drag) = (None, None);
         self.cancel(Tick::StartGroup);
         self.forget_password();
@@ -3045,6 +3075,9 @@ impl App {
         self.shown.tip = None;
         self.cancel(Tick::Tip);
         self.focus = None;
+        if let What::Menu(Menu::Cloud(crate::cloud_all::Pick::Date(d))) = &what {
+            self.st.all.leaf = self.st.all.chosen(*d).unwrap_or(self.st.today());
+        }
         self.shown.menu = Some(Panel { what, monitor, from: rect(x, y, 0.0, 0.0) });
         self.dirty |= topic::VIEW;
         if !self.run.hands_off {
@@ -3582,10 +3615,10 @@ impl App {
         if u.config {
             ok &= st.cfg.save(&file("config.toml")).is_ok();
         }
-        if u.todos {
+        if u.todos && st.cloud.is_none() {
             ok &= store::save(&file("todos.json"), &st.todos).is_ok();
         }
-        if u.own {
+        if u.own && st.cloud.is_none() {
             ok &= store::save(&file("events.json"), &st.own).is_ok();
         }
         if u.stash {
@@ -3614,6 +3647,7 @@ impl App {
     fn leave(&mut self) {
         self.screen_time();
         self.save();
+        self.all_end();
         audio::stop_listening();
         os::voice::give_back(&self.to.voice);
         os::idle::hide_pointer(false);
@@ -3774,6 +3808,308 @@ mod tests {
         });
     }
 
+    /// Utility: what is clicked and typed becomes a file for the helper, and is seen at once.
+    #[test]
+    #[ignore = "starts the whole program on a desktop that is never shown, with settings of its own in SMOOTH_HOME"]
+    fn icloud_is_changed_from_the_home_panel_and_a_note() {
+        assert!(std::env::var_os("SMOOTH_HOME").is_some(), "never with the settings of the user");
+        crate::hidden::there(windows::core::w!("SmoothCloudTest"), || {
+            unsafe { windows::Win32::System::Ole::OleInitialize(None) }.unwrap();
+            let today = smooth_core::date::Date::of(util::local_now());
+            let state = |seen: u64, problem: &str| {
+                let at = today.at(13 * 60);
+                let text = format!(
+                    r#"{{"seen": {seen}, "status": "ok", "made": {{}}, "problem": {problem},
+                    "todos": [{{"id": "R1", "text": "Water the plants", "done": false, "day": {{"y": {}, "m": {}, "d": {}}}, "edit": true}},
+                              {{"id": "R2", "text": "Every week", "done": false, "day": {{"y": {0}, "m": {1}, "d": {2}}}, "edit": false}}],
+                    "events": [{{"id": "h/e", "title": "Lunch", "place": "Cafe", "start": {at}, "end": {}, "all_day": false, "edit": true}},
+                               {{"id": "h/r", "title": "Repeats", "place": "", "start": {at}, "end": {2}, "all_day": false, "edit": false}}],
+                    "notes": [{{"id": "N1", "title": "Groceries", "text": "Groceries\nmilk\neggs", "edit": true, "edited": 20}},
+                              {{"id": "N2", "title": "Old", "text": "Old", "edit": false, "edited": 10}}]}}"#,
+                    today.y,
+                    today.m,
+                    today.d,
+                    at + 1800
+                );
+                let dir = file("icloud");
+                std::fs::create_dir_all(&dir).unwrap();
+                std::fs::write(dir.join("state.json"), text).unwrap();
+            };
+            let ops = || {
+                let mut all: Vec<_> = std::fs::read_dir(file("icloud").join("ops")).into_iter().flatten().flatten().map(|f| f.path()).collect();
+                all.sort();
+                all.into_iter().map(|p| std::fs::read_to_string(p).unwrap().split_whitespace().collect::<Vec<_>>().join(" ")).collect::<Vec<_>>()
+            };
+            state(0, "null");
+            let _ = std::fs::remove_dir_all(file("icloud").join("ops"));
+            std::fs::write(file("todos.json"), "[]").unwrap();
+            std::fs::write(file("config.toml"), "[general]\nwelcomed = true\n[feeds]\nicloud = 'C:\\not\\there'\n[home]\ntodo = true\n[desktop]\non = true\n[[desktop.items]]\nkind = \"note\"\n[[desktop.items]]\nkind = \"todo\"\nx = 3000\n[[desktop.items]]\nkind = \"calendar\"\nx = -3000\n").unwrap();
+            let mut a = App::new(Run { trial: true, hands_off: true, screens: 1 }).unwrap();
+            go(&mut a, 1200);
+            let m = (a.screens[0].m.id, a.screens[0].m.w, a.screens[0].m.h);
+            let at = crate::acts::At { monitor: m.0, slot: Slot::Bar(Island::Apps), from: rect(0.0, 0.0, 9.0, 9.0), x: 0.0, y: 0.0 };
+            let mut leads = a.leads();
+            leads.sort_by_key(|d| format!("{d:?}"));
+            use crate::cloud_all::{Do, Section};
+            let (single, whole): (Vec<_>, Vec<_>) = leads.into_iter().partition(|d| matches!(d, Do::SeeDay(_) | Do::SeeTask(_)));
+            assert_eq!(whole, [Do::Open(Section::Calendar, None), Do::Open(Section::Notes, Some("N1".into())), Do::Open(Section::Reminders, None)], "each card opens its panel");
+            let tasks = single.iter().filter(|d| matches!(d, Do::SeeTask(_))).count();
+            assert_eq!((tasks, single.len() - tasks), (2, today.month_len() as usize), "and each reminder and day on it itself");
+            assert_eq!((a.st.todos.len(), a.st.agenda(today).len()), (2, 2));
+            assert_eq!(a.st.agenda(today).iter().map(|e| e.4).collect::<Vec<_>>(), [Some(0), None], "one that repeats is only shown");
+            a.open(What::Home, Some(m.0), None);
+            a.st.tab = Tab::Todo;
+            a.dirty = topic::ALL;
+            go(&mut a, 900);
+            crate::hidden::picture(a.screens[0].show, (0, 0, m.1, m.2), "cloud-home");
+
+            a.act(Act::TodoDone(0), at);
+            assert!(a.st.todos[0].done && ops()[0].contains(r#""do": "todo_set", "item": "R1", "done": true"#), "{:?}", ops());
+            a.act(Act::TodoEdit(0), at);
+            assert_eq!(a.st.draft(Field::Todo), "Water the plants");
+            a.set_field(None);
+            assert_eq!((a.st.draft(Field::Todo), ops().len()), ("", 1), "without Enter nothing happens");
+            a.act(Act::TodoEdit(0), at);
+            a.st.drafts.insert(Field::Todo, TextBox::new("Water the plants at 18:00"));
+            a.act(Act::Submit(Field::Todo), at);
+            assert_eq!((a.st.todos[0].text.as_str(), a.st.draft(Field::Todo), a.st.todos.len()), ("Water the plants at 18:00", "", 2), "a to-do stays one");
+            a.st.drafts.insert(Field::Todo, TextBox::new("Milk"));
+            a.act(Act::Submit(Field::Todo), at);
+            assert!(a.st.todos[2].text == "Milk" && ops()[2].contains(r#""text": "Milk", "day": null"#), "{:?}", ops());
+            a.act(Act::TodoDelete(2), at);
+            assert!(a.st.todos.len() == 2 && ops()[3].contains(r#""item": "new:"#), "{:?}", ops());
+
+            a.act(Act::EventEdit(0), at);
+            assert_eq!(a.st.draft(Field::Agenda), "Lunch 13:00");
+            crate::hidden::picture(a.screens[0].show, (0, 0, m.1, m.2), "cloud-edit");
+            a.st.drafts.insert(Field::Agenda, TextBox::new("Dinner 19:30"));
+            a.act(Act::Submit(Field::Agenda), at);
+            let e = &a.st.events[0];
+            assert_eq!((e.title.as_str(), e.start, e.end), ("Dinner", today.at(19 * 60 + 30), today.at(20 * 60)), "as long as it was");
+            assert!(ops()[4].contains(r#""base": { "title": "Lunch""#), "{:?}", ops());
+            a.close(false);
+
+            assert!(a.st.note_open(0));
+            a.write_note(0, 0);
+            a.st.drafts.get_mut(&Field::Desk).unwrap().insert_lines("\nbread");
+            a.keep_note(false);
+            assert!(ops()[5].contains(r#""base": "Groceries\nmilk\neggs", "text": "Groceries\nmilk\neggs\nbread""#), "{:?}", ops());
+            a.keep_note(false);
+            assert_eq!(ops().len(), 6, "nothing new, nothing said");
+            a.st.drafts.get_mut(&Field::Desk).unwrap().insert_lines("!");
+            // The helper refuses the change while somebody is still typing.
+            state(u64::MAX / 2, r#"{"id": 9999999999999, "text": "changed elsewhere"}"#);
+            go(&mut a, 1500);
+            assert!(ops().len() == 7 && ops()[6].contains("bread!"), "what was typed is handed over: {:?}", ops());
+            assert!(a.st.noting.is_none() && a.st.desk.writing.is_none());
+            assert!(a.st.toast.as_ref().is_some_and(|t| t.note.body == "changed elsewhere"));
+            assert_eq!(a.st.cfg.desktop.items[0].text, "", "the card itself keeps nothing of it");
+            a.save();
+            assert_eq!(std::fs::read_to_string(file("todos.json")).unwrap(), "[]", "the list of this computer is left alone");
+        });
+    }
+    /// Utility: the panels of iCloud, with the mouse and the keyboard as somebody uses them. The helper is not there; what it
+    /// would be asked is looked at, and answered here.
+    #[test]
+    #[ignore = "starts the whole program on a desktop that is never shown, with settings of its own in SMOOTH_HOME"]
+    fn the_panels_of_icloud_are_used() {
+        assert!(std::env::var_os("SMOOTH_HOME").is_some(), "never with the settings of the user");
+        crate::hidden::there(windows::core::w!("SmoothPanelTest"), || {
+            use crate::cloud_all::{demo, Cell, Do, Section, Want};
+            use crate::win::Button;
+            use serde_json::{json, Value};
+            use ::windows::Win32::UI::Input::KeyboardAndMouse::{VK_END, VK_RETURN};
+            unsafe { windows::Win32::System::Ole::OleInitialize(None) }.unwrap();
+            let _ = std::fs::remove_dir_all(file("icloud"));
+            let mut a = App::new(Run { trial: true, hands_off: true, screens: 1 }).unwrap();
+            a.st.cfg.general.welcomed = true;
+            go(&mut a, 1200);
+            a.close(false);
+            demo(&mut a.st);
+            let m = (a.screens[0].m.id, a.screens[0].m.w, a.screens[0].m.h);
+            let at = crate::acts::At { monitor: m.0, slot: Slot::Bar(Island::Status), from: rect(0.0, 0.0, 9.0, 9.0), x: 0.0, y: 0.0 };
+            let click = |a: &mut App, slot: Slot, label: &str| {
+                go(a, 120);
+                let s = a.screens[0].surface(slot).unwrap_or_else(|| panic!("nothing is open for {label}"));
+                let labels = || s.page.out.spots.iter().map(|p| p.label.to_string()).collect::<Vec<_>>();
+                let r = s.page.out.spots.iter().rfind(|p| *p.label == *label).unwrap_or_else(|| panic!("no {label} in {:?}", labels())).r.offset(s.rect.x, s.rect.y);
+                let (k, w, input) = (a.screens[0].scale, &a.screens[0].m, a.screens[0].input);
+                let (x, y) = (w.x + (r.cx() * k) as i32, w.y + (r.cy() * k) as i32);
+                for e in [Ev::Move(input, x, y), Ev::Press(input, Button::Left, x, y), Ev::Release(input, Button::Left, x, y)] {
+                    a.event(e);
+                }
+                go(a, 120);
+            };
+            let write = |a: &mut App, s: &str| s.chars().for_each(|c| a.event(Ev::Char(c)));
+            let asked = |a: &mut App, name: &str| -> (Value, Want) {
+                let log = std::mem::take(&mut a.helper.log);
+                let names: Vec<_> = log.iter().map(|l| l.0.clone()).collect();
+                log.into_iter().rfind(|l| l.0 == name).map(|l| (l.1, l.2)).unwrap_or_else(|| panic!("no {name} in {names:?}"))
+            };
+
+            // The calendar: an event, its title, another hour, and only this one of many.
+            a.act(Act::Cloud(Do::Open(Section::Calendar, None)), at);
+            go(&mut a, 700);
+            let pop = crate::overlay::grows_from(&a.st, &What::Cloud(Section::Notes)).map_or(Slot::Pop, Slot::Bar);
+            assert_eq!(pop, Slot::Bar(Island::Status), "it opens where it was asked for");
+            assert_eq!(asked(&mut a, "events").0["first"], "2026-12-28T00:00");
+            click(&mut a, pop, "Dinner with Ana");
+            let (with, want) = asked(&mut a, "event");
+            assert_eq!(with["id"], "6");
+            let full = json!({"id": "6", "cal": "a", "title": "Dinner with Ana", "place": "Da Enzo", "start": "2027-01-07T19:30", "end": "2027-01-07T21:30", "all_day": false, "repeats": true, "edit": true,
+                "url": "", "notes": "Table for four", "free": false, "etag": "e1", "alerts": [30], "repeat": {"freq": "weekly", "interval": 1, "count": 0, "until": "", "days": [], "odd": false}, "guests": [], "why": ""});
+            a.all_said(want, Ok(full));
+            assert!(a.st.all.event.as_ref().is_some_and(|f| f.open()), "{:?}", a.st.all.problem);
+            click(&mut a, pop, "New Event");
+            a.event(Ev::Key(VK_END.0));
+            write(&mut a, "!");
+            click(&mut a, pop, "Time");
+            assert_eq!(a.st.field, Some(Field::Cloud(Cell::ToTime)));
+            if let Some(t) = a.st.drafts.get_mut(&Field::Cloud(Cell::ToTime)) {
+                *t = TextBox::new("22:15");
+            }
+            click(&mut a, pop, "Starts");
+            crate::hidden::picture(a.screens[0].show, (0, 0, m.1, m.2), "panel-date");
+            click(&mut a, Slot::Menu, "Friday, January 8");
+            click(&mut a, pop, "Alert");
+            click(&mut a, Slot::Menu, "1 hour before");
+            click(&mut a, pop, "Wednesday");
+            click(&mut a, pop, "Save");
+            assert!(a.helper.log.iter().all(|l| l.0 != "event_save"), "which of them is asked first");
+            crate::hidden::picture(a.screens[0].show, (0, 0, m.1, m.2), "panel-event");
+            click(&mut a, pop, "Only this event");
+            let (with, want) = asked(&mut a, "event_save");
+            let d = &with["data"];
+            assert_eq!((&with["scope"], &with["etag"], &d["title"], &d["start"], &d["end"]), (&json!("this"), &json!("e1"), &json!("Dinner with Ana!"), &json!("2027-01-08T19:30"), &json!("2027-01-08T22:15")));
+            assert_eq!((&d["alerts"], &d["repeat"]["days"]), (&json!([60]), &json!(["FR", "WE"])), "the day it is on stays one of them");
+            a.all_said(want, Ok(Value::Null));
+            assert!(a.st.all.event.is_none());
+
+            // The reminders: one is ticked, one is added, and one is changed and left.
+            click(&mut a, pop, "Reminders");
+            go(&mut a, 500);
+            assert_eq!(a.panel(), Some(&What::Cloud(Section::Reminders)));
+            click(&mut a, pop, "All");
+            click(&mut a, pop, "Done: Milk");
+            assert_eq!(asked(&mut a, "reminder_done").0, json!({"id": "R/3", "done": true}));
+            click(&mut a, pop, "New reminder");
+            write(&mut a, "Call Tom");
+            a.event(Ev::Key(VK_RETURN.0));
+            assert_eq!(asked(&mut a, "reminder_save").0["data"]["title"], "Call Tom");
+            click(&mut a, pop, "Plan the birthday");
+            click(&mut a, pop, "Notes");
+            assert_eq!(a.st.field, Some(Field::Cloud(Cell::TaskMemo)), "the field, and not the other panel");
+            write(&mut a, "cake");
+            a.event(Ev::Key(VK_RETURN.0));
+            write(&mut a, "music");
+            click(&mut a, pop, "Flag");
+            click(&mut a, pop, "Priority");
+            click(&mut a, Slot::Menu, "High");
+            crate::hidden::picture(a.screens[0].show, (0, 0, m.1, m.2), "panel-reminder");
+            click(&mut a, pop, "Done");
+            let (with, want) = asked(&mut a, "reminder_save");
+            assert_eq!(with, json!({"id": "R/5", "data": {"notes": "cake\nmusic", "priority": 1, "flagged": true}}));
+            a.all_said(want, Err("No".into()));
+            assert_eq!(a.st.all.problem.as_deref(), Some("No."));
+
+            // The notes: written into, with looks; then closed, and it is on its way at once.
+            a.act(Act::Cloud(Do::Open(Section::Notes, None)), at);
+            go(&mut a, 500);
+            a.helper.log.clear();
+            a.st.field = Some(Field::Cloud(Cell::Rich));
+            a.event(Ev::Key(VK_RETURN.0));
+            go(&mut a, 60);
+            let sheet = |a: &App| a.st.all.sheet.as_ref().unwrap().doc.words();
+            assert!(sheet(&a).starts_with('\n'));
+            click(&mut a, pop, "Undo");
+            assert!(sheet(&a).starts_with("Packing list\nFor Innsbruck"));
+            let s = a.screens[0].surface(pop).unwrap();
+            let r = s.page.out.docs.iter().find(|d| d.0 == Cell::Rich).unwrap().1;
+            a.doc_point(Cell::Rich, r.right(), r.y + 12.0, false, true);
+            a.event(Ev::Key(VK_RETURN.0));
+            click(&mut a, pop, "Bold");
+            write(&mut a, "Soon");
+            crate::hidden::picture(a.screens[0].show, (0, 0, m.1, m.2), "panel-note");
+            a.close(true);
+            let (with, want) = asked(&mut a, "note_save");
+            assert_eq!((&with["id"], &with["rich"][1]["r"][0]["t"], &with["rich"][1]["r"][0]["b"]), (&json!("n1"), &json!("Soon"), &json!(true)));
+            a.all_said(want, Err("iCloud cannot be reached".into()));
+            a.act(Act::Cloud(Do::Task("R/1".into())), at);
+            a.act(Act::Cloud(Do::Priority(5)), at);
+            a.all_end();
+            a.all_end();
+            let kept: Vec<_> = std::fs::read_dir(file("icloud").join("ops")).unwrap().flatten().map(|f| std::fs::read_to_string(f.path()).unwrap()).collect();
+            assert!(kept.len() == 2 && kept.iter().any(|k| k.contains("note_rich")) && kept.iter().any(|k| k.contains("todo_save") && k.contains("\"priority\": 5")), "what could not be saved waits for the next time, once: {kept:?}");
+            a.all_rest();
+            assert!(a.st.all.sheet.as_ref().unwrap().things.is_empty(), "pictures are not kept for nobody");
+
+            // From elsewhere: the clock, an event, a day and a reminder, known already or not yet.
+            a.close(false);
+            demo(&mut a.st);
+            a.st.all.event = None;
+            a.st.cloud.get_or_insert_with(Default::default);
+            let day = smooth_core::date::Date::new(2027, 1, 7);
+            let clock = a.st.clock_opens();
+            assert_eq!(clock, What::Cloud(Section::Calendar));
+            a.act(Act::Toggle(clock.clone()), at);
+            go(&mut a, 500);
+            click(&mut a, pop, "Notifications");
+            go(&mut a, 500);
+            assert_eq!(a.panel(), Some(&What::Day), "what came in is one click away");
+            a.act(Act::Toggle(clock.clone()), at);
+            a.act(Act::Toggle(clock), at);
+            assert!(a.panel().is_none(), "once more closes it");
+            let pill = crate::acts::At { slot: Slot::Bar(Island::Pill), ..at };
+            a.act(Act::Cloud(Do::SeeEvent("6".into(), day)), pill);
+            assert_eq!(crate::overlay::grows_from(&a.st, a.panel().unwrap()), Some(Island::Pill));
+            assert!(a.st.all.day == day && a.st.all.event.as_ref().is_some_and(|f| f.id.as_deref() == Some("6")));
+            a.close(false);
+            (a.st.all.event, a.st.all.task) = (None, None);
+            let known = std::mem::take(&mut a.st.all.reminders);
+            a.act(Act::Cloud(Do::SeeTask("R/5".into())), pill);
+            assert!(a.panel() == Some(&What::Cloud(Section::Reminders)) && a.st.all.task.is_none());
+            let (_, want) = asked(&mut a, "reminders");
+            a.all_said(want, Ok(json!([{"id": "R/5", "list": known[0].list, "title": "Plan the birthday"}])));
+            assert!(a.st.all.task.as_ref().is_some_and(|t| t.was.id == "R/5"), "as soon as it is known");
+            assert!(crate::search::results(&a.st, "reminders").iter().any(|h| matches!(h.act, Act::Cloud(Do::Open(Section::Reminders, _)))));
+            let _ = std::fs::remove_dir_all(file("icloud"));
+        });
+    }
+    /// Utility: with the real helper, whose folder is in SMOOTH_ICLOUD. It only reads, and says only counts.
+    #[test]
+    #[ignore = "asks iCloud, with settings of its own in SMOOTH_HOME"]
+    fn the_helper_answers_the_panels() {
+        assert!(std::env::var_os("SMOOTH_HOME").is_some(), "never with the settings of the user");
+        crate::hidden::there(windows::core::w!("SmoothHelperTest"), || {
+            use crate::cloud_all::{Do, Section};
+            unsafe { windows::Win32::System::Ole::OleInitialize(None) }.unwrap();
+            let _ = std::fs::remove_dir_all(file("icloud"));
+            std::fs::write(file("config.toml"), format!("[general]\nwelcomed = true\n[feeds]\nicloud = '{}'\n", std::env::var("SMOOTH_ICLOUD").unwrap())).unwrap();
+            let mut a = App::new(Run { trial: true, hands_off: true, screens: 1 }).unwrap();
+            go(&mut a, 1000);
+            a.run.hands_off = false;
+            a.st.cloud = Some(Default::default());
+            let at = crate::acts::At { monitor: a.screens[0].m.id, slot: Slot::Pop, from: rect(0.0, 0.0, 9.0, 9.0), x: 0.0, y: 0.0 };
+            for s in [Section::Calendar, Section::Reminders, Section::Notes] {
+                a.act(Act::Cloud(Do::Open(s, None)), at);
+                let began = Instant::now();
+                go(&mut a, 200);
+                while a.st.all.busy > 0 && began.elapsed().as_secs() < 50 {
+                    go(&mut a, 200);
+                }
+                let all = &a.st.all;
+                assert!(all.busy == 0 && all.problem.is_none(), "{:?}", all.problem);
+                println!("{s:?} after {:.1} s: {} calendars, {} events, {} lists, {} reminders, {} notes", began.elapsed().as_secs_f32(), all.calendars.len(), all.events.values().map(Vec::len).sum::<usize>(), all.lists.len(), all.reminders.len(), all.notes.notes.len());
+            }
+            let id = a.st.all.notes.notes.iter().find(|n| !n.locked).unwrap().id.clone();
+            a.act(Act::Cloud(Do::Note(id)), at);
+            while a.st.all.busy > 0 {
+                go(&mut a, 200);
+            }
+            assert!(a.st.all.sheet.as_ref().is_some_and(|s| !s.loading && !s.doc.blank()), "a note opens");
+            a.run.hands_off = true;
+        });
+    }
     #[test]
     fn a_screen_that_is_switched_off_gets_no_bar() {
         let screen = |n: usize| util::Monitor { id: n as isize, name: format!("D{n}"), x: 0, y: 0, w: 1920, h: 1080, scale: 1.0, primary: n == 1 };

@@ -378,6 +378,7 @@ motion are that work.
 | List of program versions: [winget-pkgs](https://github.com/microsoft/winget-pkgs) | [Microsoft](https://github.com/microsoft) and contributors | MIT |
 | Names and layouts of NVIDIA's colour functions: [NvAPIWrapper](https://github.com/falahati/NvAPIWrapper) (facts only, no code) | [falahati](https://github.com/falahati) | LGPL-3.0 |
 | AMD's colour functions: [Display Library SDK](https://github.com/GPUOpen-LibrariesAndSDKs/display-library) | [AMD (GPUOpen)](https://github.com/GPUOpen-LibrariesAndSDKs) | MIT |
+| Optional iCloud helper of the widgets: [pyicloud](https://github.com/timlaing/pyicloud) | [timlaing](https://github.com/timlaing) and contributors | MIT |
 | Original idea | [phenomenal911](https://github.com/phenomenal911) | |
 
 Maintained by [rafatahmed210907](https://github.com/rafatahmed210907) and

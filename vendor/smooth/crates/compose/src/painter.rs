@@ -202,6 +202,43 @@ impl Shared {
                 .count()
         }
     }
+    /// Utility: a paragraph `w` wide in which some words look different.
+    pub fn flow(&self, text: &str, l: Letters, w: f32, spans: &[Span]) -> Option<Flow> {
+        let mut units = vec![0];
+        text.chars().for_each(|c| units.push(units[units.len() - 1] + c.len_utf16() as u32));
+        let layout = self.layout(text, l.size, l.weight, Some(w)).ok()?;
+        let mut flow = Flow { layout, units, colours: vec![], high: 0.0 };
+        let all = DWRITE_TEXT_RANGE { startPosition: 0, length: u32::MAX };
+        unsafe {
+            if l.mono {
+                flow.layout.SetFontFamilyName(w!("Consolas"), all).ok()?;
+            }
+            for s in spans {
+                let (r, l) = (flow.range(s.from, s.to), &flow.layout);
+                if s.bold {
+                    l.SetFontWeight(DWRITE_FONT_WEIGHT_BOLD, r).ok()?;
+                }
+                if s.italic {
+                    l.SetFontStyle(DWRITE_FONT_STYLE_ITALIC, r).ok()?;
+                }
+                if s.underline {
+                    l.SetUnderline(true, r).ok()?;
+                }
+                if s.strike {
+                    l.SetStrikethrough(true, r).ok()?;
+                }
+                if let Some((w, h)) = s.room {
+                    let gap: IDWriteInlineObject = Gap(w, h).into();
+                    l.SetInlineObject(&gap, r).ok()?;
+                }
+                flow.colours.extend(s.colour.map(|c| (r, c)));
+            }
+            let mut m = DWRITE_TEXT_METRICS::default();
+            flow.layout.GetMetrics(&mut m).ok()?;
+            flow.high = m.height;
+        }
+        Some(flow)
+    }
     /// Utility: which character of a paragraph `w` wide is at this point.
     pub fn char_in(&self, text: &str, size: f32, weight: u16, w: f32, x: f32, y: f32) -> usize {
         unsafe {
@@ -237,6 +274,88 @@ impl Shared {
             return vec![];
         }
         boxes.iter().take(n as usize).map(|m| rect(m.left, m.top, m.width.max(3.0), m.height)).collect()
+    }
+}
+
+/// Utility: how the characters `from..to` of a paragraph look, where they differ from the rest of it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Span {
+    pub from: usize,
+    pub to: usize,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub colour: Option<Color>,
+    /// It is no text but leaves so much room, for a picture.
+    pub room: Option<(f32, f32)>,
+}
+/// Utility: the letters of a paragraph as a whole.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Letters {
+    pub size: f32,
+    pub weight: u16,
+    /// All of them equally wide.
+    pub mono: bool,
+}
+/// Utility: a paragraph whose words do not all look alike, broken into lines.
+pub struct Flow {
+    layout: IDWriteTextLayout,
+    /// Where each character begins, and the end, as Windows counts them.
+    units: Vec<u32>,
+    colours: Vec<(DWRITE_TEXT_RANGE, Color)>,
+    pub high: f32,
+}
+impl Flow {
+    fn range(&self, from: usize, to: usize) -> DWRITE_TEXT_RANGE {
+        let at = |n: usize| self.units[n.min(self.units.len() - 1)];
+        DWRITE_TEXT_RANGE { startPosition: at(from), length: at(to).saturating_sub(at(from)) }
+    }
+    /// Where the caret stands before character `at`, and how high it is.
+    pub fn caret(&self, at: usize) -> Rect {
+        let (mut x, mut y, mut m) = (0.0, 0.0, DWRITE_HIT_TEST_METRICS::default());
+        let _ = unsafe { self.layout.HitTestTextPosition(self.range(at, at).startPosition, false, &mut x, &mut y, &mut m) };
+        rect(x, y, 0.0, m.height)
+    }
+    /// Which character is at this point.
+    pub fn char_at(&self, x: f32, y: f32) -> usize {
+        let (mut trail, mut inside, mut m) = (BOOL(0), BOOL(0), DWRITE_HIT_TEST_METRICS::default());
+        if unsafe { self.layout.HitTestPoint(x, y, &mut trail, &mut inside, &mut m) }.is_err() {
+            return 0;
+        }
+        let to = m.textPosition + if trail.as_bool() { m.length } else { 0 };
+        self.units.iter().rposition(|u| *u <= to).unwrap_or(0)
+    }
+    /// The boxes behind some of the characters.
+    pub fn marked(&self, from: usize, to: usize) -> Vec<Rect> {
+        let r = self.range(from, to);
+        let mut boxes = vec![DWRITE_HIT_TEST_METRICS::default(); 256];
+        let mut n = 0;
+        if r.length == 0 || unsafe { self.layout.HitTestTextRange(r.startPosition, r.length, 0.0, 0.0, Some(&mut boxes), &mut n) }.is_err() {
+            return vec![];
+        }
+        boxes.iter().take(n as usize).map(|m| rect(m.left, m.top, m.width, m.height)).collect()
+    }
+}
+/// What leaves the room for a picture between words. The picture itself is painted by whoever knows it.
+#[implement(IDWriteInlineObject)]
+struct Gap(f32, f32);
+impl IDWriteInlineObject_Impl for Gap_Impl {
+    fn Draw(&self, _: *const core::ffi::c_void, _: Ref<IDWriteTextRenderer>, _: f32, _: f32, _: BOOL, _: BOOL, _: Ref<IUnknown>) -> Result<()> {
+        Ok(())
+    }
+    fn GetMetrics(&self) -> Result<DWRITE_INLINE_OBJECT_METRICS> {
+        Ok(DWRITE_INLINE_OBJECT_METRICS { width: self.0, height: self.1, baseline: self.1, supportsSideways: false.into() })
+    }
+    fn GetOverhangMetrics(&self) -> Result<DWRITE_OVERHANG_METRICS> {
+        Ok(Default::default())
+    }
+    fn GetBreakConditions(&self, before: *mut DWRITE_BREAK_CONDITION, after: *mut DWRITE_BREAK_CONDITION) -> Result<()> {
+        unsafe {
+            before.write(DWRITE_BREAK_CONDITION_NEUTRAL);
+            after.write(DWRITE_BREAK_CONDITION_NEUTRAL);
+        }
+        Ok(())
     }
 }
 
@@ -441,6 +560,19 @@ impl<'a> Painter<'a> {
             let Ok(l) = sh.dwrite.CreateTextLayout(&utf, &f, a.w, a.h) else { return };
             let _ = l.SetTypography(&sh.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
             self.dc.DrawTextLayout(v2(a.x, a.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+    }
+    /// Utility: such a paragraph with its upper left corner there.
+    pub fn flow(&self, f: &Flow, x: f32, y: f32, col: Color) {
+        if !self.sees(rect(x, y, 1e5, f.high)) {
+            return;
+        }
+        let Some(b) = self.brush(col) else { return };
+        unsafe {
+            for (r, c) in &f.colours {
+                let _ = self.brush(*c).map(|b| f.layout.SetDrawingEffect(&b, *r));
+            }
+            self.dc.DrawTextLayout(v2(x, y), &f.layout, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
         }
     }
     pub fn measure(&self, s: &str, size: f32, weight: u16) -> f32 {

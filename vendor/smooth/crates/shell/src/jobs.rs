@@ -102,6 +102,8 @@ pub enum Msg {
     ChosenIcon(String, String),
     /// Utility: another picture for a card on the desktop.
     DeskPicture(usize, String),
+    /// Utility: what the helper for iCloud answers, and which one; `None`: it has ended.
+    Cloud(u64, Option<serde_json::Value>),
     /// Utility: nobody has used the computer for a while, or somebody does again.
     Idle(bool),
     /// The program of a notification does not listen to clicks on it: its app id and its name.

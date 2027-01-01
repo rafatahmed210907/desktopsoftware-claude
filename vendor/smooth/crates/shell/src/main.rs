@@ -2,6 +2,8 @@
 mod acts;
 mod app;
 mod cards;
+mod cloud;
+mod cloud_all;
 mod clips;
 mod desk;
 mod drop;

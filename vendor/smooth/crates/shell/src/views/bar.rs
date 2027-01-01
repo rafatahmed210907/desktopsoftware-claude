@@ -401,7 +401,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
             Pill::Code => (format!("{}: {}", tr("Copy"), st.code.as_ref()?.digits), Act::CopyCode),
             Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(st.home())),
             // The appointment it names is in the calendar.
-            Pill::Next(..) => (tr("Calendar").to_string(), Act::Toggle(st.day())),
+            Pill::Next(start, title) => (tr("Calendar").to_string(), st.see_event(start, &title).unwrap_or(Act::Toggle(st.day()))),
             _ => (tr("Home").to_string(), Act::Toggle(st.home())),
         }),
         Island::Memory => w("Memory"),
@@ -654,7 +654,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             f.gap(20.0);
             let (w, h) = (f.x, f.h);
             if let Some(ui) = &mut f.ui {
-                ui.spot(rect(4.0, 4.0, w - 8.0, h - 8.0), tr("Home"), 16.0, Act::Toggle(st.day())).alt = Act::Open(What::Menu(Menu::Bar));
+                ui.spot(rect(4.0, 4.0, w - 8.0, h - 8.0), tr("Home"), 16.0, Act::Toggle(st.clock_opens())).alt = Act::Open(What::Menu(Menu::Bar));
             }
             return;
         }
@@ -755,8 +755,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             }
             let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
             if shown.show_clock {
-                let opens = st.day();
-                chunk(f, if opens == What::Day { tr("Calendar") } else { tr("Home") }, now, Act::Toggle(opens), &mut |f| {
+                let opens = st.clock_opens();
+                chunk(f, if opens == What::Home { tr("Home") } else { tr("Calendar") }, now, Act::Toggle(opens), &mut |f| {
                     f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
                     f.gap(7.0);
                     f.sized(&st.bar_clock(st.now), &st.bar_clock(20 * 3600), 13.5, 600, c.text);

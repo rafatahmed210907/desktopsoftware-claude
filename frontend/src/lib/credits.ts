@@ -64,6 +64,13 @@ export const CREDITS: Credit[] = [
     license: 'MIT',
   },
   {
+    project: 'pyicloud',
+    by: 'The PyiCloud Authors',
+    url: 'https://github.com/timlaing/pyicloud',
+    note: 'The optional iCloud helper of the widgets reads and changes reminders, events and notes with it. Thank you, timlaing and contributors.',
+    license: 'MIT',
+  },
+  {
     project: 'Original idea',
     by: 'phenomenal911',
     url: 'https://github.com/phenomenal911',

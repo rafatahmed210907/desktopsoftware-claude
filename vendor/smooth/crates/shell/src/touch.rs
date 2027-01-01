@@ -199,6 +199,13 @@ impl App {
     }
     /// Returns whether there is a list, or with `Stop` whether one was still moving.
     fn finger_pull(&mut self, n: usize, slot: Slot, does: Pull) -> bool {
+        // Utility: a panel with several lists. They stop where the finger lets go of them.
+        if let (Pull::By(by), Some(from)) = (&does, self.finger.as_ref().map(|f| f.from)) {
+            let (x, y) = self.screens[n].desktop_point(from.0, from.1);
+            if self.lane_by(n, slot, x, y, *by) {
+                return true;
+            }
+        }
         let done = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
             let what = s.what.clone();
             s.page.finger(cx, &what, does)

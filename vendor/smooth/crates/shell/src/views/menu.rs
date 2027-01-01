@@ -200,6 +200,10 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 })
                 .collect()
         }
+        Menu::Cloud(p) => {
+            let item = |x: super::cloud::Choice| Item { glyph: x.glyph.unwrap_or(if x.on == Some(true) { g::CHECK } else { NONE }), label: x.label, act: x.act, bad: x.bad };
+            super::cloud::choices(st, p).into_iter().map(|x| x.map(item)).collect()
+        }
         Menu::Power => vec![
             i(g::LOCK, tr("Lock"), Act::Session(Session::Lock)),
             i(g::MOON, tr("Sleep"), Act::Session(Session::Sleep)),
@@ -248,6 +252,22 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 Kind::Folder => {
                     let open = [i(g::FOLDER, tr("Open"), Act::Open(What::Folder(*n))), i(g::EDIT, tr("Rename"), Act::Desk(Do::Rename(*n))), None];
                     v.splice(0..0, open);
+                }
+                Kind::Note if st.cloud.is_some() => {
+                    use smooth_core::icloud::{choose, own, which, Which};
+                    let now = which(&card.text);
+                    let mut row = |to: Which, name: &str| {
+                        if let Some(text) = choose(&card.text, to) {
+                            v.push(one(now == to, name, Do::Words(*n, text)));
+                        }
+                    };
+                    row(Which::Latest, "iCloud: latest note");
+                    for x in st.cloud.iter().flat_map(|c| &c.notes).take(10) {
+                        row(Which::One(&x.id), &x.title.chars().take(32).collect::<String>());
+                    }
+                    if !own(&card.text).is_empty() {
+                        row(Which::Here, "Only on this PC");
+                    }
                 }
                 Kind::Picture => v.extend([None, i(g::PICTURE, tr("Choose a picture"), Act::Desk(Do::Choose(*n)))]),
                 _ => {}
@@ -431,23 +451,40 @@ fn task(st: &State, key: &Key) -> Vec<Option<Item>> {
 }
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, m: &Menu) -> (f32, f32) {
+    if let Menu::Cloud(crate::cloud_all::Pick::Date(_)) = m {
+        return super::cloud::LEAF;
+    }
     let v = items(st, ctx.monitor, m);
+    let least = if let Menu::Cloud(_) = m { 24.0 } else { 120.0 };
     let w = v.iter().flatten().map(|i| sh.measure(&i.label, 13.0, if i.glyph == QUESTION { 600 } else { 400 }, None).0 - if i.glyph == QUESTION { 28.0 } else { 0.0 });
-    let w = w.fold(120.0, f32::max).min(320.0);
-    if let Menu::Language = m {
-        return ((w.ceil() + 54.0) * COLUMNS as f32 + 14.0, v.len().div_ceil(COLUMNS) as f32 * ROW + 14.0);
+    let w = w.fold(least, f32::max).min(320.0);
+    let many = columns(m, v.len(), ctx);
+    if many > 1 {
+        return ((w.ceil() + 54.0) * many as f32 + 14.0, v.len().div_ceil(many) as f32 * ROW + 14.0);
     }
     (w.ceil() + 68.0, v.iter().map(|i| if i.is_some() { ROW } else { GAP }).sum::<f32>() + 14.0)
 }
 /// The languages are read down one column after the other, so that all of them are seen at once.
 const COLUMNS: usize = 3;
+fn columns(m: &Menu, n: usize, ctx: Ctx) -> usize {
+    match m {
+        Menu::Language => COLUMNS,
+        // Utility: a list of any length, as high as there is room.
+        Menu::Cloud(_) => n.div_ceil(((ctx.h * 0.62 / ROW) as usize).clamp(4, 13)),
+        _ => 1,
+    }
+}
 
 pub fn draw(ui: &mut Ui, m: &Menu) {
+    if let Menu::Cloud(crate::cloud_all::Pick::Date(d)) = m {
+        return super::cloud::leaf(ui, *d);
+    }
     let c = ui.c;
     let mut a = ui.p.area().inset(7.0, 7.0);
     let all = items(ui.st, ui.ctx.monitor, m);
     let whole = a;
-    let (rows, wide) = if let Menu::Language = m { (all.len().div_ceil(COLUMNS), a.w / COLUMNS as f32) } else { (usize::MAX, a.w) };
+    let many = columns(m, all.len(), ui.ctx);
+    let (rows, wide) = if many > 1 { (all.len().div_ceil(many), a.w / many as f32) } else { (usize::MAX, a.w) };
     for (n, i) in all.into_iter().enumerate() {
         if n % rows == 0 {
             a = rect(whole.x + (n / rows) as f32 * wide, whole.y, wide, whole.h);

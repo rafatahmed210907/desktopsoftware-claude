@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 pub const DAY: i64 = 86_400;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, Hash)]
 pub struct Date {
     pub y: i32,
     pub m: u8,

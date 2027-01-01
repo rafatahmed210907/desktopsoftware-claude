@@ -340,6 +340,22 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Home
         }
         "home-shared" => What::Home,
+        // Utility: the panels of iCloud, and with an event or a reminder open.
+        "cloud-calendar" | "cloud-event" | "cloud-reminders" | "cloud-reminder" | "cloud-notes" | "cloud-date" | "cloud-time" => {
+            use crate::cloud_all::{demo, demo_open, Day, Pick, Section};
+            match name {
+                "cloud-event" => demo_open(st, true),
+                "cloud-reminder" => demo_open(st, false),
+                _ => demo(st),
+            }
+            match name {
+                "cloud-calendar" | "cloud-event" => What::Cloud(Section::Calendar),
+                "cloud-notes" => What::Cloud(Section::Notes),
+                "cloud-date" => What::Menu(Menu::Cloud(Pick::Date(Day::From))),
+                "cloud-time" => What::Menu(Menu::Cloud(Pick::Time(Day::From))),
+                _ => What::Cloud(Section::Reminders),
+            }
+        }
         "day" => What::Day,
         // Utility: without the pill, and with only the clock on the right.
         "bar-bare" => {

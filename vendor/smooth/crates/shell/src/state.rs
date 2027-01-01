@@ -57,6 +57,8 @@ pub enum What {
     Folder(usize),
     /// Utility: what is playing, large and with the words of the song.
     Player,
+    /// Utility: all of the calendar, the reminders or the notes of iCloud.
+    Cloud(crate::cloud_all::Section),
     Settings(Page),
     Welcome(u8),
 }
@@ -117,6 +119,8 @@ pub enum Menu {
     Maker(smooth_platform::makers::Maker, String),
     /// Utility: of the search button.
     Search,
+    /// Utility: something to choose in a panel of iCloud.
+    Cloud(crate::cloud_all::Pick),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -173,6 +177,8 @@ pub enum Field {
     Desk,
     /// Utility: the name of the folder that is open, in Start or of the desktop.
     FolderName,
+    /// Utility: one in a panel of iCloud.
+    Cloud(crate::cloud_all::Cell),
 }
 
 /// Utility: a folder that is getting a name: one of Start by its number, one of the desktop by that of its card.
@@ -310,6 +316,10 @@ pub enum Act {
     Edit(String),
     TodoDone(usize),
     TodoDelete(usize),
+    /// Utility: one of iCloud goes into the field where new ones are typed.
+    TodoEdit(usize),
+    /// Utility: something in the panels of iCloud.
+    Cloud(crate::cloud_all::Do),
     NoteOpen(u32),
     /// Utility: show what one looks like, and give a device another name.
     TestNote,
@@ -325,6 +335,7 @@ pub enum Act {
     Day(Date),
     Month,
     EventDelete(usize),
+    EventEdit(usize),
     Field(Field),
     Submit(Field),
     Slide(Slide),
@@ -614,6 +625,15 @@ pub struct State {
     pub events: Vec<Event>,
     pub own: Vec<OwnEvent>,
     pub todos: Vec<Todo>,
+    /// Utility: iCloud, if it is wanted. `todos` and the first of `events` are made from it, in the same order; `feed` has
+    /// the events of other calendars meanwhile.
+    pub cloud: Option<smooth_core::icloud::Cloud>,
+    pub feed: Vec<Event>,
+    /// Utility: what is being changed in which field, and the note that is being typed into with what was handed over of it.
+    pub editing: Option<(Field, String)>,
+    pub noting: Option<(String, String)>,
+    /// Utility: what the panels of iCloud show.
+    pub all: crate::cloud_all::All,
     pub stash: Stash,
     pub screen: ScreenTime,
     pub accounts: Vec<Plan>,
@@ -771,6 +791,11 @@ impl State {
             active: 0,
             attention: Default::default(),
             agents: None,
+            cloud: None,
+            feed: vec![],
+            editing: None,
+            noting: None,
+            all: Default::default(),
             tasks: vec![],
             order: vec![],
             taskbar_pins: vec![],
@@ -926,6 +951,13 @@ impl State {
             smooth_core::date::clock_seconds(secs, self.h24())
         } else {
             self.clock(minutes(secs))
+        }
+    }
+    /// Utility: also of a field with several lines.
+    pub fn words_of(&self, f: Field) -> String {
+        match f {
+            Field::Cloud(c) if c.doc() => self.all.doc(c).map(smooth_core::rich::Doc::words).unwrap_or_default(),
+            f => self.draft(f).to_string(),
         }
     }
     pub fn draft(&self, f: Field) -> &str {
@@ -1143,14 +1175,19 @@ impl State {
         let own = self.own.iter().filter(|e| minutes(e.start) != 0).map(|e| (e.start, e.title.as_str()));
         events.chain(own).filter(|e| (self.now - 300..=self.now + 3600).contains(&e.0)).min_by_key(|e| e.0)
     }
-    /// Events of one day, own ones included, in order: start, end, title, place, index of an own event.
+    /// Events of one day, own ones included, in order: start, end, title, place, index of an own event or one of iCloud that can
+    /// be changed.
     pub fn agenda(&self, day: Date) -> Vec<(i64, i64, String, String, Option<usize>)> {
         let (a, b) = (day.at(0), day.add(1).at(0));
         let mut v: Vec<_> = self
             .events
             .iter()
-            .filter(|e| e.start < b && e.end.max(e.start + 1) > a)
-            .map(|e| (if e.all_day { a } else { e.start }, if e.all_day { b } else { e.end }, e.title.clone(), e.place.clone(), None))
+            .enumerate()
+            .filter(|(_, e)| e.start < b && e.end.max(e.start + 1) > a)
+            .map(|(i, e)| {
+                let open = self.cloud.as_ref().and_then(|c| c.events.get(i)).is_some_and(|e| e.edit);
+                (if e.all_day { a } else { e.start }, if e.all_day { b } else { e.end }, e.title.clone(), e.place.clone(), open.then_some(i))
+            })
             .collect();
         v.extend(self.own.iter().enumerate().filter(|(_, e)| e.start >= a && e.start < b).map(|(i, e)| (e.start, e.start, e.title.clone(), String::new(), Some(i))));
         v.sort_by(|a, b| a.0.cmp(&b.0).then(a.2.cmp(&b.2)));

@@ -232,7 +232,9 @@ impl App {
             }
             Grab::Text(f, slot) => {
                 let (f, slot) = (*f, *slot);
-                self.place_caret(n, slot, f, x, true);
+                if !self.long_caret(n, slot, f, (x, y), true, false) {
+                    self.place_caret(n, slot, f, x, true);
+                }
             }
             Grab::Scroll(win, slot, grip) if *win == h => {
                 let (slot, grip) = (*slot, *grip);
@@ -516,7 +518,9 @@ impl App {
             }
             (Act::Field(f), Button::Left) => {
                 self.set_field(Some(*f));
-                self.place_caret(n, slot, *f, x, win::held(VK_SHIFT));
+                if !self.long_caret(n, slot, *f, (x, y), win::held(VK_SHIFT), true) {
+                    self.place_caret(n, slot, *f, x, win::held(VK_SHIFT));
+                }
                 Grab::Text(*f, slot)
             }
             _ => {
@@ -906,6 +910,9 @@ impl App {
             }
             return;
         }
+        if self.lane_by(n, slot, x, y, -delta as f32 / 120.0 * NOTCH) {
+            return;
+        }
         let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
             let what = s.what.clone();
             s.page.scroll(cx, &what, -delta as f32 / 120.0 * NOTCH)
@@ -941,10 +948,18 @@ impl App {
         }
     }
     fn composing(&self) -> bool {
+        if let Some(Field::Cloud(c)) = self.st.field.filter(|f| matches!(f, Field::Cloud(c) if c.doc())) {
+            return self.doc_composing(c);
+        }
         self.st.field.and_then(|f| self.st.drafts.get(&f)).is_some_and(TextBox::composing)
     }
-    fn cancel_ime(&mut self) {
+    pub fn cancel_ime(&mut self) {
         if let Some(f) = self.st.field {
+            if let Field::Cloud(c) = f {
+                if self.doc_composing(c) {
+                    self.doc_preedit(c, None);
+                }
+            }
             if let Some(t) = self.st.drafts.get_mut(&f) {
                 if t.preedit.take().is_some() {
                     self.dirty |= topic::EDIT;
@@ -961,11 +976,20 @@ impl App {
         }
         self.cancel_ime();
         self.commit_field();
+        self.cloud_edit_over(f);
         self.st.field = f;
         if let Some(f) = f {
             self.st.drafts.entry(f).or_default();
         }
         self.dirty |= topic::EDIT;
+    }
+    /// Utility: the same in a text of several lines. `false`: it is none.
+    fn long_caret(&mut self, n: usize, slot: Slot, f: Field, (x, y): (f32, f32), select: bool, press: bool) -> bool {
+        let Field::Cloud(c) = f else { return false };
+        if let Some(r) = self.screens[n].surface(slot).map(|s| s.rect).filter(|_| c.doc()) {
+            self.doc_point(c, x - r.x, y - r.y, select, press);
+        }
+        c.doc()
     }
     fn place_caret(&mut self, n: usize, slot: Slot, f: Field, x: f32, select: bool) {
         if self.composing() {
@@ -1020,6 +1044,20 @@ impl App {
         }
         let Some(f) = self.st.field else { return };
         self.show_focus(None);
+        if let Field::Cloud(c) = f {
+            if c.doc() {
+                return match ime {
+                    win::Ime::Preedit(s, cursor) => self.doc_preedit(c, Some((s, cursor))),
+                    win::Ime::Commit(s) => {
+                        self.doc_preedit(c, None);
+                        if !s.is_empty() {
+                            self.doc_type(c, &s);
+                        }
+                    }
+                    win::Ime::End => self.doc_preedit(c, None),
+                };
+            }
+        }
         match ime {
             win::Ime::Preedit(s, cursor) => {
                 self.st.drafts.entry(f).or_default().set_preedit(&s, cursor);
@@ -1054,6 +1092,11 @@ impl App {
         }
         let Some(f) = self.st.field else { return };
         self.show_focus(None);
+        if let Field::Cloud(x) = f {
+            if x.doc() {
+                return self.doc_type(x, c.encode_utf8(&mut [0; 4]));
+            }
+        }
         self.st.drafts.entry(f).or_default().insert(c.encode_utf8(&mut [0; 4]));
         self.dirty |= topic::EDIT;
         self.edited(f);
@@ -1075,6 +1118,7 @@ impl App {
             Field::Filter => self.filter_switcher(),
             Field::Clips => self.first_clip(),
             Field::Desk => self.note_typed(),
+            Field::Cloud(c) => self.cell_edited(c),
             _ => {}
         }
     }
@@ -1092,6 +1136,16 @@ impl App {
             return;
         }
         let menu = self.shown.menu.is_some();
+        if let (false, None, Some(Field::Cloud(c))) = (menu, self.focus, self.st.field) {
+            let taken = match k {
+                VK_ESCAPE => self.cell_escape(c),
+                VK_APPS | VK_F10 => false,
+                _ => c.doc() && self.doc_key(c, k, ctrl, shift),
+            };
+            if taken {
+                return;
+            }
+        }
         let searching = matches!(self.panel(), Some(What::Start | What::Widget(Island::Find))) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
             VK_ESCAPE if menu => return self.close_menu(),
