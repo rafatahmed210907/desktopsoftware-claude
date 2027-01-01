@@ -134,6 +134,40 @@ pub fn create(
     Ok(manifest)
 }
 
+/// For an update: a backup made by hand keeps what it can, but a driver may only
+/// be replaced once it is saved.
+pub fn complete(manifest: BackupManifest) -> Result<BackupManifest, String> {
+    if manifest.failed.is_empty() {
+        return Ok(manifest);
+    }
+    Err(manifest.failed.join("; "))
+}
+
+/// Whether updates of these devices can be taken back. `None` is an offer of
+/// Windows that fits no device the app knows, so there is no driver to save and
+/// only a restore point helps.
+pub fn way_back(devices: &[Option<DeviceDriver>], restore_point: bool) -> Result<(), String> {
+    let unknown = devices.iter().filter(|device| device.is_none()).count();
+    if restore_point || unknown == 0 {
+        return Ok(());
+    }
+    Err(format!(
+        "Nothing was installed: Windows doesn't say which device {unknown} of these updates {} for, so the driver in use can't be backed up. Turn on the restore point to install {} anyway.",
+        if unknown == 1 { "is" } else { "are" },
+        if unknown == 1 { "it" } else { "them" },
+    ))
+}
+
+impl BackupManifest {
+    /// Whether the driver of this device is in it. Asked by package and not by
+    /// device: several devices can share one, which is saved once.
+    pub fn holds(&self, device: &DeviceDriver) -> bool {
+        self.drivers
+            .iter()
+            .any(|driver| driver.inf.eq_ignore_ascii_case(&device.inf))
+    }
+}
+
 fn write_manifest(dir: &Path, manifest: &BackupManifest) -> Result<(), String> {
     let bytes = serde_json::to_vec_pretty(manifest).map_err(|error| error.to_string())?;
     std::fs::write(dir.join("manifest.json"), bytes).map_err(|error| error.to_string())
@@ -325,5 +359,55 @@ mod tests {
     #[test]
     fn lists_nothing_for_missing_root() {
         assert!(list(Path::new("Z:\\definitely-missing")).is_empty());
+    }
+
+    fn manifest(infs: &[&str], failed: &[&str]) -> BackupManifest {
+        BackupManifest {
+            id: "backup-1".into(),
+            created_ms: 1,
+            label: "Before driver update".into(),
+            drivers: infs
+                .iter()
+                .map(|inf| BackupDriver {
+                    device_name: "First device".into(),
+                    device_id: "FIRST".into(),
+                    inf: (*inf).into(),
+                    version: "1.0".into(),
+                    date: None,
+                    provider: String::new(),
+                    folder: inf.trim_end_matches(".inf").into(),
+                })
+                .collect(),
+            failed: failed.iter().map(|text| (*text).into()).collect(),
+            size_bytes: 0,
+        }
+    }
+
+    #[test]
+    fn an_update_needs_the_backup_of_every_driver() {
+        assert!(complete(manifest(&["oem1.inf"], &[])).is_ok());
+        let half = manifest(&["oem1.inf"], &["Graphics card: Access is denied."]);
+        let error = complete(half).unwrap_err();
+        assert!(error.contains("Graphics card"), "{error}");
+    }
+
+    #[test]
+    fn devices_with_the_same_package_share_its_backup() {
+        // The package is saved once, with the first of its devices.
+        let backup = manifest(&["oem1.inf"], &[]);
+        let first = crate::test_device("FIRST", "PCI\\VEN_1", 0);
+        let mut second = crate::test_device("SECOND", "PCI\\VEN_1", 0);
+        second.inf = "OEM1.INF".into();
+        assert!(backup.holds(&first) && backup.holds(&second));
+        second.inf = "oem2.inf".into();
+        assert!(!backup.holds(&second));
+    }
+
+    #[test]
+    fn there_is_always_a_way_back() {
+        let known = || Some(crate::test_device("FIRST", "PCI\\VEN_1", 0));
+        assert!(way_back(&[known()], false).is_ok());
+        assert!(way_back(&[known(), None], true).is_ok());
+        assert!(way_back(&[known(), None], false).is_err());
     }
 }

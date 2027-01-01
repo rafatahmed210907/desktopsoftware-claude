@@ -290,6 +290,14 @@ fn install_blocking(
         })
         .collect();
 
+    let devices: Vec<Option<DeviceDriver>> =
+        targets.iter().map(|(_, device)| device.clone()).collect();
+    if let Err(error) = backup::way_back(&devices, restore_point) {
+        audit(app, "drivers.install", false, error.clone());
+        job.finish(false, error.clone(), None);
+        return Err(error);
+    }
+
     // Back up the drivers about to be replaced (third-party packages only).
     job.progress(Some(8.0), "Backing up the current drivers");
     let to_backup: Vec<DeviceDriver> = targets
@@ -297,7 +305,9 @@ fn install_blocking(
         .filter_map(|(_, device)| device.clone())
         .collect();
     let backup = if to_backup.iter().any(DeviceDriver::is_third_party) {
-        match backup::create(&backups, &to_backup, "Before driver update", &|_, _, _| {}) {
+        match backup::create(&backups, &to_backup, "Before driver update", &|_, _, _| {})
+            .and_then(backup::complete)
+        {
             Ok(manifest) => Some(manifest),
             Err(error) => {
                 let error = format!(
@@ -431,14 +441,7 @@ fn install_blocking(
             new_version: now.map(|device| device.version.clone()),
             backup_id: backup
                 .as_ref()
-                .filter(|manifest| {
-                    device.as_ref().is_some_and(|device| {
-                        manifest
-                            .drivers
-                            .iter()
-                            .any(|d| d.device_id == device.device_id)
-                    })
-                })
+                .filter(|manifest| device.as_ref().is_some_and(|device| manifest.holds(device)))
                 .map(|manifest| manifest.id.clone()),
             old_inf: device
                 .as_ref()
