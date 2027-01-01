@@ -144,7 +144,7 @@ jobs:
           if (-not (Get-ChildItem dist -Filter '*-setup.exe')) { throw 'No installer was packaged.' }
 
       - name: Upload release assets
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           # v1.6.2-beta.1: only for those who chose Beta under updates, and never "latest".
