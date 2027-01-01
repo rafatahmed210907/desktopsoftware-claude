@@ -71,6 +71,42 @@ fn system_folder() -> Option<PathBuf> {
     None
 }
 
+/// What a console program has written, as text. Those of Windows write in the
+/// code page of the console, which is hardly ever UTF-8: 949 in Korea, 932 in
+/// Japan, 850 in much of Europe.
+pub fn console_text(bytes: &[u8]) -> String {
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_owned();
+    }
+    #[cfg(windows)]
+    {
+        from_code_page(bytes, windows_sys::Win32::Globalization::CP_OEMCP)
+    }
+    #[cfg(not(windows))]
+    {
+        String::from_utf8_lossy(bytes).into_owned()
+    }
+}
+
+#[cfg(windows)]
+fn from_code_page(bytes: &[u8], page: u32) -> String {
+    use windows_sys::Win32::Globalization::MultiByteToWideChar;
+    let length = i32::try_from(bytes.len()).unwrap_or(i32::MAX);
+    // SAFETY: both buffers are as long as said; without room it only counts.
+    let units = unsafe {
+        let count = MultiByteToWideChar(page, 0, bytes.as_ptr(), length, std::ptr::null_mut(), 0);
+        let mut units = vec![0u16; count.max(0) as usize];
+        let written =
+            MultiByteToWideChar(page, 0, bytes.as_ptr(), length, units.as_mut_ptr(), count);
+        units.truncate(written.max(0) as usize);
+        units
+    };
+    if units.is_empty() {
+        return String::from_utf8_lossy(bytes).into_owned();
+    }
+    String::from_utf16_lossy(&units)
+}
+
 /// A `Command` that never opens a console window. The app is a GUI program,
 /// so every console tool it starts (powercfg, reg, schtasks...) would
 /// otherwise flash a terminal on screen.
@@ -267,5 +303,23 @@ mod tests {
         assert_eq!(supported_backdrop("glass", Some(26_100)), "glass");
         assert_eq!(supported_backdrop("glass", None), "glass");
         assert_eq!(supported_backdrop("bogus", Some(26_100)), "none");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn console_text_in_the_code_page_of_a_korean_windows() {
+        let access_denied = b"\xbe\xd7\xbc\xbc\xbd\xba\xb0\xa1 \xb0\xc5\xba\xce\xb5\xc7\xbe\xfa\xbd\xc0\xb4\xcf\xb4\xd9.";
+        assert_eq!(
+            from_code_page(access_denied, 949),
+            "액세스가 거부되었습니다."
+        );
+    }
+
+    #[test]
+    fn console_text_that_is_utf_8_stays() {
+        // winget always writes it, on every Windows.
+        for text in ["Done.", "업데이트", ""] {
+            assert_eq!(console_text(text.as_bytes()), text);
+        }
     }
 }

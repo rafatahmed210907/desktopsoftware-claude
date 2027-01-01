@@ -47,7 +47,7 @@ pub fn list() -> Vec<PowerPlan> {
     else {
         return Vec::new();
     };
-    parse_plans(&String::from_utf8_lossy(&output.stdout))
+    parse_plans(&crate::os::console_text(&output.stdout))
 }
 
 /// Parses `powercfg /L` output: `* GUID (Name)` lines.
@@ -153,8 +153,8 @@ fn powercfg(args: &[&str]) -> Result<(), String> {
     if output.status.success() {
         return Ok(());
     }
-    let text = String::from_utf8_lossy(&output.stdout).trim().to_owned();
-    let error = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    let text = crate::os::console_text(&output.stdout).trim().to_owned();
+    let error = crate::os::console_text(&output.stderr).trim().to_owned();
     Err(if !error.is_empty() {
         error
     } else if !text.is_empty() {
@@ -270,6 +270,17 @@ mod tests {
         assert!(plans[2].active);
         assert_eq!(plans[1].name, "High performance");
         assert_eq!(plans[2].guid, ULTIMATE_PERFORMANCE_GUID);
+    }
+
+    #[test]
+    fn parses_powercfg_output_of_a_korean_windows() {
+        let text = "\r\n기존 전원 구성표(* 활성)\r\n-----------------------------------\r\n\
+            전원 구성표 GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (균형 조정) *\r\n\
+            전원 구성표 GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (고성능)\r\n";
+        let plans = parse_plans(text);
+        let names: Vec<_> = plans.iter().map(|plan| plan.name.as_str()).collect();
+        assert_eq!(names, ["균형 조정", "고성능"]);
+        assert!(plans[0].active && !plans[1].active);
     }
 
     #[test]

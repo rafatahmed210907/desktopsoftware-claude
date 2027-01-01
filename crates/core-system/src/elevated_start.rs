@@ -298,7 +298,7 @@ fn schtasks(args: &[&std::ffi::OsStr]) -> Result<(), String> {
     if output.status.success() {
         return Ok(());
     }
-    let message = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    let message = crate::os::console_text(&output.stderr).trim().to_owned();
     Err(if message.is_empty() {
         format!("Task Scheduler refused ({})", output.status)
     } else {

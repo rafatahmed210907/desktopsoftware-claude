@@ -836,7 +836,9 @@ mod tasks {
         if output.status.success() {
             Ok(())
         } else {
-            let message = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+            let message = core_system::os::console_text(&output.stderr)
+                .trim()
+                .to_owned();
             Err(if message.is_empty() {
                 format!("could not change task {path} (administrator rights needed)")
             } else {
@@ -917,7 +919,9 @@ fn remove_app(package: &str) -> Result<(), DebloatError> {
         if output.status.success() {
             Ok(())
         } else {
-            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            let stderr = core_system::os::console_text(&output.stderr)
+                .trim()
+                .to_owned();
             Err(DebloatError::Appx(if stderr.is_empty() {
                 format!("package {package} could not be removed")
             } else {

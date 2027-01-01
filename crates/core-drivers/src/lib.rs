@@ -214,8 +214,8 @@ pub fn run_hidden(program: &str, args: &[&str]) -> std::io::Result<CommandOutput
     Ok(CommandOutput {
         success: output.status.success(),
         code: output.status.code(),
-        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        stdout: core_system::os::console_text(&output.stdout),
+        stderr: core_system::os::console_text(&output.stderr),
     })
 }
 
