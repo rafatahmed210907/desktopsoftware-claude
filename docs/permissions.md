@@ -22,7 +22,7 @@ Privilege levels:
 | Read full SMART attributes | L1 | n/a | Requires admin/vendor tooling; not implemented |
 | Start, stop and configure the widgets | L0 | Yes | A separate program that never runs elevated, also when the app does. See [widgets.md](widgets.md) |
 | Hand shortcuts to the widgets over programs that run as administrator | L1 | n/a | A second process of the app (`--widget-keys`), only while the app runs as administrator and the widgets have key options on. It has a keyboard hook only while such a program is in front, and in full screen hands over Alt+Tab alone. Alt+Tab, the Windows key and what is pressed with it, and the volume keys go to the widgets, never what is typed. Nothing is logged or stored. See [widgets.md](widgets.md#safety) |
-| Clean user `%TEMP%` | L0 | Quarantine | Preview + confirm |
+| Clean user `%TEMP%`, if it is only a temporary folder | L0 | Quarantine | Preview + confirm |
 | Empty Recycle Bin | L0 | No | Typed confirmation |
 | Clean `C:\Windows\Temp` | L1 | No | Only while the app runs as administrator |
 | Clean `C:\Windows\Prefetch` | L1 | No | Affects load times only |

@@ -6,6 +6,8 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [1.6.5] - 2027-01-02
 
+A hotfix for 1.6.4: it repairs what you have found, and brings some of your wishes along, on GitHub and in the Microsoft Store.
+
 ### Added
 
 - **Motion island**, asked for by RrfKey:
@@ -51,6 +53,14 @@ project adheres to [Semantic Versioning](https://semver.org/).
   SadmanHadi.
 - **A shortcut that leads nowhere for a moment**, as while a browser updates itself, gets the icon of its window on the bar instead of an empty page.
   Found by NilanjanChowdhury16.
+- **Fixes by rkdwnstj0217**, who read the code and sent them in:
+  - *Windows in other languages*: the names of the power plans and messages of Windows are readable, a missing graphics driver is noticed, devices
+    that are only software are left out, and the app says when a drive needs administrator rights.
+  - *Cleaner*: a temporary folder that was set by hand to one with your own files is not cleaned, nor is the folder of the app itself.
+  - *Debloat*: a tweak that fails halfway is taken back as a whole. The number on the dashboard leaves out the apps, which only come back from the Store.
+  - *Driver Updater*: a driver is only replaced once it is saved, or with a restore point. The names of the game components are no longer cut.
+  - *Startup* opens on an account where nothing starts by itself, and no longer lists a hidden file of Windows.
+  - A temperature that always says the same, such as 16.9 °C, is no longer shown as the one of the processor.
 - Large pictures the widgets have shown are let go sooner.
 
 ### Security

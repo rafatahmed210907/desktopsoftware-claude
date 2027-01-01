@@ -204,6 +204,7 @@ Driver Updater pages:
 - Microsoft-signed packages only, installed by Windows itself. Setups of the makers
   are never run by the app.
 - Backup before every update; rollback from History.
-- Optional restore point before updates.
+- Optional restore point before updates. It is needed for an offer of Windows that fits no known device: there is no driver to
+  back up then. If one of the drivers can't be saved, nothing is installed.
 - Elevation required for installs and fixes, checked up front.
 - Every change audited.
