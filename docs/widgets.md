@@ -2,7 +2,8 @@
 
 The third section of the app, next to Utility and Driver Updater: a floating
 glass bar, home panel, Start and search, quick settings, clipboard list and
-window switcher in place of the Windows ones.
+window switcher in place of the Windows ones. They are in both versions, from GitHub and from the
+[Microsoft Store](microsoft-store.md), which has no Driver Updater.
 
 ## What they are
 

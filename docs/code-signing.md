@@ -1,5 +1,9 @@
 # Code signing policy
 
+**From the Microsoft Store:** [Desktop Utility & Widgets](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z) is
+signed by Microsoft. It has no Debloat and no Driver Updater, see [microsoft-store.md](microsoft-store.md).
+The rest of this page is about the files on GitHub.
+
 **State:** the programs are not signed with a code signing certificate yet. We plan to apply
 to the [SignPath Foundation](https://signpath.org/), which signs open source projects free of
 charge. Until then Windows shows "Unknown publisher", and some antivirus programs are more

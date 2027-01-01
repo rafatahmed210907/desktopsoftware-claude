@@ -7,3 +7,4 @@ layout.ts (TWEAK_ROWS, APP_ROWS). App removal gets its own section because
 Revert can't bring an app back.
 ChangesDialog lists applied, removed, failed and already-set items; status.ts
 maps the live debloat_status to row states.
+Not in the Microsoft Store version (docs/microsoft-store.md).

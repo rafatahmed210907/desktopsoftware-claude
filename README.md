@@ -12,6 +12,7 @@
 <p align="center">
   <a href="https://www.windowsutility.online/"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest"><b>Download</b></a> &nbsp;·&nbsp;
+  <a href="https://apps.microsoft.com/detail/9MVF1NKBSZ8Z"><b>Microsoft Store</b></a> &nbsp;·&nbsp;
   <a href="https://www.windowsutility.online/docs">Docs</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;·&nbsp;
   <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/issues">Report a bug</a>
@@ -20,6 +21,7 @@
 <p align="center">
   <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/rafatahmed210907/desktopsoftware-claude?style=flat-square&label=release&color=10b981"></a>
   <a href="https://github.com/rafatahmed210907/desktopsoftware-claude/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/rafatahmed210907/desktopsoftware-claude/total?style=flat-square&color=0ea5e9"></a>
+  <a href="https://apps.microsoft.com/detail/9MVF1NKBSZ8Z"><img alt="Microsoft Store: Desktop Utility &amp; Widgets" src="https://img.shields.io/badge/Microsoft%20Store-Desktop%20Utility%20%26%20Widgets-0078D4?style=flat-square"></a>
   <img alt="Windows 10 and 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4?style=flat-square&logo=windows&logoColor=white">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-Tauri%202-dea584?style=flat-square&logo=rust&logoColor=white">
   <a href="LICENSE"><img alt="Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square"></a>
@@ -30,12 +32,18 @@
   <img src="assets/screenshots/dashboard-light.webp" alt="Dashboard with the PC health score, live CPU and GPU gauges, memory, storage and network" width="92%">
 </p>
 
+> [!TIP]
+> **New: the app is in the Microsoft Store**, free, as
+> [**Desktop Utility & Widgets**](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z).
+> Microsoft tests and signs it. **Debloat and Driver Updater are not in the Store version**, nor is anything else that
+> needs administrator rights. For those, take the version from GitHub. [What is the difference?](#microsoft-store)
+
 > [!WARNING]
-> **Some antivirus programs may flag the download, for example as "Trojan:Win32/Wacatac.B!ml" or
+> **Some antivirus programs may flag the download from GitHub, for example as "Trojan:Win32/Wacatac.B!ml" or
 > "low.ml.score". We believe this is a false alarm.** For the setup of 1.6.1,
 > [4 of 54 scanners on VirusTotal](https://www.virustotal.com/gui/file/1499a469945d1755bf9fb67aa08f5e673182896e4048a3747d5ca73222dc30c8)
 > did so: Bkav, Microsoft, SecureAge and Trapmine. These are guesses of machine learning or general names,
-> and none of them says what is wrong. The files are not signed with a certificate yet, each version is new
+> and none of them says what is wrong. The files on GitHub are not signed with a certificate yet, each version is new
 > to the scanners, and the app does things a scanner looks at twice: it reads hardware details, changes Windows
 > settings, listens for shortcuts and cleans up files. The whole source is in this repository, and every release is built
 > from it by [GitHub Actions](https://github.com/rafatahmed210907/desktopsoftware-claude/actions), not on a private PC.
@@ -43,11 +51,12 @@
 > [tell us which one](https://github.com/rafatahmed210907/desktopsoftware-claude/issues), and don't switch your protection off for it.
 
 > [!IMPORTANT]
-> **Get the app only from this repository's [Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases) or from
+> **Get the app only from this repository's [Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases), from
 > [www.windowsutility.online](https://www.windowsutility.online/download), which links
-> here.** Installed copies update themselves from Releases. Nobody from this project will
+> here, or from the [Microsoft Store](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z) (publisher: Project core Labs).** Installed copies
+> update themselves from where you got them: Releases or the Store. Nobody from this project will
 > ask you to paste a command into PowerShell or the Run box to install or repair it.
-> Every release comes with `SHA256SUMS`, so you can [check your download](#download).
+> Every release on GitHub comes with `SHA256SUMS`, so you can [check your download](#download).
 
 > [!NOTE]
 > **The app needs more memory while its window is open.** Expect about 150 to 250 MB then: the window is drawn by the browser
@@ -59,16 +68,17 @@
 One window replaces a cleaner, a debloat script, a disk analyzer, Task Manager
 and a driver updater. It speaks **English, French, Spanish, German, Italian, Portuguese,
 Japanese, Korean and Chinese**: you choose on the first start, and in Settings at any time.
-It has three sections, switched at the top of the sidebar:
+It has three sections, switched at the top of the sidebar. This is the version from GitHub; what is
+marked with *GitHub only* is not in the [Microsoft Store version](#microsoft-store):
 
 **Utility** looks after the PC day to day.
 
 - **Dashboard**: a 0 to 100 health score, the issues behind it and a fix for
   each, next to live CPU, GPU, memory, storage and network.
-- **Cleaner**: 17 categories (browser and GPU caches, Windows Update leftovers,
+- **Cleaner**: 17 categories, 12 in the Store version (browser and GPU caches, Windows Update leftovers,
   crash dumps, developer caches and more). Files go to a **quarantine for 30
   days** instead of being deleted.
-- **Debloat**: Light, Balanced and Aggressive presets or single tweaks for
+- **Debloat** (*GitHub only*): Light, Balanced and Aggressive presets or single tweaks for
   telemetry, Copilot, Recall, ads and widgets, plus 159 removable Store apps.
   Each item shows its live state on this PC (active, removed or failed, with
   the reason), and each tweak saves the exact original value so it can be
@@ -77,7 +87,8 @@ It has three sections, switched at the top of the sidebar:
   treemap views, the Windows right-click menu, and a BLAKE3 duplicate finder.
   Deleting always uses the Recycle Bin.
 - **Processes, services and startup**: end tasks, change priorities, start and
-  stop services with exact revert, and control what launches at sign-in.
+  stop services with exact revert, and control what launches at sign-in
+  (services and startup: *GitHub only*).
 - **Display colours**: grade each monitor on its own: brightness, contrast,
   gamma, temperature, tint, shadows, midtones, highlights, black level and, with
   NVIDIA or AMD, digital vibrance and hue. A before and after preview, presets,
@@ -95,13 +106,13 @@ It has three sections, switched at the top of the sidebar:
   microphone in a call. Off until you switch it on; no hooks, nothing is logged. [How it works](docs/keyboard-overlay.md).
 - **Disk health**: SMART read straight from each drive, with a health
   percentage for SSDs, temperature, power-on hours and bad sectors. Check a drive for
-  errors and optimize it, whichever way fits the drive.
-- **Power**: power plans, hibernation, the tasks that may wake the PC, and the health of
-  a laptop's battery.
-- **Move to another PC**: your tweaks, widget settings and power plan in one file, with a
+  errors and optimize it, whichever way fits the drive (*GitHub only*).
+- **Power**: power plans, the health of a laptop's battery, and hibernation and the tasks
+  that may wake the PC (these two: *GitHub only*).
+- **Move to another PC**: your tweaks (*GitHub only*), widget settings and power plan in one file, with a
   preview before anything changes.
 
-**Driver Updater** keeps hardware working.
+**Driver Updater** (*GitHub only*) keeps hardware working.
 
 - **Scan**: every device in the PC and the driver it uses, checked against Windows
   Update, Microsoft's catalog of signed drivers (Realtek, AMD, Intel, MediaTek and
@@ -215,8 +226,14 @@ More screenshots, in light and dark mode, are on the
 
 ## Download
 
-Get the latest version from the [website](https://www.windowsutility.online/download)
-or [GitHub Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest).
+There are two versions of the same project, both free:
+
+- **With everything:** from the [website](https://www.windowsutility.online/download)
+  or [GitHub Releases](https://github.com/rafatahmed210907/desktopsoftware-claude/releases/latest).
+- **Tested and signed by Microsoft, without Debloat and Driver Updater:** from the
+  [Microsoft Store](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z).
+
+### From GitHub
 
 | | Installer (`…-setup.exe`) | Portable (`…-portable.zip`) |
 |---|---|---|
@@ -234,6 +251,30 @@ To check a download, compare its hash with `SHA256SUMS` on the release page:
 ```powershell
 Get-FileHash .\windows-all-in-one-utility-*-setup.exe -Algorithm SHA256
 ```
+
+### Microsoft Store
+
+In the Store the app is called [**Desktop Utility & Widgets**](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z).
+That version runs without administrator rights and does not offer programs of others, so some tools are left out:
+
+| | GitHub | Microsoft Store |
+|---|---|---|
+| Name | Windows All-in-One Utility | Desktop Utility & Widgets |
+| Widgets, motion island, cards, calm screen | Yes | Yes |
+| Dashboard, performance, overlay, keyboard, display colours | Yes | Yes |
+| Space analyzer, duplicates, processes, disk health | Yes | Yes |
+| Cleaner with quarantine | 17 categories | 12, those that need no administrator rights |
+| **Debloat**, startup apps, services, visual effects | Yes | **No** |
+| **Driver Updater**: drivers, program updates, game components, fix tools | Yes | **No** |
+| Repair system files, check and optimize drives, hibernation, wake-up tasks | Yes | **No** |
+| FPS in the overlay | As administrator, or from RivaTuner | Only while RivaTuner is running |
+| Signed | Not yet, so scanners may warn | By Microsoft |
+| New versions | First, through Utility Updater | A little later, through the Store, so the newest features can be missing there for a while |
+
+It needs 64-bit Windows 10 (version 2004 or newer) or Windows 11.
+
+**Install one of the two, not both:** each wants the place of the taskbar. To change, turn off the widgets and
+Display colours in the one you have, remove it, then install the other. Settings you exported in one can be read by the other.
 
 ## Safety
 
@@ -263,12 +304,14 @@ computers only for what you use: [PRIVACY.md](PRIVACY.md) lists each of them.
 
 ## Code signing policy
 
-The programs are not signed with a certificate yet. How releases are built, who may
+The programs on GitHub are not signed with a certificate yet; the version in the Microsoft Store is
+signed by Microsoft. How releases are built, who may
 approve one and what is planned is in [docs/code-signing.md](docs/code-signing.md).
 
 ## Updates
 
-The app checks GitHub Releases when it starts (you can turn this off). When a
+The version from the Microsoft Store is updated by the Store. The one from GitHub
+checks GitHub Releases when it starts (you can turn this off). When a
 new version is out it shows what changed with **Download and install**,
 **Skip for now** and **Skip this version**. **Update now** hands the work to
 **Utility Updater** (`utility-updater.exe`, shipped next to the app), which

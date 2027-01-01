@@ -4,6 +4,9 @@ Windows All-in-One Utility has no account, no telemetry and no advertising. What
 measures, keeps and writes down stays on your PC. This page lists every case in which
 one of its programs contacts another computer, and what is sent.
 
+It is also for **Desktop Utility & Widgets**, the version in the Microsoft Store. That one has no Driver Updater, no
+Windows repair, no program updates and no update check of its own, so the first four lines of the table do not happen there.
+
 | When | Who is asked | What is sent |
 |---|---|---|
 | The app starts, or you look for updates (can be switched off) | GitHub (`api.github.com`, `github.com`) | A request for the newest release |
@@ -21,7 +24,8 @@ As with any request on the internet, the other side sees your IP address.
 **On the PC.** Settings, the audit log, the history of measurements, what you copied (can be
 switched off), your notes and the list of apps you used last are files in
 `%APPDATA%\com.rafatahmed210907.windowsallinoneutility` and `%LOCALAPPDATA%\Smooth`, or in
-the `data` folder of the portable version. You can delete them at any time; the uninstaller
+the `data` folder of the portable version. The version from the Microsoft Store keeps them in the folder Windows gives it under
+`%LOCALAPPDATA%\Packages`, which Windows deletes with the app. You can delete them at any time; the uninstaller
 offers it too.
 
 **What the widgets read.** To show notifications they read the ones Windows keeps, and look for login codes

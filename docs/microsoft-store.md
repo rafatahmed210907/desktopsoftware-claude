@@ -1,6 +1,7 @@
 # The edition for the Microsoft Store
 
-The same app, built with another switch and packed as MSIX. Its name in the Store is **Desktop Utility & Widgets**.
+The same app, built with another switch and packed as MSIX. In the Store since 1 January 2027 as
+**[Desktop Utility & Widgets](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z)**, free. **Debloat and Driver Updater are not in it.**
 The Store signs the package, so nobody needs a certificate for it.
 
 ## Build it
@@ -23,7 +24,7 @@ can only be looked at.
 |---|---|---|
 | Name | Windows All-in-One Utility | Desktop Utility & Widgets: a name may not begin with one of Microsoft's |
 | Icon | `crates/app/icons` | `crates/app/icons-store`, without the four panes |
-| Administrator rights | some tools need them | never. Debloat, Startup, Services, Visual effects, Driver Updater and four categories of the cleaner are not in it, nor are repairing Windows, checking and optimizing drives, hibernation and the tasks that wake the PC |
+| Administrator rights | some tools need them | never. Debloat, Startup, Services, Visual effects, Driver Updater and five categories of the cleaner are not in it, nor are repairing Windows, checking and optimizing drives, hibernation and the tasks that wake the PC |
 | Moving settings to another PC | tweaks, widgets, power plan | widgets and power plan |
 | Updates | Utility Updater, from GitHub | from the Store; no updater, no pages for updates and the changelog |
 | Program updates | yes | no: the Store does not want programs of others offered |

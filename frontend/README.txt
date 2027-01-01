@@ -9,6 +9,8 @@ Commands
 npm install        Install dependencies.
 npm run dev        Vite dev server on :5173 (used by cargo run).
 npm run build      Typecheck and produce dist/.
+npm run build:store
+                   The same for the Microsoft Store version (docs/microsoft-store.md).
 npm run test       Vitest unit tests.
 npm run lint       ESLint.
 npm run texts      Collect the texts for the translations (src/lang/README.txt).

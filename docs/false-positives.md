@@ -3,9 +3,12 @@
 The files of a release are flagged by a few scanners. This page says why that happens, what the
 programs do that a scanner looks at twice, and how to report it.
 
+Want a version that is tested and signed by Microsoft? [Desktop Utility & Widgets](https://apps.microsoft.com/detail/9MVF1NKBSZ8Z)
+is this app in the Microsoft Store, without Debloat and Driver Updater. What is different: [microsoft-store.md](microsoft-store.md).
+
 ## Why
 
-- **Nothing is signed yet.** Without a certificate every new file starts as something nobody knows. See
+- **Nothing on GitHub is signed yet.** Without a certificate every new file starts as something nobody knows. See
   [code-signing.md](code-signing.md).
 - **Guesses of machine learning.** `Trojan:Win32/Wacatac.B!ml` and `Suspicious.low.ml.score` are not names of a known
   virus. The model compares traits of the file with those of others.
