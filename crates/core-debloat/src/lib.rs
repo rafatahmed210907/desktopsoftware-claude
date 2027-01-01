@@ -459,15 +459,7 @@ impl DebloatBackups {
         }
         let mut restored = 0;
         while let Some(index) = backups.iter().rposition(|backup| backup.item_id == item_id) {
-            let backup = backups.remove(index);
-            if let Some(task) = backup.key.strip_prefix(TASK_PREFIX) {
-                tasks::set_enabled(task, backup.original.as_deref() != Some("disabled"))
-                    .map_err(DebloatError::Registry)?;
-            } else {
-                let key = with_hive(item_id, &backup.key);
-                registry::write_backup(&key, &backup.value_name, backup.original.as_deref())
-                    .map_err(DebloatError::Registry)?;
-            }
+            restore(&backups.remove(index)).map_err(DebloatError::Registry)?;
             restored += 1;
         }
         if restored == 0 {
@@ -476,6 +468,15 @@ impl DebloatBackups {
         self.save(&backups)?;
         Ok(true)
     }
+}
+
+/// Puts one thing back to how it was.
+fn restore(backup: &DebloatBackup) -> Result<(), String> {
+    if let Some(task) = backup.key.strip_prefix(TASK_PREFIX) {
+        return tasks::set_enabled(task, backup.original.as_deref() != Some("disabled"));
+    }
+    let key = with_hive(&backup.item_id, &backup.key);
+    registry::write_backup(&key, &backup.value_name, backup.original.as_deref())
 }
 
 /// Applying and reverting read the file, change it and save it: one at a time.
@@ -684,6 +685,7 @@ pub fn apply(
     };
     let mut receipts = Vec::new();
     for item in &plan.items {
+        let before = saved.list.len();
         let result = if item.kind == ChangeKind::Appx {
             remove_app(&item.target).map(|()| "app package removed".to_owned())
         } else if item.kind == ChangeKind::ScheduledTask {
@@ -705,7 +707,12 @@ pub fn apply(
             Err(error) => receipts.push(DebloatReceipt {
                 item_id: item.id.clone(),
                 applied: false,
-                detail: error.to_string(),
+                detail: match saved.take_back(before) {
+                    Ok(()) => error.to_string(),
+                    Err(rest) => format!(
+                        "{error}. A part of it is in effect and couldn't be put back ({rest}): use Revert"
+                    ),
+                },
             }),
         }
     }
@@ -736,6 +743,17 @@ impl Saved<'_> {
         self.store
             .save(&self.list)
             .inspect_err(|_| self.list.truncate(before))
+    }
+
+    /// Half a tweak is none: puts back what one that failed has changed so far,
+    /// which are the backups from `start` on. Those that can't be stay for Revert.
+    fn take_back(&mut self, start: usize) -> Result<(), String> {
+        let count = self.list.len();
+        let result = self.list[start..].iter().rev().try_for_each(restore);
+        if result.is_ok() && count > start {
+            self.forget(count - start);
+        }
+        result
     }
 
     /// The change didn't happen, so there is nothing to take back.
@@ -1689,5 +1707,85 @@ mod tests {
         assert!(!tasks::enabled_false(enabled));
         assert!(tasks::enabled_false(disabled));
         assert!(!tasks::enabled_false(implicit));
+    }
+
+    /// An item of its own for a test, and the plan for it alone.
+    fn plan_for(id: &str, changes: &[(&str, &str, &str)]) -> DebloatPlan {
+        let mut item = catalog().remove(0);
+        item.id = id.to_owned();
+        item.kind = ChangeKind::Registry;
+        DebloatPlan {
+            plan_id: id.to_owned(),
+            items: vec![item],
+            changes: changes
+                .iter()
+                .map(|(key, name, value)| RegistryChange {
+                    item_id: id.to_owned(),
+                    key: (*key).to_owned(),
+                    value_name: (*name).to_owned(),
+                    value: (*value).to_owned(),
+                })
+                .collect(),
+            created_at_ms: 1,
+        }
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("debloat-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_tweak_that_fails_halfway_leaves_nothing_changed() {
+        let dir = scratch("half");
+        let backups = DebloatBackups::open(&dir);
+        let key = r"HKEY_CURRENT_USER\Software\WindowsAllInOneUtility\tests-half";
+        registry::write(key, "Seeded", "string:original").unwrap();
+        let before = registry::snapshot_key(key).unwrap();
+        let plan = plan_for(
+            "test-half",
+            &[
+                (key, "Seeded", "string:changed"),
+                (key, "Fresh", "dword:7"),
+                // As without administrator rights.
+                (r"HKEY_NOWHERE\Software", "Any", "dword:1"),
+            ],
+        );
+        let report = apply(&plan, &backups, 1).unwrap();
+        assert_eq!((report.applied_count, report.failed_count), (0, 1));
+        assert_eq!(registry::snapshot_key(key).unwrap(), before);
+        assert!(backups.load().is_empty(), "there is nothing to take back");
+        registry::delete_key(key).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_failure_does_not_take_back_what_was_done_before() {
+        let dir = scratch("earlier");
+        let backups = DebloatBackups::open(&dir);
+        let key = r"HKEY_CURRENT_USER\Software\WindowsAllInOneUtility\tests-earlier";
+        let first = plan_for("test-earlier", &[(key, "Kept", "dword:1")]);
+        assert_eq!(apply(&first, &backups, 1).unwrap().failed_count, 0);
+        let second = plan_for(
+            "test-earlier",
+            &[
+                (key, "Kept", "dword:2"),
+                (r"HKEY_NOWHERE\x", "Any", "dword:1"),
+            ],
+        );
+        assert_eq!(apply(&second, &backups, 2).unwrap().failed_count, 1);
+        assert!(value_matches(
+            "dword:1",
+            registry::read_raw(key, "Kept").unwrap().as_deref()
+        ));
+        assert_eq!(backups.load().len(), 1, "the first run can be reverted");
+        assert!(backups.revert("test-earlier").unwrap());
+        assert_eq!(registry::read_raw(key, "Kept").unwrap(), None);
+        registry::delete_key(key).unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
     }
 }
