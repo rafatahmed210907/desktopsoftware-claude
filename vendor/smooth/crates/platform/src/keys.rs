@@ -644,6 +644,9 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
             let k = &*(l.0 as *const KBDLLHOOKSTRUCT);
             forget_waiting();
             let down = matches!(w.0 as u32, WM_KEYDOWN | WM_SYSKEYDOWN);
+            if down && k.dwExtraInfo != OURS {
+                crate::idle::touched();
+            }
             if k.dwExtraInfo != OURS && !twice(k.vkCode as u16, down, k.time, false) {
                 let injected = k.flags.contains(LLKHF_INJECTED);
                 // Tried out before it matters: once Windows has seen Win it is too late.

@@ -952,6 +952,19 @@ impl App {
                     });
                 }
             }
+            Field::Site => match smooth_core::sites::host(&text) {
+                Some(site) => {
+                    clear(self);
+                    self.set_field(None);
+                    self.set(|c| {
+                        if !c.home.sites_off.contains(&site) {
+                            c.home.sites_off.push(site)
+                        }
+                    });
+                }
+                None if text.trim().is_empty() => {}
+                None => self.say(tr("That did not work"), &text),
+            },
             Field::Limits => {
                 // Explorer copies paths in quotes.
                 let from = text.trim().trim_matches('"').to_string();

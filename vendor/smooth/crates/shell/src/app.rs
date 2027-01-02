@@ -68,6 +68,8 @@ pub enum Tick {
     Greet,
     Greeted,
     Cover,
+    /// Utility: the bar needs more room, or less. Windows are moved once, when the slider rests.
+    Space,
     Tip,
     /// Utility: the window whose picture is pointed at is shown in its place.
     Peek,
@@ -467,6 +469,8 @@ impl App {
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
+        media::leave_out(&st.cfg.home.players_off);
+        media::leave_out_sites(&st.cfg.home.sites_off);
         let to = Services {
             audio: audio::start(link.post(Msg::Sound)),
             media: media::start(link.post(Msg::Track), link.post(Msg::Players)),
@@ -603,6 +607,7 @@ impl App {
         // Utility: Windows does not say when a slideshow goes on, nor when a wallpaper that moves comes, changes or goes.
         os::wallpaper::watch(a.link.post(|()| Msg::WallpaperChanged));
         a.refresh_apps();
+        os::pinned::look(a.link.post(Msg::Folders));
         a.wallpaper();
         a.power();
         let now = Instant::now();
@@ -1041,6 +1046,7 @@ impl App {
                 self.look_around();
                 self.after(Tick::Look, if self.visible { 2000 } else { 10_000 });
             }
+            Tick::Space => self.reserve(),
             Tick::Cover => {
                 taskbar::cover_again();
                 // Utility: what Explorer said right after we had asked was too early to look at.
@@ -1283,6 +1289,7 @@ impl App {
             Ev::Brightness(p) => self.brightness(p),
             Ev::Display => self.after(Tick::Display, 400),
             Ev::Resumed => {
+                self.screens.iter_mut().for_each(Overlay::settle_soon);
                 self.after(Tick::Display, 800);
                 self.after(Tick::Minute, 0);
                 for t in [Tick::Weather, Tick::Calendars, Tick::Github] {
@@ -1301,6 +1308,7 @@ impl App {
                 self.desk_look();
                 self.icons_wish();
                 if on {
+                    self.screens.iter_mut().for_each(Overlay::settle_soon);
                     self.lock_lit();
                     self.after(Tick::Look, 100);
                     self.sheets(false);
@@ -1539,6 +1547,14 @@ impl App {
             Msg::Players(players) => {
                 st.players = players;
                 self.dirty |= topic::PLAYERS;
+                self.hear_players();
+                self.media_pages();
+            }
+            Msg::Folders(all) => {
+                if st.folders != all {
+                    st.folders = all;
+                    self.dirty |= topic::VIEW;
+                }
             }
             Msg::Track(t) => {
                 let new = t.as_ref().and_then(|t| t.cover.clone());
@@ -2119,8 +2135,9 @@ impl App {
                 taskbar::cover();
                 self.after(Tick::Cover, 1500);
             }
-            for s in &self.screens {
+            for s in &mut self.screens {
                 s.put_back();
+                s.settle_soon();
             }
             if self.gfx.recover() {
                 for s in &mut self.screens {
@@ -2379,6 +2396,7 @@ impl App {
         }
         st.attention.retain(|h| owner.contains_key(h));
         (st.wins, st.owner, st.tasks) = (list, owner, tasks);
+        self.media_pages();
         self.hall_closed();
         self.sheets(false);
         self.activated();
@@ -3040,7 +3058,45 @@ impl App {
             self.dirty |= topic::VIEW;
         }
     }
+    /// Utility: tell the music which pages the browsers that play something have open. Nobody looks without websites to leave out.
+    fn media_pages(&mut self) {
+        let st = &self.st;
+        if st.cfg.home.sites_off.is_empty() {
+            return;
+        }
+        let windows = st.wins.iter().filter_map(|w| Some((st.owner.get(&w.hwnd)?.as_str(), w.aumid.as_str(), w.exe.as_str())));
+        let pages = |source: &str| -> Option<Vec<String>> {
+            let id = smooth_core::tasks::media_owner(source, windows.clone())?;
+            let own = st.wins.iter().filter(|w| st.owner.get(&w.hwnd).is_some_and(|o| o == id) && os::browsers::kind_of(&w.exe).is_some());
+            let titles: Vec<String> = own.map(|w| w.title.clone()).collect();
+            (!titles.is_empty()).then_some(titles)
+        };
+        let mut all: Vec<(String, Vec<String>)> = vec![];
+        for p in &st.players {
+            if !all.iter().any(|a| a.0 == p.app) {
+                all.extend(pages(&p.app).map(|t| (p.app.clone(), t)));
+            }
+        }
+        if media::pages(all) {
+            let _ = self.to.media.send(media::Cmd::Pages);
+        }
+    }
+    /// Utility: remember who plays something, so that it can be left out: issue 84.
+    fn hear_players(&mut self) {
+        let all: Vec<(String, String)> = self.st.players.iter().map(|p| (p.app.clone(), self.st.player_name(&p.app))).collect();
+        let mut home = self.st.cfg.home.clone();
+        let known = |home: &smooth_core::config::Home, id: &str| home.heard().any(|h| h.0 == id);
+        // A name that is not known now does not take the place of one that was.
+        let new = all.iter().filter(|(id, name)| !(name.is_empty() && known(&home, id))).cloned().collect::<Vec<_>>();
+        if new.iter().fold(false, |any, (id, name)| home.hear(id, name) || any) && !self.run.hands_off {
+            self.set(|c| c.home = home);
+        }
+    }
     pub fn open_menu(&mut self, what: What, monitor: isize, x: f32, y: f32) {
+        // Utility: one may have been pinned since.
+        if matches!(&what, What::Menu(Menu::App(id)) if id.eq_ignore_ascii_case(smooth_core::tasks::EXPLORER)) {
+            os::pinned::look(self.link.post(Msg::Folders));
+        }
         self.clear_tray_menu();
         self.shown.tip = None;
         self.cancel(Tick::Tip);
@@ -3502,6 +3558,11 @@ impl App {
             self.take_over();
             self.look_around();
         }
+        if was.bar.space != now.bar.space {
+            self.screens.iter_mut().for_each(|s| s.spaced(&self.st));
+            self.later(Tick::Space, 500);
+            self.dirty |= topic::ALL;
+        }
         if (&was.bar.shelf_colour, was.bar.shelf_tint, was.bar.shelf_strength) != (&now.bar.shelf_colour, now.bar.shelf_tint, now.bar.shelf_strength) {
             self.aside();
         }
@@ -3558,6 +3619,15 @@ impl App {
         }
         if was.bar.start_icon != now.bar.start_icon {
             self.dirty |= topic::APPS | topic::ICONS;
+        }
+        if was.home.sites_off != now.home.sites_off {
+            media::leave_out_sites(&now.home.sites_off);
+            self.media_pages();
+            let _ = self.to.media.send(media::Cmd::Pages);
+        }
+        if was.home.players_off != now.home.players_off {
+            media::leave_out(&now.home.players_off);
+            let _ = self.to.media.send(media::Cmd::Sessions);
         }
         if was.home.lyrics != now.home.lyrics {
             self.lyrics();

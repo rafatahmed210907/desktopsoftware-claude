@@ -115,6 +115,8 @@ fn note(line: String) {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Hit {
     Close,
+    /// Utility: the field for what is typed. A click there ends nothing.
+    Search,
     Window(isize),
     Nothing,
 }
@@ -137,6 +139,7 @@ pub struct Hall {
     /// All windows in the order they had when it opened.
     order: Vec<isize>,
     seen: Seen,
+    search: smooth_core::Rect,
     pointed: bool,
     pub pressed: Option<Hit>,
     /// Everything is on its way back, and will be there then.
@@ -188,6 +191,7 @@ impl Hall {
             plan: Plan::new(style, room, st.cfg.switcher.reflections, HashMap::new()),
             order: st.switch.clone(),
             seen: Seen::default(),
+            search: room.typed(0.0),
             pointed: false,
             pressed: None,
             ends: None,
@@ -261,11 +265,12 @@ impl Hall {
             let at = self.plan.front().map(|(_, pose, size)| room.cross(&pose, size));
             let _ = stage.tag(CLOSE, at, k, after.max(quick), quick, |p| look::cross(p, false));
         }
-        if was.typed != now.typed {
+        let first = !stage.has_tag(TYPED);
+        if first || was.typed != now.typed {
             let sh = stage.shared();
-            let r = (!now.typed.is_empty()).then(|| room.typed(sh.measure(&now.typed, 15.0, 400, None).0));
-            let time = if was.typed.is_empty() || now.typed.is_empty() { quick } else { Duration::ZERO };
-            let _ = stage.tag(TYPED, r, k, Duration::ZERO, time, |p| look::typed(p, &now.typed));
+            self.search = room.typed(sh.measure(&now.typed, 15.0, 400, None).0);
+            let (wait, time) = if first { (after, quick) } else { Default::default() };
+            let _ = stage.tag(TYPED, Some(self.search), k, wait, time, |p| look::typed(p, &now.typed));
         }
         if style == SwitchStyle::Cover {
             let n = now.list.len();
@@ -320,6 +325,9 @@ impl Hall {
     pub fn hit(&self, m: &Monitor, x: i32, y: i32) -> Hit {
         let (x, y) = ((x - m.x) as f32, (y - m.y) as f32);
         let near = 4.0 * self.plan.room.k;
+        if self.search.contains(x, y) {
+            return Hit::Search;
+        }
         match self.plan.front() {
             Some((_, pose, size)) if self.plan.room.cross(&pose, size).inset(-near, -near).contains(x, y) => Hit::Close,
             _ => self.plan.at(x, y).map_or(Hit::Nothing, Hit::Window),
@@ -421,6 +429,7 @@ impl App {
                         self.key(smooth_platform::keys::Key::SwitchDone);
                     }
                 }
+                Hit::Search => {}
                 Hit::Nothing => self.end_switch(true),
             },
             Ev::Wheel(_, d, ..) => {
@@ -605,7 +614,9 @@ mod tests {
         let mut slot: Option<Hall>;
         let mut used_at = vec![];
         let (mut opening, mut stepping) = (vec![], vec![]);
-        for round in 0..24 {
+        // More of them, by hand, tell whether it goes on growing.
+        let rounds = std::env::var("SMOOTH_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(24usize);
+        for round in 0..rounds {
             st.cfg.switcher.style = if round % 2 == 0 { SwitchStyle::Flip } else { SwitchStyle::Cover };
             st.switch = st.wins.iter().map(|w| w.hwnd).collect();
             (st.selected, st.heading) = (1, 1);

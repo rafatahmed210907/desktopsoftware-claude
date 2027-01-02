@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WIDGET_DEFAULTS } from '../../lib/widgetDefaults';
-import { cleanCalendar, cleanGithub, cleanPath, ISLANDS, isShown, islandInfo, moveIsland, partsFor, toggleIsland } from './catalog';
+import { cleanCalendar, cleanGithub, cleanPath, cleanSite, ISLANDS, isShown, islandInfo, moveIsland, partsFor, toggleIsland } from './catalog';
 
 describe('widget catalog', () => {
   it('adds and removes islands without touching the rest', () => {
@@ -27,6 +27,12 @@ describe('widget catalog', () => {
     expect(cleanGithub('https://github.com/ada/')).toBe('ada');
     expect(cleanGithub('@ada')).toBe('ada');
     expect(cleanGithub('ada')).toBe('ada');
+  });
+
+  it('takes the website from any link', () => {
+    for (const link of ['https://www.youtube.com/watch?v=abc', 'youtube.com', ' HTTP://m.YouTube.com:443/ ', 'https://youtu.be/abc']) expect(cleanSite(link)).toBe('youtube.com');
+    expect(cleanSite('https://music.youtube.com/')).toBe('music.youtube.com');
+    for (const no of ['', 'youtube', 'https://', 'a b.com', '127.0.0.1', 'C:\\file.exe']) expect(cleanSite(no)).toBe('');
   });
 
   it('has the three fixed islands and copes with unknown ones', () => {

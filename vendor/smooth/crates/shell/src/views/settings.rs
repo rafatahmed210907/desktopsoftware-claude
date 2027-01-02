@@ -614,6 +614,8 @@ fn rows(l: &mut List, p: Page) {
                 let k = id.clone();
                 l.button(&st.app_name(id), tr("Hidden from the bar"), tr("Show again"), Act::Set(Rc::new(move |c| c.bar.hidden_apps.retain(|x| *x != k))));
             }
+            let space = cfg.bar.space.min(Bar::SPACE);
+            l.slide(tr("Space above and below the widgets"), "", space as f32, (0.0, Bar::SPACE as f32), &format!("{space} px"), Slide::Space);
             l.section(tr("Size, padding, spacing and corners"));
             for i in on_the_bar(cfg) {
                 let open = st.shaping == Some(i);
@@ -632,6 +634,15 @@ fn rows(l: &mut List, p: Page) {
         Page::Home => {
             l.section(tr("What the pill opens"));
             l.toggle(tr("Music"), "", cfg.home.media, |c| c.home.media ^= true);
+            for (id, name) in cfg.home.heard() {
+                let (id, on) = (id.to_string(), !cfg.home.players_off.iter().any(|p| p == id));
+                l.switch(name, tr("Show its music"), on, Act::Set(Rc::new(move |c| c.home.switch_player(&id))));
+            }
+            for site in &cfg.home.sites_off {
+                let gone = site.clone();
+                l.button(site, tr("Its music and lyrics are not shown"), tr("Remove"), Act::Set(Rc::new(move |c| c.home.sites_off.retain(|s| *s != gone))));
+            }
+            l.field(tr("Leave out a website"), tr("Its music and lyrics are not shown"), Field::Site, "https://…");
             l.toggle(tr("Timer and focus"), "", cfg.home.timer, |c| c.home.timer ^= true);
             l.toggle(tr("Stash"), tr("Remembers what you copied"), cfg.home.stash, |c| c.home.stash ^= true);
             l.toggle(tr("To do"), "", cfg.home.todo, |c| c.home.todo ^= true);

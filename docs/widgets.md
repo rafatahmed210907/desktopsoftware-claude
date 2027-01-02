@@ -72,6 +72,11 @@ saving. On a desktop PC all of that is left out, including the Power tile.
 | Fold the icons in the background (Bar) | `bar.tray_folded`: quick settings show only their number |
 | Bars of the task manager (Bar) | `bar.gauges`: `cpu`, `memory`, `disk` and `gpu`, in this order. The graphics card is only asked while it has one and the bar can be seen |
 | Graphics card (Bar) | The island `gpu`: the load of the busiest card, by the counters Windows keeps for those of every maker (`platform/src/gpu.rs`), read only while the island can be seen. Its panel adds the memory, the temperature and the programs that use it the most. The same counters fill the GPU column of the task manager: of each process the engine it uses the most, as in that of Windows |
+| Space above and below the widgets (Bar) | `bar.space`, 0 to 24, 6 from the start: `layout::gap`. The strip that is kept free is the highest island and twice that (`layout::strip`). Windows are moved half a second after the slider rests |
+| Apps in the music (Panels) | `home.players`: every program that has offered something to play, as `id|name`, written by the widgets, and `home.players_off` for those whose music is not shown (`media::leave_out`) |
+| Websites that are left out (Panels) | `home.sites_off`, as `youtube.com`. Windows names only the browser. The website is told by the title of the browser's window, which holds the song and the site, or by the address a page without details gives as its artist (`core/src/sites.rs`). For a tab behind others the last answer holds. The history of the browser is not read, and nothing is looked at while the list is empty |
+| Pinned folders | In the menu of File Explorer's button: the first twelve of its *Quick access* (`platform/src/pinned.rs`), read at the start and when the menu opens |
+| Something held over *Show desktop* | After half a second the desktop comes (`held_over` in `shell/src/input.rs`), and never the windows back |
 | Files dragged over an app on the bar | After half a second the window of the app comes to the front, or the pictures of its windows if there are several. Dropped on the icon, files are opened with the app; anywhere else on the bar they go to the stash, as before (`drop.rs`, `Over` in `input.rs`) |
 | Wallpapers that move | `wallpaper::watch` looks every five seconds whether the window of such a wallpaper has come or gone, and every 30 whether its picture is another one. Not while a program fills the screen, or nobody uses the PC |
 | Open long notifications (Notifications) | `alerts.full`, on by default: up to six lines in the pill, eight in the notification island and ten in the motion island, and up to nine seconds longer |
@@ -317,7 +322,7 @@ a program of Windows that listens to the sound of the PC and writes on the PC it
 ## What else rests when idle
 
 `desktop.hide_bar` and `desktop.hide_pointer` take away the bar and the mouse pointer (`MagShowSystemCursor`, which Windows undoes
-by itself if the widgets end). With `desktop.wake_click` only a key or a button of the mouse ends it (`idle::quiet`); icons, cards,
+by itself if the widgets end). With `desktop.wake_click` only a key or a button of the mouse ends it (`idle::quiet`; while nobody is there, `Ear` hears every button and touch as raw input, and the hook for the keys tells of each key, but never which); icons, cards,
 blur and the overlays of the app follow the same rule.
 
 ## Idle, screen by screen

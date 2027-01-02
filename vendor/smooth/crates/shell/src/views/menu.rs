@@ -46,6 +46,11 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
             let open = windows > 0;
             let game = id.starts_with("steam:");
             let mut v = vec![];
+            // Utility: as Windows does it, its pinned folders come first.
+            if id.eq_ignore_ascii_case(smooth_core::tasks::EXPLORER) && !st.folders.is_empty() {
+                v.extend(st.folders.iter().map(|f| i(g::FOLDER, &f.name, Act::Url(f.path.clone()))));
+                v.push(None);
+            }
             if open && !game {
                 v.push(i(g::ADD, tr("New window"), Act::NewWindow(id.clone())));
             } else if !open {
@@ -252,8 +257,23 @@ fn items(st: &State, monitor: isize, m: &Menu) -> Vec<Option<Item>> {
                 Kind::Picture => v.extend([None, i(g::PICTURE, tr("Choose a picture"), Act::Desk(Do::Choose(*n)))]),
                 _ => {}
             }
+            v.extend([None, i(g::ALIGN, tr("Align…"), Act::Open(What::Menu(Menu::Align(*n))))]);
             v.extend([None, bad(g::CLOSE, tr("Remove"), Act::Desk(Do::Remove(*n)))]);
             v
+        }
+        Menu::Align(n) => {
+            use crate::desk::Do;
+            use smooth_core::desk::Align;
+            let one = |label: &str, how| i(NONE, label, Act::Desk(Do::Align(*n, how)));
+            vec![
+                one(tr("Centre across"), Align::Across),
+                one(tr("Centre up and down"), Align::Down),
+                None,
+                one(tr("Left"), Align::Left),
+                one(tr("Right"), Align::Right),
+                one(tr("Top"), Align::Top),
+                one(tr("Bottom"), Align::Bottom),
+            ]
         }
         Menu::Priority(w) => {
             let now = smooth_platform::procs::priority(*w);
@@ -479,6 +499,24 @@ mod tests {
     use super::*;
 
     /// What dragging does can also be chosen: each list has its own folders.
+    /// Utility: issues 83 and 86.
+    #[test]
+    fn explorer_has_its_folders_and_a_card_can_be_aligned() {
+        use smooth_core::tasks::EXPLORER;
+        let mut st = crate::render::demo(true, None, None);
+        let folder = |name: &str| smooth_platform::pinned::Folder { name: name.into(), path: format!(r"C:\Users\Ada\{name}") };
+        let first = |st: &State, id: &str| items(st, 1, &Menu::App(id.into())).into_iter().next().flatten().map(|i| i.label);
+        let usual = first(&st, EXPLORER);
+        st.folders = vec![folder("Downloads"), folder("Work")];
+        let all = items(&st, 1, &Menu::App(EXPLORER.into()));
+        assert!(matches!(&all[1], Some(i) if i.label == "Work" && matches!(&i.act, Act::Url(p) if p == r"C:\Users\Ada\Work")));
+        assert!(all[2].is_none() && all[3].as_ref().map(|i| i.label.clone()) == usual, "then what was there before");
+        assert_ne!(first(&st, "notepad").as_deref(), Some("Downloads"), "no other app has them");
+        let n = st.cfg.desktop.items.iter().position(|i| i.kind == smooth_core::desk::Kind::Clock).unwrap_or(0);
+        let leads = |i: &Option<Item>| matches!(i, Some(i) if matches!(&i.act, Act::Open(What::Menu(Menu::Align(k))) if *k == n));
+        assert!(items(&st, 1, &Menu::Card(n)).iter().any(leads));
+        assert_eq!(items(&st, 1, &Menu::Align(n)).iter().flatten().count(), 6);
+    }
     #[test]
     fn an_app_goes_into_a_folder_of_its_own_list() {
         let mut st = crate::render::demo(true, None, None);

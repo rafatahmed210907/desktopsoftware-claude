@@ -43,6 +43,8 @@ pub mod net;
 pub mod nightlight;
 pub mod notify;
 pub mod package;
+/// Utility: the folders pinned in File Explorer.
+pub mod pinned;
 pub mod power;
 pub mod privacy;
 pub mod procs;

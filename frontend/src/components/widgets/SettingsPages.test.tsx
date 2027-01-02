@@ -118,6 +118,28 @@ describe('the pages of Advanced control', () => {
     expect(pending().downloadsRing).toBe(true);
   });
 
+  it('choose whose music is shown', () => {
+    open('widgetPanels', { players: ['MSEdge|Microsoft Edge', 'Spotify.exe|Spotify', 'odd'], playersOff: ['MSEdge'] });
+    expect(screen.getByRole('switch', { name: 'Music from Microsoft Edge' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Music from odd' })).toBeChecked();
+    fireEvent.click(screen.getByRole('switch', { name: 'Music from Spotify' }));
+    expect(pending()).toEqual({ playersOff: ['MSEdge', 'Spotify.exe'] });
+  });
+
+  it('leave a website out of the music', () => {
+    open('widgetPanels', { sitesOff: ['vimeo.com'] });
+    const field = screen.getByRole('textbox', { name: 'Websites that are left out' });
+    const add = (text: string) => {
+      fireEvent.change(field, { target: { value: text } });
+      fireEvent.keyDown(field, { key: 'Enter' });
+    };
+    add('no website');
+    expect(screen.getByRole('alert')).toHaveTextContent('That is not the address of a website.');
+    expect(pending()).toEqual({});
+    add('https://www.youtube.com/watch?v=abc');
+    expect(pending()).toEqual({ sitesOff: ['vimeo.com', 'youtube.com'] });
+  });
+
   it('leave parts of the motion island out', () => {
     open('widgetNotch', { notchOn: true, notchWithout: ['today'] });
     expect(screen.getByRole('switch', { name: 'Tab for today' })).not.toBeChecked();

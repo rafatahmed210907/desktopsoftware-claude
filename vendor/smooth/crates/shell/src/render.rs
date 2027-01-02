@@ -282,9 +282,7 @@ fn in_space(gfx: &Rc<Gfx>, st: &mut State, style: SwitchStyle, args: &[String], 
             tag(own, &mut look::thumb);
         }
         let typed = st.draft(Field::Filter).to_string();
-        if !typed.is_empty() {
-            tag(room.typed(gfx.shared.measure(&typed, 15.0, 400, None).0), &mut |p| look::typed(p, &typed));
-        }
+        tag(room.typed(gfx.shared.measure(&typed, 15.0, 400, None).0), &mut |p| look::typed(p, &typed));
     })?;
     let out = args.get(1).cloned().unwrap_or("out.png".into());
     os::image::save_png(std::path::Path::new(&out), &Pixels { w: w as u32, h: h as u32, bgra })
@@ -816,6 +814,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         // Utility: `desk-note`, `desk-clock-large`, `desk-title-plain-small`.
         _ if name.starts_with("desk-") => What::Card(Box::new(card(&name[5..])?)),
         "menu-shelf" => What::Menu(Menu::Shelf),
+        "menu-align" => What::Menu(Menu::Align(0)),
+        "menu-explorer" => {
+            st.folders = ["Downloads", "Documents", "Pictures", "Work"].map(|n| os::pinned::Folder { name: n.into(), path: n.into() }).into();
+            What::Menu(Menu::App(smooth_core::tasks::EXPLORER.into()))
+        }
         "menu-uninstall" => What::Menu(Menu::Uninstall("Notes".into())),
         "tip" => What::Tip("Visual Studio Code".into()),
         "welcome0" => What::Welcome(0),

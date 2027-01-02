@@ -63,6 +63,8 @@ const GROUP_DELAY: u64 = 500;
 pub enum Over {
     App(String),
     Window(isize),
+    /// The button that shows the desktop.
+    Desktop,
 }
 /// Utility: how long something is held over an app on the bar until its window comes, as on the taskbar of Windows.
 const DRAG_REST: u64 = 500;
@@ -773,6 +775,7 @@ impl App {
                     c.notch.size = ((least + (most - least) * v) * 20.0).round() / 20.0
                 })
             }
+            Slide::Space => self.set(|c| c.bar.space = (Bar::SPACE as f32 * v).round() as u32),
             Slide::IconSize => self.set(|c| c.bar.icon_size = (Bar::ICON_SIZE_MIN + (Bar::ICON_SIZE_MAX - Bar::ICON_SIZE_MIN) * v).round()),
         }
     }
@@ -1572,11 +1575,7 @@ impl App {
     /// Utility: something is held over an app on the bar, or over the picture of one of its windows.
     fn dragged_over(&mut self, n: usize, hit: Option<(Slot, Option<Place>)>) {
         let spot = hit.and_then(|(slot, place)| self.screens[n].spot(slot, place?));
-        let over = spot.and_then(|(s, r)| match &s.act {
-            Act::App(id) => Some((Over::App(id.clone()), r)),
-            Act::Window(w) => Some((Over::Window(*w), r)),
-            _ => None,
-        });
+        let over = spot.and_then(|(s, r)| Some((held_over(&s.act)?, r)));
         if self.over_app.as_ref().map(|o| &o.0) == over.as_ref().map(|o| &o.0) {
             return;
         }
@@ -1595,6 +1594,9 @@ impl App {
     pub fn drag_rests(&mut self) {
         let Some((over, r, monitor)) = self.over_app.clone() else { return };
         let window = match &over {
+            // The command goes back and forth. With the desktop in sight already it would bring the windows back.
+            Over::Desktop if covered(&self.st.wins) => return self.show_desktop(),
+            Over::Desktop => return,
             Over::Window(h) => *h,
             Over::App(id) => match self.st.windows_on(id, monitor)[..] {
                 [] => return,
@@ -1669,6 +1671,20 @@ impl App {
     }
 }
 
+/// Utility: what takes notice when something is held over it.
+fn held_over(act: &Act) -> Option<Over> {
+    match act {
+        Act::App(id) => Some(Over::App(id.clone())),
+        Act::Window(w) => Some(Over::Window(*w)),
+        Act::ShowDesktop => Some(Over::Desktop),
+        _ => None,
+    }
+}
+/// Is there a window in front of the desktop?
+fn covered(all: &[wins::Win]) -> bool {
+    all.iter().any(|w| !w.minimized)
+}
+
 fn first_tray<'a>(mut spots: impl Iterator<Item = (Place, &'a Act)>) -> Option<Place> {
     spots.find_map(|(p, a)| matches!(a, Act::Tray(_)).then_some(p))
 }
@@ -1706,6 +1722,16 @@ fn pointer_moved(origin: &mut Option<(i32, i32)>, at: (i32, i32)) -> bool {
 mod tests {
     use super::*;
 
+    /// Utility: issue 80.
+    #[test]
+    fn a_file_held_over_the_button_shows_the_desktop_once() {
+        assert!(matches!(held_over(&Act::ShowDesktop), Some(Over::Desktop)));
+        assert!(matches!(held_over(&Act::App("a".into())), Some(Over::App(id)) if id == "a") && held_over(&Act::None).is_none());
+        let mut all = crate::render::demo(true, None, None).wins;
+        assert!(covered(&all));
+        all.iter_mut().for_each(|w| w.minimized = true);
+        assert!(!covered(&all) && !covered(&[]), "the windows do not come back");
+    }
     #[test]
     fn win_b_skips_controls_and_hidden_icons() {
         let controls = [(Place::Chrome(0), &Act::Wifi(true))];

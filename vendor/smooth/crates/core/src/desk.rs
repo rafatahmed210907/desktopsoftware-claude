@@ -313,6 +313,31 @@ pub fn inside(r: Rect, area: Rect) -> Rect {
     rect(x, y, r.w, r.h)
 }
 
+/// Utility: where a card can be put with one click: issue 83.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    Across,
+    Down,
+    Left,
+    Right,
+    Top,
+    Bottom,
+}
+impl Align {
+    /// The card in the middle of the free part of its screen, or at one of its edges. The other direction stays.
+    pub fn put(self, r: Rect, area: Rect) -> Rect {
+        let (x, y) = match self {
+            Align::Across => (area.cx() - r.w / 2.0, r.y),
+            Align::Down => (r.x, area.cy() - r.h / 2.0),
+            Align::Left => (area.x, r.y),
+            Align::Right => (area.right() - r.w, r.y),
+            Align::Top => (r.x, area.y),
+            Align::Bottom => (r.x, area.bottom() - r.h),
+        };
+        inside(rect(x, y, r.w, r.h), area)
+    }
+}
+
 /// A card was moved to `r`: it belongs to whatever is nearest now.
 pub fn put(i: &mut Item, r: Rect, area: Rect) {
     let third = |c: f32, from: f32, len: f32| (((c - from) / len.max(1.0) * 3.0) as usize).min(2);
@@ -419,6 +444,22 @@ mod tests {
         (i.x, i.y) = (10_000, -10_000);
         let r = place(&i, (100.0, 50.0), AREAS[0]);
         assert!(r.right() <= 1920.0 && r.y >= 0.0);
+    }
+    #[test]
+    fn a_card_is_aligned_with_its_screen() {
+        for area in AREAS {
+            let r = rect(area.x + 31.0, area.y + 47.0, 301.0, 168.0);
+            for (how, x, y) in [
+                (Align::Across, area.cx() - 150.5, r.y),
+                (Align::Down, r.x, area.cy() - 84.0),
+                (Align::Left, area.x, r.y),
+                (Align::Right, area.right() - 301.0, r.y),
+                (Align::Top, r.x, area.y),
+                (Align::Bottom, r.x, area.bottom() - 168.0),
+            ] {
+                assert_eq!(how.put(r, area), rect(x, y, 301.0, 168.0), "{how:?}");
+            }
+        }
     }
     #[test]
     fn it_snaps_to_neighbours_first_and_then_to_the_grid() {

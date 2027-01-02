@@ -21,7 +21,16 @@ Changes to Smooth 0.6.0 for Windows All-in-One Utility
   app.rs, input.rs, state.rs).
 - The island at the top says the brightness of the built-in screen when a key changes it: Activity::Brightness (core notch.rs, bubble.rs,
   config.rs offered 5; win.rs, app.rs, views/notch.rs; platform wins.rs bubble_units; issue 77).
-- stats.rs by_utility: which number the Task Manager shows goes by the update of Windows, and lists are stretched to it.
+- home.players, home.players_off: who has played something, and whose music is left out (core config.rs, platform media.rs leave_out; issue 84).
+- The folders pinned in File Explorer in its menu (new: platform pinned.rs; issue 86). Align in the menu of a card (core desk.rs Align; issue 83).
+- The islands stand in the middle of their strip, and bar.space says how much room there is above and below (layout.rs gap, strip; issue 82).
+- Websites whose music is not shown, told by the title of the browser's window (core/sites.rs, media.rs Transport::judge, app.rs media_pages).
+- The switcher always shows its search field (switcher.rs, switch3d.rs, hall.rs).
+- Idle mode hears every button and every key itself while nobody is there (idle.rs Ear, touched; keys.rs).
+- Something held over the button for the desktop shows the desktop (input.rs held_over; issue 80).
+- After the screen was off, and after the bar has come back, everything is put where it belongs (glass.rs still, play.rs, surface.rs and overlay.rs
+  settle; issue 81). notch.rs MOST: room for five earlier notifications.
+- stats.rs: on Windows 10 lists are stretched to the number its Task Manager shows.
 - the settings are moved by an empty place on them (input.rs Grab::Settings, overlay.rs Shown.put, layout.rs put), and have
   every option of the app (views/settings.rs).
 - notch.without: parts of the island that are left out (core notch.rs Piece; notch.rs, views/notch.rs, views/settings.rs).

@@ -244,6 +244,13 @@ export function supportWarning(status: Pick<WidgetStatus, 'support'>): string | 
 /** An address of a calendar as the widgets need it: Apple gives out webcal:// ones. */
 export const cleanCalendar = (text: string) => text.trim().replace(/^webcal:\/\//i, 'https://');
 
+/** The website of any link, as the widgets know it: `youtube.com`. Empty if it is no address. */
+export function cleanSite(link: string): string {
+  const host = link.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').replace(/[/?#].*$/s, '').replace(/:\d*$/, '').replace(/^(www|m)\./, '');
+  if (!/^([\p{L}\p{N}-]{1,63}\.)+[\p{L}\p{N}-]{2,63}$/u.test(host) || /\.\d+$/.test(host)) return '';
+  return host === 'youtu.be' ? 'youtube.com' : host;
+}
+
 /** A path as Explorer copies it, without its quotes. */
 export const cleanPath = (text: string) => text.trim().replace(/^"(.*)"$/, '$1');
 

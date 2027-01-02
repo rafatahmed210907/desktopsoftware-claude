@@ -435,6 +435,8 @@ pub struct Bar {
     pub hide: Hide,
     /// Only while the bar never hides.
     pub reserve_space: bool,
+    /// Utility: how far the islands are from the edge of the screen, and the same on their other side: issue 82.
+    pub space: u32,
     /// App icon size in device-independent pixels.
     pub icon_size: f32,
     pub magnify: bool,
@@ -695,6 +697,7 @@ impl Bar {
             self.order = rest;
         }
     }
+    pub const SPACE: u32 = 24;
     pub fn form(&self, i: Island) -> Form {
         let own = self.forms.get(&i).copied().unwrap_or_default();
         Form { scale: own.scale * self.fit, ..own }
@@ -757,6 +760,47 @@ pub struct Home {
     /// Utility: the words of what is playing. They come from lrclib.net, which gets title and artist. On from the start since 1.6.4, and
     /// the privacy text says so.
     pub lyrics: bool,
+    /// Utility: every program that has offered something to play, as `id|name`, and the ids of those whose music is not shown:
+    /// issue 84.
+    pub players: Vec<String>,
+    pub players_off: Vec<String>,
+    /// Utility: websites whose music is not shown, as `youtube.com`. See `sites`.
+    pub sites_off: Vec<String>,
+}
+impl Home {
+    const PLAYERS: usize = 40;
+    /// The programs heard so far: id and name.
+    pub fn heard(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.players.iter().map(|p| p.split_once('|').unwrap_or((p, p)))
+    }
+    /// A program plays something. Whether that is new, or it has a better name now.
+    pub fn hear(&mut self, id: &str, name: &str) -> bool {
+        if id.is_empty() || id.contains('|') {
+            return false;
+        }
+        let one = format!("{id}|{}", if name.is_empty() { id } else { name });
+        if self.players.contains(&one) {
+            return false;
+        }
+        match self.players.iter().position(|p| p.split('|').next() == Some(id)) {
+            Some(n) => self.players[n] = one,
+            None => self.players.push(one),
+        }
+        // The oldest goes, but never one that somebody has switched off.
+        while self.players.len() > Self::PLAYERS {
+            let off = |p: &String| self.players_off.iter().any(|o| p.split('|').next() == Some(o));
+            let n = self.players.iter().position(|p| !off(p)).unwrap_or(0);
+            self.players.remove(n);
+        }
+        true
+    }
+    pub fn switch_player(&mut self, id: &str) {
+        if self.players_off.iter().any(|p| p == id) {
+            self.players_off.retain(|p| p != id);
+        } else {
+            self.players_off.push(id.into());
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -970,6 +1014,7 @@ impl Default for Bar {
             shelf_tint: 1.0,
             hide: Hide::Never,
             reserve_space: true,
+            space: 6,
             icon_size: 26.0,
             magnify: true,
             peek: true,
@@ -1007,7 +1052,7 @@ impl Default for Bar {
 }
 impl Default for Home {
     fn default() -> Self {
-        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, focus_minutes: 25, lyrics: true }
+        Self { media: true, timer: true, stash: true, todo: true, notifications: true, calendar: true, focus_minutes: 25, lyrics: true, players: vec![], players_off: vec![], sites_off: vec![] }
     }
 }
 impl Default for WeatherCfg {
@@ -1246,6 +1291,20 @@ impl Config {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn players_are_remembered_and_can_be_left_out() {
+        let mut h = Home::default();
+        assert!(h.hear("MSEdge", "") && !h.hear("MSEdge", ""));
+        assert!(h.hear("MSEdge", "Microsoft Edge"), "its name was found later");
+        assert!(!h.hear("", "x") && !h.hear("a|b", "x"));
+        assert_eq!(h.heard().collect::<Vec<_>>(), [("MSEdge", "Microsoft Edge")]);
+        h.switch_player("MSEdge");
+        (0..60).for_each(|n| assert!(h.hear(&format!("app{n}"), "App")));
+        assert_eq!(h.players.len(), Home::PLAYERS);
+        assert!(h.heard().any(|p| p.0 == "MSEdge"), "one that is off stays in the list");
+        h.switch_player("MSEdge");
+        assert!(h.players_off.is_empty());
+    }
     #[test]
     fn islands_join_a_pill_and_leave_it() {
         use Island::*;

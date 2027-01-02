@@ -267,6 +267,12 @@ const FIELDS: &[Field] = &[
     field("forms", "bar", "forms", Kind::Forms),
     field("music", "home", "media", Kind::Switch(true)),
     field("lyrics", "home", "lyrics", Kind::Switch(true)),
+    // Ours: who has played something so far, as `id|name`, and the ids of those
+    // whose music is not shown. The widgets write the first list.
+    field("players", "home", "players", Kind::List(is_plain)),
+    field("playersOff", "home", "players_off", Kind::List(is_plain)),
+    // Websites whose music is not shown, as `youtube.com`.
+    field("sitesOff", "home", "sites_off", Kind::List(is_plain)),
     field("timer", "home", "timer", Kind::Switch(true)),
     field("stash", "home", "stash", Kind::Switch(true)),
     field("todo", "home", "todo", Kind::Switch(true)),
@@ -350,6 +356,7 @@ const FIELDS: &[Field] = &[
         Kind::Choice(&["everywhere", "main-and-own", "own"]),
     ),
     field("reserveSpace", "bar", "reserve_space", Kind::Switch(true)),
+    field("barSpace", "bar", "space", Kind::Whole(6, 0, 24)),
     field(
         "middleClickCloses",
         "bar",

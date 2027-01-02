@@ -70,6 +70,8 @@ pub enum Cmd {
     /// Follow the one in this place.
     Source(usize),
     Players,
+    /// Utility: another song in one of them, another title of a browser's window, or another list of websites.
+    Pages,
     Preview(u64, Button),
 }
 
@@ -97,18 +99,42 @@ struct Transport {
     app: String,
     session: Session,
     token: i64,
+    /// Utility: another song.
+    song: Option<i64>,
+    /// Utility: it comes from a website that is left out. That holds until something else is known.
+    left_out: bool,
 }
 impl Transport {
     fn new(key: u64, session: Session, tx: &Sender<Cmd>) -> Result<Self> {
         let app = session.SourceAppUserModelId()?.to_string();
-        let tx = tx.clone();
+        let (tx, other) = (tx.clone(), tx.clone());
         let token = session.PlaybackInfoChanged(&TypedEventHandler::new(move |_, _| {
             let _ = tx.send(Cmd::Players);
             Ok(())
         }))?;
-        Ok(Self { key, app, session, token })
+        let song = session.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
+            // Without such websites nobody has to look.
+            if !SITES.lock().unwrap().is_empty() {
+                let _ = other.send(Cmd::Pages);
+            }
+            Ok(())
+        }));
+        Ok(Self { key, app, session, token, song: song.ok(), left_out: false })
     }
 
+    /// Utility: does it come from a website that is left out? Says whether that is new. `pages`: see `pages`.
+    fn judge(&mut self, sites: &[String], pages: &[(String, Vec<String>)]) -> bool {
+        let was = self.left_out;
+        self.left_out = match pages.iter().find(|p| p.0 == self.app) {
+            Some((_, titles)) if !sites.is_empty() => {
+                let song = answer(self.session.TryGetMediaPropertiesAsync()).and_then(|p| Ok((p.Title()?.to_string(), p.Artist()?.to_string())));
+                // The next song in a tab behind others comes from where the last one did.
+                song.ok().and_then(|(title, artist)| smooth_core::sites::from_one(sites, &title, &artist, titles)).unwrap_or(was)
+            }
+            _ => was && !sites.is_empty(),
+        };
+        self.left_out != was
+    }
     fn state(&self) -> Result<Player> {
         let info = self.session.GetPlaybackInfo()?;
         let c = info.Controls()?;
@@ -152,6 +178,9 @@ impl Transport {
 impl Drop for Transport {
     fn drop(&mut self) {
         let _ = self.session.RemovePlaybackInfoChanged(self.token);
+        if let Some(t) = self.song {
+            let _ = self.session.RemoveMediaPropertiesChanged(t);
+        }
     }
 }
 
@@ -161,6 +190,7 @@ struct News {
     sessions: bool,
     players: bool,
     song: bool,
+    pages: bool,
 }
 /// Players announce every change several times over, and Windows does it on threads of its own that are still busy with the session
 /// when the first word arrives. So let it finish before asking the same session about it.
@@ -174,6 +204,7 @@ fn gather(first: Cmd, rx: &Receiver<Cmd>) -> (News, Option<Cmd>) {
             Cmd::Sessions => news.sessions = true,
             Cmd::Players => news.players = true,
             Cmd::Song => news.song = true,
+            Cmd::Pages => news.pages = true,
             Cmd::Changed => {}
             wish => return (news, Some(wish)),
         }
@@ -237,6 +268,30 @@ fn follow<'a>(current: &'a str, before: &'a str, players: &'a [Player], quiet: &
     }
     let plays = players.iter().filter(loud).find(|p| p.playing);
     plays.or_else(|| players.iter().filter(loud).find(|p| p.app == before)).map_or(current, |p| &p.app)
+}
+
+static OFF: Mutex<Vec<String>> = Mutex::new(vec![]);
+/// Utility: these players are never shown, as if they were not there: issue 84. `Cmd::Sessions` makes it count at once.
+pub fn leave_out(players: &[String]) {
+    *OFF.lock().unwrap() = players.to_vec();
+}
+static SITES: Mutex<Vec<String>> = Mutex::new(vec![]);
+/// Utility: nor is what comes from these websites. `Cmd::Pages` makes it count at once.
+pub fn leave_out_sites(sites: &[String]) {
+    *SITES.lock().unwrap() = sites.to_vec();
+}
+static PAGES: Mutex<Vec<(String, Vec<String>)>> = Mutex::new(vec![]);
+/// Utility: the browsers that play something, and the titles of their windows. Says whether they have changed.
+pub fn pages(now: Vec<(String, Vec<String>)>) -> bool {
+    let mut all = PAGES.lock().unwrap();
+    let new = *all != now;
+    *all = now;
+    new
+}
+/// Utility: whose music to follow when the one of Windows is left out: whoever plays, or the one `before`, or any other.
+fn instead<'a>(before: &str, players: &'a [Player], off: &[String]) -> Option<&'a str> {
+    let all = || players.iter().filter(|p| !off.contains(&p.app));
+    all().find(|p| p.playing).or_else(|| all().find(|p| p.app == before)).or_else(|| all().next()).map(|p| p.app.as_str())
 }
 
 struct Watch {
@@ -333,14 +388,17 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
         let mut transports = Vec::new();
         let mut players = Vec::new();
         let mut sequence = 0;
+        let mut every: Vec<Session> = vec![];
         let mut all: Vec<Session> = vec![];
+        let mut sites_were: Vec<String> = vec![];
         loop {
+            let mut off = OFF.lock().unwrap().clone();
             if news.sessions {
-                all = m.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
+                every = m.GetSessions().map(|v| v.into_iter().collect()).unwrap_or_default();
                 // Windows also says so when only the current player changes: a session that is still there keeps its key
                 // and its subscription. A stale preview click must never control a replacement session.
                 let mut old = std::mem::take(&mut transports);
-                transports = all
+                transports = every
                     .iter()
                     .filter_map(|s| match old.iter().position(|t: &Transport| t.session == *s) {
                         Some(i) => Some(old.swap_remove(i)),
@@ -350,6 +408,31 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
                         }
                     })
                     .collect();
+            }
+            let mut other_site = false;
+            if news.sessions || news.pages || news.song {
+                let (sites, pages) = (SITES.lock().unwrap().clone(), PAGES.lock().unwrap().clone());
+                if sites != sites_were {
+                    // One that was taken from the list is shown again at once.
+                    for t in &mut transports {
+                        other_site |= std::mem::take(&mut t.left_out);
+                    }
+                    sites_were.clone_from(&sites);
+                }
+                // Every one of them is asked.
+                for t in &mut transports {
+                    other_site |= t.judge(&sites, &pages);
+                }
+            }
+            if news.sessions || other_site {
+                // Utility: the buttons on the picture of a window are there all the same.
+                let hidden = |s: &Session| off.contains(&name(s)) || transports.iter().any(|t| t.left_out && t.session == *s);
+                all = every.iter().filter(|s| !hidden(s)).cloned().collect();
+            }
+            // A browser of which nothing is left is like one that is left out.
+            if transports.iter().any(|t| t.left_out) {
+                let gone: Vec<String> = every.iter().map(name).filter(|n| !off.contains(n) && !all.iter().any(|s| name(s) == *n)).collect();
+                off.extend(gone);
             }
             if let Some(Cmd::Preview(key, button)) = wish {
                 if let Some(p) = transports.iter().find(|p| p.key == key) {
@@ -370,21 +453,26 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
             let turn = other.is_some();
             picked = other.or(picked);
             let quiet = QUIET.lock().unwrap().clone();
-            if news.sessions || turn || watch.is_none() || news.players && !quiet.is_empty() {
+            if news.sessions || other_site || turn || watch.is_none() || news.players && !(quiet.is_empty() && off.is_empty()) {
                 let of = |app: &str| all.iter().find(|s| name(s) == app).cloned();
                 let before = watch.as_ref().map(|w| name(&w.session)).unwrap_or_default();
                 let chosen = picked.as_ref().and_then(|(s, app)| Some(all[place(&all, s, app, name)?].clone())).or_else(|| {
                     let current = m.GetCurrentSession().ok()?;
                     let id = name(&current);
+                    if off.contains(&id) {
+                        return of(instead(&before, &players, &off)?);
+                    }
                     let app = follow(&id, &before, &players, &quiet);
-                    if app == id {
+                    if app == id && transports.iter().any(|t| t.left_out && t.session == current) {
+                        of(&id)
+                    } else if app == id {
                         Some(current)
                     } else {
                         of(app)
                     }
                 });
                 // Without news of sessions they are the ones they were, whatever object Windows hands out for them.
-                let same = matches!((&watch, &chosen), (Some(w), Some(c)) if w.session == *c || !news.sessions && !turn && name(c) == before);
+                let same = matches!((&watch, &chosen), (Some(w), Some(c)) if w.session == *c || !news.sessions && !other_site && !turn && name(c) == before);
                 if !same {
                     watch = chosen.and_then(|c| Watch::new(c, &own).ok());
                     news.song = true;
@@ -436,6 +524,17 @@ pub fn start(post: Post<Option<Track>>, post_players: Post<Vec<Player>>) -> Send
 mod tests {
     use super::*;
     #[test]
+    fn a_player_that_is_left_out_is_never_followed() {
+        let player = |app: &str, playing| Player { key: 0, app: app.into(), playing, can_play_pause: true, can_prev: true, can_next: true };
+        let off = ["browser".to_string()];
+        let all = [player("browser", true), player("radio", false), player("songs", true)];
+        assert_eq!(instead("radio", &all, &off), Some("songs"), "whoever plays");
+        let all = [player("browser", true), player("radio", false), player("songs", false)];
+        assert_eq!(instead("songs", &all, &off), Some("songs"), "the one that was there");
+        assert_eq!(instead("", &all, &off), Some("radio"));
+        assert_eq!(instead("browser", &all[..1], &off), None, "rather nothing than that one");
+    }
+    #[test]
     fn a_quiet_player_leaves_the_place_to_another() {
         let player = |app: &str, playing| Player { key: 0, app: app.into(), playing, can_play_pause: true, can_prev: true, can_next: true };
         let quiet = ["video".to_string()];
@@ -461,7 +560,7 @@ mod tests {
     fn news_come_together_and_wishes_at_once() {
         let (tx, rx) = channel();
         [Cmd::Players, Cmd::Changed, Cmd::Song, Cmd::Changed].iter().for_each(|c| tx.send(*c).unwrap());
-        assert_eq!(gather(Cmd::Changed, &rx), (News { players: true, song: true, sessions: false }, None));
+        assert_eq!(gather(Cmd::Changed, &rx), (News { players: true, song: true, ..Default::default() }, None));
         [Cmd::Toggle, Cmd::Changed].iter().for_each(|c| tx.send(*c).unwrap());
         assert_eq!(gather(Cmd::Sessions, &rx), (News { sessions: true, ..Default::default() }, Some(Cmd::Toggle)));
         assert_eq!(rx.try_recv(), Ok(Cmd::Changed), "what came later is still there");

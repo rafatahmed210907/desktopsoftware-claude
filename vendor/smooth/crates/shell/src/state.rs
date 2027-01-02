@@ -111,6 +111,8 @@ pub enum Menu {
     Affinity(crate::views::taskman::Which),
     /// Utility: a card on the desktop.
     Card(usize),
+    /// Utility: where to align it.
+    Align(usize),
     /// A program that may have nothing but its icon in the notification area.
     Tray(Option<u32>, String),
     /// Utility: an icon of ours for a maker of graphics cards.
@@ -157,6 +159,8 @@ pub enum Field {
     Town,
     Github,
     Calendar,
+    /// Utility: a website whose music is not shown.
+    Site,
     /// A file or address with limits.
     Limits,
     Name,
@@ -194,6 +198,8 @@ pub enum Slide {
     Shelf,
     Shadow,
     IconSize,
+    /// Utility: between the islands and the edge of the screen.
+    Space,
     /// Utility: how loud the program of the call is.
     Voice,
     /// Utility: how large the island at the top is, and its small pill.
@@ -527,6 +533,8 @@ pub struct State {
     /// Utility: when the music stopped.
     pub music_paused: Option<Instant>,
     pub players: Vec<os::media::Player>,
+    /// Utility: the folders pinned in File Explorer.
+    pub folders: Vec<os::pinned::Folder>,
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
     pub levels: [f32; os::audio::BANDS],
     pub sound: os::audio::Sound,
@@ -785,6 +793,7 @@ impl State {
             track: None,
             music_paused: None,
             players: vec![],
+            folders: vec![],
             cover: None,
             levels: Default::default(),
             sound: Default::default(),
@@ -962,6 +971,16 @@ impl State {
             return a.name.clone();
         }
         self.names.get(id).cloned().unwrap_or_else(|| os::util::file_stem(id))
+    }
+    /// Utility: what a program that plays something is called. Empty while nobody knows.
+    pub fn player_name(&self, source: &str) -> String {
+        use smooth_core::tasks::{media_app, media_owner};
+        let windows = self.wins.iter().filter_map(|w| Some((self.owner.get(&w.hwnd)?.as_str(), w.aumid.as_str(), w.exe.as_str())));
+        if let Some(id) = media_owner(source, windows) {
+            return self.app_name(id);
+        }
+        let apps: Vec<(&str, &str)> = self.apps.iter().map(|a| (a.id.as_str(), a.target.as_str())).collect();
+        media_app(source, &apps).map_or_else(String::new, |n| self.apps[n].name.clone())
     }
     pub fn app(&self, id: &str) -> Option<&os::apps::App> {
         self.apps.iter().find(|a| a.id == id)

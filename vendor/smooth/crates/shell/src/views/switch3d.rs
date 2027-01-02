@@ -117,10 +117,10 @@ impl Room {
         let q = (24.0 * self.k).round();
         rect((x - q - 7.0 * self.k).round(), (y + 6.0 * self.k).round(), q, q)
     }
-    /// What has been typed.
+    /// What has been typed, or that one can type. It grows only with long words.
     pub fn typed(&self, text: f32) -> Rect {
-        let w = ((text + 58.0) * self.k).min(self.w * 0.7);
-        rect(((self.w - w) / 2.0).round(), (self.h * 0.07).round(), w, (36.0 * self.k).round())
+        let w = ((text + 58.0).max(320.0) * self.k).min(self.w * 0.7).round();
+        rect(((self.w - w) / 2.0).round(), (self.h * 0.03).round(), w, (36.0 * self.k).round())
     }
 }
 
@@ -348,12 +348,13 @@ pub fn thumb(p: &mut Painter) {
 }
 pub fn typed(p: &mut Painter, text: &str) {
     let mut a = p.area();
-    p.fill(a, a.h / 2.0, Color::BLACK.alpha(0.42));
+    p.fill(a, a.h / 2.0, Color::BLACK.alpha(0.55));
     p.stroke(a, a.h / 2.0, 1.0, Color::WHITE.alpha(0.20));
     a.cut_left(14.0);
     p.icon(g::SEARCH, a.cut_left(16.0), 14.0, Color::WHITE.alpha(0.7));
     a.cut_left(8.0);
-    p.text(text, a, Ui::style(15.0, 400, Color::WHITE, Align::Left));
+    let (text, light) = if text.is_empty() { (tr("Search"), 0.62) } else { (text, 1.0) };
+    p.text(text, a, Ui::style(15.0, 400, Color::WHITE.alpha(light), Align::Left));
 }
 
 #[cfg(test)]

@@ -541,7 +541,7 @@ pub fn scale_of(st: &State, m: &Monitor) -> f32 {
 /// `bar`: the edge a bar of ours is at on that screen. It begins where that ends, so it comes out from behind it.
 fn berth(st: &State, m: &Monitor, bar: Option<Edge>) -> Berth {
     let n = &st.cfg.notch;
-    let strip = bar.map_or(0, |_| (layout::STRIP * crate::overlay::scale_of(st, m)).round() as i32).min(m.h / 3);
+    let strip = bar.map_or(0, |_| (layout::strip(st) * crate::overlay::scale_of(st, m)).round() as i32).min(m.h / 3);
     let area = (m.x, m.y + if bar == Some(Edge::Top) { strip } else { 0 }, m.w, m.h - strip);
     let there = matches!((n.side, bar), (Side::Top, Some(Edge::Top)) | (Side::Bottom, Some(Edge::Bottom)));
     Berth::new(area, n.side, n.upright(), n.along, scale_of(st, m), there)

@@ -69,6 +69,7 @@ pub const ALL: &[&str] = &[
     "open-voice",
     "open-agents",
     "open-message",
+    "open-notes",
     "open-devices",
     "open-battery",
     "open-camera",
@@ -233,6 +234,12 @@ fn form(st: &mut State, name: &str) -> Option<Face> {
             st.notch.low = Some(now);
             st.devices.iter_mut().filter(|d| d.name.starts_with("Xbox")).for_each(|d| d.percent = Some(12));
             Face::Pill
+        }
+        // As many as it ever shows.
+        "open-notes" => {
+            let some = st.notes.clone();
+            st.notes = some.iter().cycle().take(7.min(some.len() * 7)).cloned().collect();
+            Face::Open(Tab::Notes)
         }
         "open-devices" => Face::Open(one(Activity::Devices)),
         "charging" | "open-battery" => {

@@ -50,6 +50,13 @@ impl Carrier {
         scale(&self.visual, start(from.scale), 1.0, on, after)?;
         fade(&self.visual, start(0.0), 1.0, time, after)
     }
+    /// Utility: if it is there, put it where it belongs: see `still`.
+    pub fn settle(&self) -> Result<()> {
+        if self.gone.get().is_some() {
+            return Ok(());
+        }
+        crate::glass::still(&self.visual, 1.0, Some((0.0, 0.0)))
+    }
     /// Go there and disappear.
     pub fn leave(&self, to: Away, on: Option<Spring>, after: Duration, time: Duration) -> Result<()> {
         self.gone.set(Some(Instant::now() + after + time));

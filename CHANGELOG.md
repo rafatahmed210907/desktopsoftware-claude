@@ -20,6 +20,13 @@ A hotfix for 1.6.4: it repairs what you have found, and brings some of your wish
 - **Alt + Tab: a slider for the size of the windows** in Cover flow and Flip 3D, up to twice as large. Asked for by simaovc32.
 - **The settings window of the widgets can be moved**: take it by an empty place, also to another screen. It has every option of the app now, such as
   *Combine widgets*, the greeting and the size of each widget, and its search finds options that are hidden because another one is off.
+- **Choose whose music is shown** (Widgets > Panels & search): every app that has played something gets a switch, for the widgets and the motion
+  island. Or paste the link of a website, and its music and lyrics stay out while the rest of the browser is still shown. Asked for by nosamayy.
+- **The pinned folders of File Explorer** are in the menu of its button on the bar. Asked for by xCassidi.
+- **Hold a file over *Show desktop***, and the desktop comes, so that you can drop it there. Asked for by lucabandicot.
+- **A search bar in all three styles of Alt + Tab**: typing has always found a window, and now one can see it.
+- **The widgets on the bar have the same space above and below**, and a slider sets how much (Widgets > Bar > *Place*). Asked for by itMax86.
+- **Desktop cards**: a right click aligns a card with the middle or an edge of its screen. Asked for by itMax86.
 - **Quick settings**: an eye shows the Wi-Fi password while you type it, and the Bluetooth list has a *Refresh* button like the one for Wi-Fi.
 - **Music bars**: they follow what you hear, or move by themselves without anybody listening. Asked for by RrfKey.
 - **The download ring for other browsers**, such as Vivaldi or LibreWolf. Choose the program, and the app checks whether it can read its
@@ -34,9 +41,11 @@ A hotfix for 1.6.4: it repairs what you have found, and brings some of your wish
 
 ### Fixed
 
+- **Idle mode with *Wake only by a click or a key*** sometimes did not wake. It missed short taps, keys such as Windows, and everything while a program
+  that runs as administrator was in front.
 - **The processor in the Task Manager of the widgets and on the dashboard is the same as in Windows now.** On some PCs it said 70 to 80 % with
-  nothing running: it was told from the idle time in cycles, which those processors do not count while they sleep. The widgets also look at which
-  update of Windows you have, since Microsoft changed its formula in March 2025, and the list adds up to the number above it. The Processes page of the app counts the programs of Windows itself, too. Found by renzherebro.
+  nothing running: it was told from the idle time in cycles, which those processors do not count while they sleep. On Windows 10 the widgets
+  use its own formula for the total, and the list adds up to the number above it. The Processes page of the app counts the programs of Windows itself, too. Found by renzherebro.
 - **The memory panel of the widgets said that the widgets take 3 to 6 GB.** They never did: what you started from the bar and runs without a window,
   such as Steam or a browser in the background, was counted as ours. Now each program is counted for itself. Found by divenolabs and MHammad24.
 - **Wi-Fi and Bluetooth in quick settings did nothing** where *Radio control* is off in the privacy settings of Windows. Windows says no
@@ -61,6 +70,9 @@ A hotfix for 1.6.4: it repairs what you have found, and brings some of your wish
   - *Driver Updater*: a driver is only replaced once it is saved, or with a restore point. The names of the game components are no longer cut.
   - *Startup* opens on an account where nothing starts by itself, and no longer lists a hidden file of Windows.
   - A temperature that always says the same, such as 16.9 °C, is no longer shown as the one of the processor.
+- **The bar could be distorted after the screen was off**: narrow app icons, and the button for the desktop on top of the clock. Now everything is put
+  in its place again once the screen is awake. Found by itMax86.
+- **The buttons below the earlier notifications in the motion island were cut off** when there were five of them. Found by Alex-2030.
 - Large pictures the widgets have shown are let go sooner.
 
 ### Security

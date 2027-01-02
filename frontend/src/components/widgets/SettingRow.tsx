@@ -25,6 +25,7 @@ import { IdleLyrics } from './IdleLyrics';
 import { IdleOverlays } from './IdleOverlays';
 import { NotchPieces } from './NotchPieces';
 import { OwnLoaders } from './OwnLoaders';
+import { PlayerApps } from './PlayerApps';
 import { StartIconPicker } from './StartIconPicker';
 import { Islands } from './Islands';
 import { IdleScreenPicker, LockScreenPlace, ScreenPicker } from './ScreenPicker';
@@ -57,6 +58,7 @@ function Own({ id, options, disabled }: { id: OwnControl; options: WidgetOptions
     case 'aiSources': return <ListControl options={options} name="aiSources" label="Other sources" add={{ placeholder: 'C:\\…\\limits.json', valid: (text) => https(text) || text.endsWith('.json'), wrong: 'It has to be a .json file or start with https://', clean: cleanPath }} />;
     case 'hiddenApps': return <ListControl options={options} name="hiddenApps" label="Hidden apps" />;
     case 'muted': return <ListControl options={options} name="muted" label="Muted programs" />;
+    case 'players': return <PlayerApps options={options} />;
     case 'screens': return <ScreenPicker options={options} />;
     case 'idleScreens': return <IdleScreenPicker options={options} />;
     case 'lockScreenPlace': return <LockScreenPlace />;

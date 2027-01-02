@@ -85,6 +85,8 @@ come to the front, can be dragged (they snap to neighbours, the middle and a gri
 size and a button to remove them, and a strip offers new ones. Esc, Enter or *Done* ends it. On a screen without
 a bar there is no menu, so a right-click arranges at once.
 
+*Align…* in the same menu puts a card in the middle, across or down, or at an edge of its screen (`desk::Align`).
+
 Shutting down and restarting ask for a second click on the same button within four seconds.
 
 ## The lock screen

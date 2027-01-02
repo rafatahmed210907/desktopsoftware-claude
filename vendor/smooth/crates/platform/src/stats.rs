@@ -105,20 +105,15 @@ pub(crate) fn cpu_times() -> (u64, u64) {
 
 /// How much the processor got done, compared with its normal clock. That is what the Task Manager shows on Windows 10. With a
 /// clock above the normal one it is far more than the time it was at work: 39 % instead of 15 % on a laptop. Windows 11 shows
-/// the time since March 2025: KB5053657 for 22H2 and 23H2, KB5053656 for 24H2.
+/// the time. Microsoft says so only since March 2025, but the 15 % were those of an older one: 22H2, issue 32. Where the Task
+/// Manager still goes by the other number, ours is the lower one, and still what the programs in the list add up to.
 struct Utility {
     counters: Counters,
     was: (u64, u64),
 }
-static BY_UTILITY: LazyLock<bool> = LazyLock::new(|| by_utility(crate::util::build(), crate::util::revision()));
-fn by_utility(build: u32, revision: u32) -> bool {
-    match build {
-        // The first version of Windows 11 never got it.
-        ..=22000 => true,
-        22621 | 22631 => revision < 5126,
-        26100 => revision < 3624,
-        _ => false,
-    }
+static BY_UTILITY: LazyLock<bool> = LazyLock::new(|| by_utility(crate::util::build()));
+fn by_utility(build: u32) -> bool {
+    build < 22000
 }
 /// Utility: how much larger that number is than the time, at the last look. The programs in a list are told from the time, and have
 /// to add up to the number above them, as they do in the Task Manager of Windows.
@@ -431,12 +426,10 @@ mod tests {
             assert_eq!(traffic(gone), (None, String::new()), "never another one instead");
         }
     }
-    /// Utility: a user of Windows 11 23H2 read 39 % here and 15 % in the Task Manager.
+    /// Utility: a user of Windows 11 22H2 read 39 % here and 15 % in the Task Manager.
     #[test]
-    fn windows_11_counts_the_time_since_march_2025() {
-        for (build, revision, utility) in [(19045, 6000, true), (22000, 3260, true), (22631, 5039, true), (22631, 5126, false), (22621, 5335, false), (26100, 1742, true), (26100, 4061, false), (26200, 1, false), (26300, 1, false)] {
-            assert_eq!(by_utility(build, revision), utility, "{build}.{revision}");
-        }
+    fn windows_11_counts_the_time() {
+        assert_eq!([19045, 22000, 22621, 22631, 26100].map(by_utility), [true, false, false, false, false]);
     }
     #[test]
     fn a_list_is_stretched_to_the_number_above_it() {

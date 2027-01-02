@@ -36,6 +36,8 @@ pub enum Do {
     Size(usize, CardSize),
     Style(usize, CardStyle),
     Seconds(usize),
+    /// Utility: to the middle or an edge of its screen.
+    Align(usize, desk::Align),
     /// Type into a note.
     Write(usize),
     /// Another picture.
@@ -1122,6 +1124,14 @@ impl App {
             Do::Size(n, s) => self.items(|all| all.get_mut(n).into_iter().for_each(|i| i.size = s)),
             Do::Style(n, s) => self.items(|all| all.get_mut(n).into_iter().for_each(|i| i.style = s)),
             Do::Seconds(n) => self.items(|all| all.get_mut(n).into_iter().for_each(|i| i.seconds ^= true)),
+            Do::Align(item, how) => {
+                let Some(n) = self.desk.panes.iter().position(|p| p.card.n == item) else { return };
+                let p = &mut self.desk.panes[n];
+                p.r = whole(how.put(p.r, p.area));
+                let f = p.frame();
+                cards::move_to(p.win, f.x as i32, f.y as i32);
+                self.drop_card(n);
+            }
             Do::Write(_) => {}
             Do::Choose(n) => {
                 let link = self.link.clone();

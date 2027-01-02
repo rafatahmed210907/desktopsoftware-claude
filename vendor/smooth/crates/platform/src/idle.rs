@@ -21,16 +21,115 @@ pub fn quiet(limit: u32, clicks: bool) -> u32 {
     let now = idle();
     if !clicks {
         AWAY.store(false, Relaxed);
+        listen(false);
         return now;
     }
     // Always asked, so that a key from before does not count later. But without any input there was no key either, and asking
     // for all of them takes longer than all the rest.
     static SEEN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let input = last_input();
-    let pressed = SEEN.swap(input, Relaxed) != input && pressed();
-    let (away, for_so_long) = stays(AWAY.load(Relaxed), pressed, now, limit);
+    let new = SEEN.swap(input, Relaxed) != input;
+    let was = AWAY.load(Relaxed);
+    // All of them are asked, so that none keeps an old answer.
+    let (told, still) = (TOUCHED.swap(false, Relaxed), new && still());
+    let pressed = told | (new && pressed()) || was && still && crate::above::above_us(crate::wins::foreground());
+    let (away, for_so_long) = stays(was, pressed, now, limit);
     AWAY.store(away, Relaxed);
+    listen(away);
     for_so_long
+}
+/// Utility: a key or a button went down since the last look. What Windows says about that (`pressed`) is gone once any other program
+/// has asked, and it knows nothing of keys that our own hook kept for us.
+static TOUCHED: AtomicBool = AtomicBool::new(false);
+pub(crate) fn touched() {
+    TOUCHED.store(true, Relaxed);
+}
+/// Is the pointer where it was at the last look? Over a program that runs as administrator Windows tells us of no key and no button,
+/// only that there was something. If that was no movement, it was one of them.
+fn still() -> bool {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    static AT: std::sync::Mutex<Option<(i32, i32)>> = std::sync::Mutex::new(None);
+    let mut p = POINT::default();
+    let at = unsafe { GetCursorPos(&mut p) }.is_ok().then_some((p.x, p.y));
+    let was = std::mem::replace(&mut *AT.lock().unwrap_or_else(|e| e.into_inner()), at);
+    at.is_some() && at == was
+}
+/// Utility: be told of every button of the mouse and every touch, wherever it is, for as long as nobody is there. Never of keys.
+fn listen(on: bool) {
+    static EAR: std::sync::Mutex<Option<Ear>> = std::sync::Mutex::new(None);
+    let mut ear = EAR.lock().unwrap_or_else(|e| e.into_inner());
+    if ear.is_some() != on {
+        *ear = on.then(Ear::new);
+    }
+}
+/// A thread that waits for them. It ends when this is dropped.
+struct Ear(u32);
+impl Ear {
+    fn new() -> Ear {
+        use windows::Win32::System::Threading::GetCurrentThreadId;
+        use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, DispatchMessageW, GetMessageW, MSG, WM_INPUT};
+        let (tell, hear) = channel();
+        crate::util::thread("clicks", move || unsafe {
+            // The window comes first: with it the thread can be told to end.
+            let h = crate::util::hwnd(crate::clipboard::reader());
+            let _ = tell.send(GetCurrentThreadId());
+            if h.is_invalid() || !tune_in(Some(h)) {
+                // Then the other ways have to do.
+                let _ = DestroyWindow(h);
+                return;
+            }
+            let mut m = MSG::default();
+            while GetMessageW(&mut m, None, 0, 0).as_bool() {
+                #[cfg(test)]
+                tests::HEARD.fetch_add((m.message == WM_INPUT && read(m.lParam.0).is_some()) as u32, Relaxed);
+                if m.message == WM_INPUT && read(m.lParam.0).is_some_and(|i| counts(&i)) {
+                    touched();
+                }
+                DispatchMessageW(&m);
+            }
+            tune_in(None);
+            let _ = DestroyWindow(h);
+        });
+        Ear(hear.recv().unwrap_or(0))
+    }
+}
+impl Drop for Ear {
+    fn drop(&mut self) {
+        use windows::Win32::Foundation::{LPARAM, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{PostThreadMessageW, WM_QUIT};
+        let _ = unsafe { PostThreadMessageW(self.0, WM_QUIT, WPARAM(0), LPARAM(0)) };
+    }
+}
+/// The mouse and the touchscreen tell this window, or nobody.
+fn tune_in(h: Option<windows::Win32::Foundation::HWND>) -> bool {
+    use windows::Win32::UI::Input::{RegisterRawInputDevices, RAWINPUTDEVICE, RIDEV_INPUTSINK, RIDEV_REMOVE};
+    let one = |page, usage| RAWINPUTDEVICE { usUsagePage: page, usUsage: usage, dwFlags: if h.is_some() { RIDEV_INPUTSINK } else { RIDEV_REMOVE }, hwndTarget: h.unwrap_or_default() };
+    unsafe { RegisterRawInputDevices(&[one(1, 2), one(0x0d, 4)], size_of::<RAWINPUTDEVICE>() as u32) }.is_ok()
+}
+fn read(l: isize) -> Option<windows::Win32::UI::Input::RAWINPUT> {
+    use windows::Win32::UI::Input::{GetRawInputData, HRAWINPUT, RAWINPUT, RAWINPUTHEADER, RID_INPUT};
+    // A touchscreen may say more than fits. Of that only the head is needed, which says who it was.
+    #[repr(C, align(8))]
+    struct Room([u8; 1024]);
+    let mut room = Room([0; 1024]);
+    let mut size = size_of::<Room>() as u32;
+    let n = unsafe { GetRawInputData(HRAWINPUT(l as _), RID_INPUT, Some(&mut room as *mut _ as _), &mut size, size_of::<RAWINPUTHEADER>() as u32) };
+    (n != u32::MAX && n as usize >= size_of::<RAWINPUTHEADER>()).then(|| unsafe { (&room as *const Room as *const RAWINPUT).read() })
+}
+/// A button that went down, or a finger on the screen. Not a movement, not the wheel, not a button that came up.
+fn counts(i: &windows::Win32::UI::Input::RAWINPUT) -> bool {
+    use windows::Win32::UI::Input::{RIM_TYPEHID, RIM_TYPEMOUSE};
+    const DOWN: u16 = 0x0001 | 0x0004 | 0x0010 | 0x0040 | 0x0100;
+    match i.header.dwType {
+        t if t == RIM_TYPEMOUSE.0 => unsafe { i.data.mouse.Anonymous.Anonymous.usButtonFlags & DOWN != 0 },
+        t => t == RIM_TYPEHID.0,
+    }
+}
+/// Nobody looks any more.
+pub(crate) fn forget() {
+    AWAY.store(false, Relaxed);
+    listen(false);
 }
 fn stays(away: bool, pressed: bool, idle: u32, limit: u32) -> (bool, u32) {
     match (away && !pressed, idle >= limit) {
@@ -167,7 +266,7 @@ impl Watch {
                         (after, awake, clicks) = n;
                     }
                     Err(RecvTimeoutError::Timeout) => {}
-                    Err(RecvTimeoutError::Disconnected) => return,
+                    Err(RecvTimeoutError::Disconnected) => return forget(),
                 }
             }
         });
@@ -196,6 +295,51 @@ mod tests {
         assert!(!at(true, 5), "a click");
         assert!(!at(false, 400) && !at(false, 29_999), "and it takes as long as before");
         assert!(at(false, 30_001));
+    }
+    pub(super) static HEARD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    /// Only counts what the mouse says while somebody uses it. To be run by hand.
+    #[test]
+    #[ignore]
+    fn the_mouse_is_heard() {
+        let (start, _ear) = (last_input(), Ear::new());
+        std::thread::sleep(Duration::from_secs(25));
+        println!("heard {}, a button or a finger: {}, any input at all: {}", HEARD.load(Relaxed), TOUCHED.load(Relaxed), last_input() != start);
+    }
+    #[test]
+    fn a_button_counts_and_a_movement_does_not() {
+        use windows::Win32::UI::Input::{RAWINPUT, RIM_TYPEHID, RIM_TYPEKEYBOARD, RIM_TYPEMOUSE};
+        let of = |kind: u32, flags: u16| {
+            let mut i = RAWINPUT::default();
+            i.header.dwType = kind;
+            i.data.mouse.Anonymous.Anonymous.usButtonFlags = flags;
+            counts(&i)
+        };
+        let mouse = RIM_TYPEMOUSE.0;
+        assert!(!of(mouse, 0), "moved");
+        assert!([0x1, 0x4, 0x10, 0x40, 0x100].iter().all(|f| of(mouse, *f)), "left, right, middle and the two at the side");
+        assert!(![0x2, 0x8, 0x20, 0x80, 0x200, 0x400, 0x800].iter().any(|f| of(mouse, *f)), "up again, and the wheel");
+        assert!(of(RIM_TYPEHID.0, 0) && !of(RIM_TYPEKEYBOARD.0, 0x1));
+    }
+    /// Comes and goes without a trace: no thread and no handle stays. Nobody is asked to click.
+    #[test]
+    fn it_listens_only_while_nobody_is_there() {
+        use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessHandleCount};
+        let handles = || {
+            let mut n = 0;
+            unsafe { GetProcessHandleCount(GetCurrentProcess(), &mut n) }.unwrap();
+            n
+        };
+        let wait = || std::thread::sleep(Duration::from_millis(60));
+        (0..3).for_each(|_| drop(Ear::new()));
+        wait();
+        let before = handles();
+        for _ in 0..50 {
+            let e = Ear::new();
+            assert_ne!(e.0, 0);
+        }
+        wait();
+        // Other tests run beside this one.
+        assert!(handles() < before + 40, "{before} {}", handles());
     }
     #[test]
     fn the_times_of_the_power_plan_hold_while_only_clicks_count() {

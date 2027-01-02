@@ -59,6 +59,8 @@ export const HIGHLIGHTS: Highlight[] = [
   { id: 'switcherSize', version: '1.6.5', view: 'widgetDesktop', title: 'Size of the windows' },
   { id: 'notchWithout', version: '1.6.5', view: 'widgetNotch', title: 'Parts of it' },
   { id: 'widgetsStart', version: '1.6.5', view: 'settings', title: 'Start the widgets with Windows' },
+  { id: 'barSpace', version: '1.6.5', view: 'widgetBar', title: 'Space above and below the widgets' },
+  { id: 'playersOff', version: '1.6.5', view: 'widgetPanels', title: 'Apps in the music' },
   { id: 'notchAvoid', version: '1.6.5', view: 'widgetNotch', title: 'Out of the way of the pointer' },
   { id: 'notchSmallSize', version: '1.6.5', view: 'widgetNotch', title: 'Size of the small pill' },
 ];

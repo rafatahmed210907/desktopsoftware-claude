@@ -508,6 +508,13 @@ impl Glass {
     pub fn left(&self, now: Instant) -> Duration {
         self.values.borrow().iter().map(|v| v.left(now, 1.0)).max().unwrap_or_default()
     }
+    /// Utility: if it is at rest, say once more where.
+    pub fn settle(&self) {
+        let now = Instant::now();
+        if self.visible() && self.settled(now) {
+            self.rests_at.set(Some(now));
+        }
+    }
     pub fn settled(&self, now: Instant) -> bool {
         self.values.borrow().iter().all(|v| v.settled(now))
     }
@@ -798,6 +805,18 @@ pub fn go(o: &impl Interface, name: &HSTRING, from: Option<f32>, to: f32, on: Op
 }
 pub fn scale(v: &impl Interface, from: Option<f32>, to: f32, on: Option<Spring>, after: Duration) -> Result<()> {
     SIDES.iter().try_for_each(|n| go(v, n, from, to, on, after))
+}
+
+/// Utility: put something where it is at rest: so large, and `at` if that is its to say. Windows can lose one number of a movement
+/// while the screen wakes: icons stayed a third as wide as they are high, and the button for the desktop lay on the clock. Issue 81.
+pub fn still(v: &impl Interface, size: f32, at: Option<(f32, f32)>) -> Result<()> {
+    let v: Visual = v.cast()?;
+    v.SetScale(Vector3 { X: size, Y: size, Z: 1.0 })?;
+    SIDES.iter().try_for_each(|n| put(&v, n, size))?;
+    let Some((x, y)) = at else { return Ok(()) };
+    v.SetOffset(Vector3 { X: x, Y: y, Z: 0.0 })?;
+    put(&v, h!("Offset.X"), x)?;
+    put(&v, h!("Offset.Y"), y)
 }
 
 /// Quick start, long soft landing.

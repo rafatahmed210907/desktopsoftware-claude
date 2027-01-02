@@ -3,7 +3,7 @@
 use crate::state::{Field, State, What};
 use crate::ui::{draw_sprite, Countdown, Ctx, Drawn, Out, ScrollBar, Spot, Sprite, Ui, LANE};
 use crate::views;
-use smooth_compose::glass::{fade, go, scale, zoom};
+use smooth_compose::glass::{fade, go, scale, still, zoom};
 use smooth_compose::parts::{glide, push, soft_edges, Arc, Caret, Frame, Lens, Marquee, Wave};
 use smooth_compose::play;
 use smooth_compose::{Gfx, Glass, GlassStyle, Layer, Shape};
@@ -449,6 +449,8 @@ pub enum Poke {
 /// How far a hop goes when something opens, and when it only comes to the front.
 pub const LEAP: f32 = 15.0;
 pub const STEP: f32 = 6.0;
+/// How large the mark is while Start is open.
+const TURNED: f32 = 0.86;
 
 /// One content of the glass. Another panel is a new page fading in; another list under the
 /// same chrome keeps this page and cross-fades only the list.
@@ -846,13 +848,32 @@ impl Page {
         }
         Ok(())
     }
+    /// Utility: every picture is where it belongs, and as large as it is, whatever became of its movements.
+    pub fn settle(&self, k: f32) -> Result<()> {
+        for (key, l) in &self.sprites {
+            let Some((holder, p)) = &l.pic else { continue };
+            if self.held.as_deref() != Some(key) {
+                let r = px(l.sprite.r, k);
+                glide(holder, r.x, r.y, None)?;
+            }
+            still(&p.visual, if self.turned && key == views::bar::START { TURNED } else { 1.0 }, Some((0.0, 0.0)))?;
+        }
+        Ok(())
+    }
+    /// As Windows did it: one number of each movement is lost.
+    #[cfg(test)]
+    pub fn lose(&self) {
+        for (_, p) in self.sprites.values().filter_map(|l| l.pic.as_ref()) {
+            smooth_compose::glass::put(&p.visual, windows::core::h!("Scale.X"), 0.35).unwrap();
+        }
+    }
     /// The mark gives way a little while Start is open.
     pub fn turn(&mut self, cx: &Cx, on: bool) -> Result<()> {
         if std::mem::replace(&mut self.turned, on) == on {
             return Ok(());
         }
         match self.sprites.get(views::bar::START).and_then(|l| l.pic.as_ref()) {
-            Some((_, l)) => scale(&l.visual, None, if on { 0.86 } else { 1.0 }, cx.motion.panel(), Duration::ZERO),
+            Some((_, l)) => scale(&l.visual, None, if on { TURNED } else { 1.0 }, cx.motion.panel(), Duration::ZERO),
             None => Ok(()),
         }
     }

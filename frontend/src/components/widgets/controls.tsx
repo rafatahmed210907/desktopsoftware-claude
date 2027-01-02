@@ -67,7 +67,7 @@ export function TextControl({ options, name, label, placeholder, clean = (text) 
   );
 }
 
-type ListName = 'calendars' | 'aiSources' | 'hiddenApps' | 'muted';
+type ListName = 'calendars' | 'aiSources' | 'hiddenApps' | 'muted' | 'sitesOff';
 
 /** Entries that can be removed and, with `add`, new ones typed in. */
 export function ListControl({ options, name, label, add }: {

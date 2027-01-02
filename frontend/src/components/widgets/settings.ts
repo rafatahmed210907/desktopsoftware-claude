@@ -17,7 +17,7 @@ type KeysOf<V> = { [K in OptionKey]: WidgetOptions[K] extends V ? K : never }[Op
 
 /** Controls that are more than a switch, a choice or a slider (SettingControl.tsx). */
 export type OwnControl =
-  | 'idleOverlays' | 'accent' | 'barColour' | 'startIcon' | 'idleLyrics' | 'language' | 'name' | 'font' | 'github' | 'town' | 'calendars' | 'aiSources' | 'hiddenApps' | 'muted'
+  | 'idleOverlays' | 'accent' | 'barColour' | 'startIcon' | 'idleLyrics' | 'language' | 'name' | 'font' | 'github' | 'town' | 'calendars' | 'aiSources' | 'hiddenApps' | 'muted' | 'players'
   | 'gauges' | 'barSides' | 'quickTiles' | 'notchLyrics' | 'searchBrowser' | 'screens' | 'idleScreens' | 'lockScreenPlace' | 'islands' | 'desk' | 'downloadSources' | 'glassNamed' | 'glassWindows' | 'glassPrograms' | 'downloadsOwn' | 'notchPieces' | 'switcherStyle' | 'activities' | 'tryNotch' | 'groups' | 'forms';
 
 export type Control =
@@ -134,6 +134,7 @@ export const SETTING_PAGES: SettingPage[] = [
             hints: { never: 'The bar is always there.', covered: 'It leaves when a window needs its place. Touch the edge of the screen to bring it back.', always: 'It comes when you touch the edge of the screen.' }, words: 'autohide auto-hide taskbar',
           }),
           toggle('holdEdge', 'Keep the mouse off the bottom edge', { hint: 'When you also use another taskbar program, its bar can come out there and cover this one. The mouse then stops a few pixels above the edge. Not while the bar hides by itself, nor in games and films.', words: 'winrust another second taskbar topbar overlap cover cursor pointer edge' }),
+          slide('barSpace', 'Space above and below the widgets', [0, 24, 1], 'pixels', { hint: 'Between the widgets and the edge of the screen, and as much on their other side.', words: 'height of the bar vertical gap margin distance padding taller thin' }),
           toggle('reserveSpace', 'Keep space for the bar', {
             hint: 'Maximised windows end where it begins.', words: 'maximised windows reserve overlap',
             needs: { ok: ({ hide }) => hide === 'never', text: 'Only for a bar that never hides.', fix: { label: 'Never hide it', patch: { hide: 'never' } } },
@@ -420,6 +421,7 @@ export const SETTING_PAGES: SettingPage[] = [
       { title: 'Home panel and calendar', hint: 'The pill opens music, timer, stash and to-do. The clock opens the calendar and notifications. If one of the two is off the bar, the other one opens everything.', settings: [
         ...PANELS.map(({ key, label, hint }) => toggle(key, label, { hint, words: 'home panel pill' })),
         toggle('lyrics', 'Lyrics of the song', { hint: 'In the large player, which opens from the music in the home panel or in the motion island. They come from lrclib.net, a free library, which gets title and artist. Not every song has them; for other videos the player has a button for the live captions of Windows.', words: 'lyrics words text song music karaoke captions subtitles spotify apple music youtube video' }),
+        own('players', ['players', 'playersOff', 'sitesOff'], 'Apps in the music', { wide: true, hint: 'Whose music the widgets and the motion island show. An app gets into this list when it plays something for the first time.', words: 'media player source website browser youtube spotify chrome edge ignore hide block sound detect exclude' }),
         choose('focusMinutes', 'Length of a focus session', [[15, '15'], [25, '25'], [45, '45'], [60, '60'], [90, '90']], {
           hint: 'In minutes.', words: 'timer pomodoro', needs: { ok: ({ timer }) => timer, text: 'Timer and focus are not in the panel now.' },
         }),
@@ -555,7 +557,7 @@ export const SETTING_PAGES: SettingPage[] = [
 export const settingsOf = (view: ViewId): Setting[] => SETTING_PAGES.find((page) => page.view === view)?.groups.flatMap((group) => group.settings) ?? [];
 
 /** What belongs to the user and not to the look: kept when everything goes back to default. */
-export const PERSONAL: OptionKey[] = ['name', 'town', 'calendars', 'github', 'aiSources', 'muted', 'hiddenApps', 'screensOff', 'idleScreensOff', 'glassExcept', 'glassAlso', 'clipboardHistory'];
+export const PERSONAL: OptionKey[] = ['name', 'town', 'calendars', 'github', 'aiSources', 'muted', 'players', 'playersOff', 'sitesOff', 'hiddenApps', 'screensOff', 'idleScreensOff', 'glassExcept', 'glassAlso', 'clipboardHistory'];
 
 /** Those of `keys` that are not as they come, with their default. */
 export function toDefaults(options: WidgetOptions, defaults: WidgetOptions, keys: OptionKey[]): Partial<WidgetOptions> {

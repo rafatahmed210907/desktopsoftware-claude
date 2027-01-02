@@ -6,6 +6,9 @@ use smooth_core::rect;
 
 const PAD: f32 = 16.0;
 const HEAD: f32 = 32.0;
+/// Utility: the field for what is typed. It is always there, so that one can see that there is one.
+const FIND: f32 = 34.0;
+const BELOW: f32 = 6.0;
 
 /// Columns and tile size for `n` windows on this screen.
 fn grid(n: usize, ctx: Ctx) -> (usize, f32, f32) {
@@ -32,7 +35,7 @@ fn cell(i: usize, n: usize, cols: usize) -> (f32, f32) {
 
 pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
     let n = st.switch.len();
-    let filter = if st.draft(Field::Filter).is_empty() { 0.0 } else { 40.0 };
+    let filter = FIND + BELOW;
     if n == 0 {
         return (380.0, 130.0 + filter);
     }
@@ -43,12 +46,14 @@ pub fn size(st: &State, ctx: Ctx) -> (f32, f32) {
 pub fn draw(ui: &mut Ui) {
     let (st, c) = (ui.st, ui.c);
     let mut a = ui.p.area().inset(PAD, PAD);
-    if !st.draft(Field::Filter).is_empty() {
-        let mut f = a.cut_top(34.0);
-        a.cut_top(6.0);
-        ui.p.icon(g::SEARCH, f.cut_left(28.0), 14.0, c.dim);
-        ui.edit(f, Field::Filter, "", 14.0);
-    }
+    let mut f = a.cut_top(FIND);
+    a.cut_top(BELOW);
+    f = f.center(f.w.min(420.0), f.h);
+    ui.p.fill(f, FIND / 2.0, c.card);
+    f.cut_left(8.0);
+    ui.p.icon(g::SEARCH, f.cut_left(28.0), 14.0, c.dim);
+    f.cut_right(12.0);
+    ui.edit(f, Field::Filter, tr("Search"), 14.0);
     if st.switch.is_empty() {
         return ui.empty(a, g::WINDOW, tr("No windows"), if st.draft(Field::Filter).is_empty() { "" } else { tr("Nothing matches") });
     }
@@ -120,7 +125,7 @@ mod tests {
             let ctx = Ctx { tray_small: false, apps: 0, monitor: 0, w, h };
             for n in 1..60 {
                 let (cols, tw, th) = grid(n, ctx);
-                assert!(cols as f32 * tw + 2.0 * PAD <= w && n.div_ceil(cols) as f32 * th + 2.0 * PAD <= h * 0.8, "{n} on {w}x{h}");
+                assert!(cols as f32 * tw + 2.0 * PAD <= w && n.div_ceil(cols) as f32 * th + 2.0 * PAD + FIND + BELOW <= h * 0.8, "{n} on {w}x{h}");
                 assert!(tw > 40.0, "{n} on {w}x{h}: {tw}");
             }
         }

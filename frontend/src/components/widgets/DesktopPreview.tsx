@@ -138,7 +138,7 @@ function Desktop({ rendering, options, panels, ...choosing }: { rendering: Rende
       <div
         className="relative flex items-center justify-center transition-[opacity,transform] duration-300"
         // A bar that hides peeks over the edge.
-        style={{ gap: u(8), padding: `${u(10)} 0`, opacity: hidden ? 0.45 : 1, transform: hidden ? `translateY(${top ? '-55%' : '55%'})` : undefined }}
+        style={{ gap: u(8), padding: `${u(options.barSpace)} 0`, opacity: hidden ? 0.45 : 1, transform: hidden ? `translateY(${top ? '-55%' : '55%'})` : undefined }}
       >
         {options.barGlass === 'always' && (
           <RealGlass rendering={rendering} options={{ ...options, shadow: false }} radius={0} style={{ position: 'absolute', inset: 0, opacity: options.barGlassStrength, borderWidth: top ? '0 0 1px' : '1px 0 0' }}>

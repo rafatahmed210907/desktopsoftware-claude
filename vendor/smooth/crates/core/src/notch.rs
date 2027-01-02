@@ -407,8 +407,8 @@ pub const GAP: f32 = 7.0;
 const MARGIN: f32 = 12.0;
 /// Of the bubbles hanging from the edge, and of the pill.
 pub const ROUND: f32 = 15.0;
-/// No form of it is larger.
-pub const MOST: (f32, f32) = (586.0, 250.0);
+/// No form of it is larger. The highest is the card with five earlier notifications; its buttons were cut off below 300.
+pub const MOST: (f32, f32) = (586.0, 320.0);
 /// Upright the pill is this wide, and the largest cards are tall instead of wide.
 pub const UPRIGHT: f32 = 40.0;
 pub const TALL: (f32, f32) = (244.0, 452.0);

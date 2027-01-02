@@ -189,6 +189,8 @@ export interface WidgetOptions {
   albumColour: boolean;
   appsOn: 'everywhere' | 'main-and-own' | 'own';
   reserveSpace: boolean;
+  /** Between the widgets and the edge of the screen, and the same on their other side. */
+  barSpace: number;
   middleClickCloses: boolean;
   labels: boolean;
   /** Unread messages and progress on the icons. */
@@ -223,6 +225,12 @@ export interface WidgetOptions {
   screenshots: boolean;
   agents: 'off' | 'needed' | 'all';
   muted: string[];
+  /** Programs that have played something, as `id|name`. Only the widgets write it. */
+  players: string[];
+  /** The ids of those whose music is not shown. */
+  playersOff: string[];
+  /** Websites whose music is not shown, as `youtube.com`. */
+  sitesOff: string[];
   aiClaude: boolean;
   aiCodex: boolean;
   aiT3: boolean;

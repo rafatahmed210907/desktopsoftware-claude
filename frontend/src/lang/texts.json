@@ -2214,6 +2214,14 @@
   "Remove {0}",
   "{0} doesn’t tell other programs how far a download is, so it can’t have a ring. Browsers based on Chromium or Firefox do, once they have been opened."
  ],
+ "src/components/widgets/PlayerApps.tsx": [
+  "Apps that have played something",
+  "Music from {0}",
+  "None yet. Play something, and the app that plays it appears here.",
+  "Paste a link, and the music and lyrics from that website are not shown. Other websites in the same browser still are. Windows names only the browser, so the website is recognised by the title of its tab: the tab has to be in front for a moment while it plays.",
+  "That is not the address of a website.",
+  "Websites that are left out"
+ ],
  "src/components/widgets/QuickTiles.tsx": [
   "Large",
   "Make {0} large",
@@ -2782,6 +2790,7 @@
   "Anywhere on the bar",
   "App icons",
   "Apps",
+  "Apps in the music",
   "Apps that come with Windows",
   "Apps used last come first",
   "As Windows has them.",
@@ -2798,6 +2807,7 @@
   "Balanced",
   "Bars of the task manager",
   "Behind all windows, as long as they are switched on.",
+  "Between the widgets and the edge of the screen, and as much on their other side.",
   "Bing",
   "Black",
   "Black, like the edge of the screen.",
@@ -3063,6 +3073,7 @@
   "Soft shadow around the bar and the panels.",
   "Solid",
   "Something else",
+  "Space above and below the widgets",
   "Speed",
   "Springy",
   "Springy opening",
@@ -3187,6 +3198,7 @@
   "While music plays, its words are there in large letters. They come from lrclib.net, which gets title and artist. Move them or change their size under Your cards.",
   "While something runs",
   "While you are away",
+  "Whose music the widgets and the motion island show. An app gets into this list when it plays something for the first time.",
   "Wide",
   "Widgets at the edges",
   "Widgets on the bar",

@@ -288,6 +288,8 @@ pub struct Overlay {
     /// Something is full screen here, and the edge belongs to it.
     kept_off: bool,
     hide_at: Option<Instant>,
+    /// Utility: when to put all of the bar where it belongs, and how many more times after that.
+    settles: Option<(Instant, u8)>,
 }
 
 /// Utility: what is beside the bar of a screen, for a bar in the colour of the app. The motion island has one, too.
@@ -452,6 +454,7 @@ impl Overlay {
             unseen: false,
             kept_off: false,
             hide_at: None,
+            settles: None,
         };
         win::visible(show, true);
         win::visible(input, true);
@@ -478,7 +481,13 @@ impl Overlay {
         true
     }
     fn shelf_place(&self, st: &State) -> Rect {
-        shelf_rect((self.m.w as f32, (self.m.h - self.foot) as f32), layout::STRIP * self.scale, st.cfg.bar.edge)
+        shelf_rect((self.m.w as f32, (self.m.h - self.foot) as f32), layout::strip(st) * self.scale, st.cfg.bar.edge)
+    }
+    /// Utility: the bar needs more room, or less.
+    pub fn spaced(&mut self, st: &State) {
+        if let Some(g) = &self.shelf {
+            let _ = g.move_to(Shape { rect: self.shelf_place(st), radius: 0.0 }, None);
+        }
     }
     pub fn point(&self, x: i32, y: i32) -> (f32, f32) {
         (x as f32 / self.scale, y as f32 / self.scale)
@@ -641,19 +650,19 @@ impl Overlay {
         let top = st.cfg.bar.edge == Edge::Top;
         // Utility: all of it, also where the hidden taskbar of Windows keeps its place: Explorer takes the higher of the two.
         // Where it puts one on top of the other instead, `check_strip` sees that.
-        let ask = self.strip_height();
+        let ask = self.strip_height(st);
         self.strip_asked = ask;
         self.strip_tries = 0;
         self.strip.get_or_insert_with(|| Strip::new(self.show, win::STRIP)).set(&self.m, top, ask);
         self.strip_at = Some(Instant::now());
     }
-    fn strip_height(&self) -> i32 {
-        (layout::STRIP * self.scale).round() as i32
+    fn strip_height(&self, st: &State) -> i32 {
+        (layout::strip(st) * self.scale).round() as i32
     }
     /// Utility: nothing of the screen would be left empty if the hidden taskbar of Windows kept its place there.
     pub fn covers_taskbar(&self, st: &State, reserved: bool) -> bool {
         use smooth_platform::taskbar;
-        taskbar::covers(taskbar::place(&self.m), st.cfg.bar.edge == Edge::Top, if reserved { self.strip_height() } else { 0 })
+        taskbar::covers(taskbar::place(&self.m), st.cfg.bar.edge == Edge::Top, if reserved { self.strip_height(st) } else { 0 })
     }
     /// Re-apply the reserved strip if Explorer dropped it from this screen's work area.
     pub fn check_strip(&mut self, st: &State) {
@@ -661,7 +670,7 @@ impl Overlay {
         if self.strip.is_none() || self.strip_at.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
             return;
         }
-        let (height, top) = (self.strip_height(), st.cfg.bar.edge == Edge::Top);
+        let (height, top) = (self.strip_height(st), st.cfg.bar.edge == Edge::Top);
         let Some(work) = taskbar::work_area(self.m.id) else { return };
         let ask = taskbar::strip_height(self.strip_asked, height, taskbar::taken(work, &self.m, top), taskbar::kept(taskbar::place(&self.m), top));
         if ask == self.strip_asked && !taskbar::strip_uncovered(work, &self.m, top, height) {
@@ -675,7 +684,7 @@ impl Overlay {
     }
     /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
-        let (m, h) = (&self.m, ((layout::STRIP + 4.0 - layout::MARGIN) * self.scale).round() as i32);
+        let (m, h) = (&self.m, ((layout::strip(st) - layout::gap(st)) * self.scale).round() as i32);
         match st.cfg.bar.edge {
             Edge::Bottom => (m.x, m.y + m.h - self.foot - h, m.x + m.w, m.y + m.h - self.foot),
             Edge::Top => (m.x, m.y, m.x + m.w, m.y + h),
@@ -885,6 +894,7 @@ impl Overlay {
 
         if first {
             self.carry(st, motion, None, |i| self.side.shows(i).then_some(true));
+            self.settle_soon();
         }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
 
@@ -1014,7 +1024,7 @@ impl Overlay {
         match (self.note.as_mut(), wanted) {
             (now, true) => {
                 let (w, h) = views::size(st, &sh, cx.ctx, &What::Note);
-                let r = rect(((cx.ctx.w - w) / 2.0).round(), if bottom { 12.0 } else { layout::STRIP + 8.0 }, w, h);
+                let r = rect(((cx.ctx.w - w) / 2.0).round(), if bottom { 12.0 } else { layout::strip(st) + 8.0 }, w, h);
                 if let Some(s) = now {
                     let on = if st.note_step == Step::Leave { motion.retreat() } else { motion.panel() };
                     s.update(&cx, &What::Note, r, dirty, paced(on))?;
@@ -1396,6 +1406,7 @@ impl Overlay {
             self.alone = alone;
         }
         let time = self.carry(st, motion, from, |i| Some(side.shows(i)).filter(|on| *on != was.shows(i)));
+        self.settle_soon();
         if side == Side::Gone {
             // Gone from the screen altogether, so the system can hand it to the video or the game.
             self.hide_at = Some(Instant::now() + time + Duration::from_millis(60));
@@ -1406,6 +1417,19 @@ impl Overlay {
             self.wake();
         }
         self.mask(st);
+    }
+    /// Utility: the bar has come back, or the screen has. Once its movements are over, everything is put where it belongs, in case
+    /// one of them has come to nothing; and again later, for a screen takes its time to wake.
+    pub fn settle_soon(&mut self) {
+        self.settles = Some((Instant::now() + Duration::from_secs(2), 1));
+    }
+    fn settle(&self) -> Result<()> {
+        for (_, s) in &self.bar {
+            s.glass.settle();
+            s.page.settle(self.scale)?;
+        }
+        self.joined.iter().for_each(|j| j.glass.settle());
+        self.carriers.iter().map(|c| &c.1).chain(self.joined.iter().map(|j| &j.carrier)).try_for_each(Carrier::settle)
     }
     fn wake(&mut self) {
         self.hide_at = None;
@@ -1517,6 +1541,10 @@ impl Overlay {
 
     /// Finish what was scheduled. Returns when to look again.
     pub fn tick(&mut self, now: Instant) -> Option<Instant> {
+        if let Some((_, more)) = self.settles.filter(|s| now >= s.0) {
+            let _ = self.settle();
+            self.settles = (more > 0).then(|| (now + Duration::from_secs(6), more - 1));
+        }
         let mut next: Option<Instant> = None;
         let mut soon = |t: Option<Instant>| {
             if let Some(t) = t {
@@ -1563,6 +1591,7 @@ impl Overlay {
             self.thumbs.show(&list, 9.0 * self.scale);
         }
         soon(self.thumbs_at);
+        soon(self.settles.map(|s| s.0));
         let panels = &self.panels;
         self.fading_drags.retain(|(v, t)| {
             if now >= *t {
@@ -1914,6 +1943,43 @@ mod tests {
             });
             o.refresh(&st, motion, &shown, crate::views::topic::VIEW).unwrap();
             film(&mut o, 700);
+        });
+    }
+
+    /// Utility: issue 81. After the screen was off, icons were a third as wide as they are high and a button lay on the clock.
+    #[test]
+    #[ignore = "makes windows on a desktop that is never shown"]
+    fn a_lost_movement_is_made_good() {
+        crate::hidden::there(w!("SmoothSettleTest"), || {
+            use crate::hidden;
+            use smooth_compose::glass::put;
+            let gfx = Gfx::new().unwrap();
+            let mut st = crate::render::demo(true, None, None);
+            st.cfg.bar.order = vec![Island::Memory, Island::Apps, Island::Status, Island::ShowDesktop];
+            let (m, motion, none) = (hidden::screen(), Motion::default(), Shown::default());
+            let mut o = Overlay::new(&gfx, &st, &m).unwrap();
+            o.refresh(&st, motion, &none, crate::views::topic::ALL).unwrap();
+            hidden::rest(Duration::from_millis(1500), |now| o.tick(now));
+            let strip = |o: &Overlay| {
+                let (w, h, px) = hidden::shown(o.show);
+                px[((h - 90) * w * 4) as usize..].to_vec()
+            };
+            let apart = |a: &[u8], b: &[u8]| a.iter().zip(b).filter(|(a, b)| a.abs_diff(**b) > 12).count();
+            let right = strip(&o);
+            o.bar.iter().for_each(|(_, s)| s.page.lose());
+            let c = &o.carriers.iter().find(|c| c.0 == Island::ShowDesktop).unwrap().1;
+            put(&c.visual, windows::core::h!("Offset.X"), -90.0).unwrap();
+            hidden::rest(Duration::from_millis(300), |_| None);
+            let wrong = apart(&right, &strip(&o));
+            hidden::picture(o.show, (0, m.h - 90, m.w, 90), "settle-lost");
+            o.settle_soon();
+            o.settles = o.settles.map(|s| (Instant::now(), s.1));
+            hidden::rest(Duration::from_millis(500), |now| o.tick(now));
+            hidden::picture(o.show, (0, m.h - 90, m.w, 90), "settle-good");
+            let left = apart(&right, &strip(&o));
+            println!("{wrong} wrong, {left} afterwards");
+            assert!(wrong > 2000 && left < wrong / 50, "{wrong} wrong, {left} afterwards");
+            assert!(o.settles.is_some_and(|s| s.1 == 0), "once more, later");
         });
     }
 
