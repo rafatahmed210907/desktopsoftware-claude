@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 
 //! Finds the town the weather is for, with the public search of Open-Meteo.
-//! Only what the user types there is sent, and only when they search.
+//! Only what the user types there is sent, and only when they search. The
+//! Chinese names of Taiwan's cities and counties are known here (`taiwan.rs`).
 
 use std::time::Duration;
 
@@ -44,6 +45,10 @@ pub fn find(name: &str) -> Result<Vec<Town>, WidgetError> {
     if name.chars().count() < 2 || name.chars().count() > 80 {
         return Ok(Vec::new());
     }
+    let known = crate::taiwan::find(name);
+    if !known.is_empty() {
+        return Ok(known);
+    }
     let failed = |_: reqwest::Error| {
         WidgetError::Settings("couldn't reach Open-Meteo to look for that town".to_owned())
     };
@@ -84,5 +89,12 @@ mod tests {
     #[test]
     fn asks_nobody_about_a_single_letter() {
         assert!(find(" a ").unwrap().is_empty());
+    }
+
+    #[test]
+    fn finds_taiwan_by_its_chinese_names() {
+        let towns = find("高雄").unwrap();
+        assert_eq!(towns.len(), 1);
+        assert_eq!(towns[0].name, "高雄市");
     }
 }

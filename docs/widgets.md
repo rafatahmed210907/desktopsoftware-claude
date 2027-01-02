@@ -409,7 +409,8 @@ wallpaper is used that Wallpaper Engine names in its `config.json` for that scre
 There is no account and no telemetry. What you copy is remembered in a folder on
 the PC, which can be switched off under Keys & privacy. Weather, calendars,
 and GitHub activity use the network only once you switch them on, lyrics while they can be seen. Looking for
-your town sends the name you type to Open-Meteo (`towns.rs`). The program does not
+your town sends the name you type to Open-Meteo (`towns.rs`), except for the cities and counties of Taiwan
+in Chinese, which the app knows itself (`taiwan.rs`). The program does not
 look for new versions of itself.
 
 The app keeps a list of the programs you open, for choosing which of them get

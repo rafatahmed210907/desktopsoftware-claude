@@ -17,6 +17,7 @@ pub mod picture;
 pub mod preview;
 pub mod programs;
 pub mod screens;
+mod taiwan;
 pub mod towns;
 pub mod windows_apps;
 
